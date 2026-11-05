@@ -144,5 +144,5 @@ $RECYCLE.BIN/
 # Steam (when added): local app id file
 steam_appid.txt
 
-# Claude Code personal settings (shared .claude/settings.json stays tracked)
-.claude/settings.local.json
+# Claude Code
+/.claude/
