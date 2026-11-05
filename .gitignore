@@ -112,3 +112,37 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# ---- GoldenMile additions ----
+
+# IDEs (Rider, VS Code, Visual Studio)
+.idea/
+.vscode/
+*.sln.iml
+
+# OS junk
+.DS_Store
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Unity crash dumps and editor/player logs outside Logs/
+*.dmp
+*.stackdump
+/[Cc]rash[Rr]eports/
+
+# Build outputs not covered above
+*.exe
+*.x86_64
+*.ipa
+
+# Personal Unity AI Assistant preferences (UI state, not project config)
+/ProjectSettings/Packages/com.unity.ai.assistant/
+
+# Steam (when added): local app id file
+steam_appid.txt
+
+# Claude Code personal settings (shared .claude/settings.json stays tracked)
+.claude/settings.local.json
