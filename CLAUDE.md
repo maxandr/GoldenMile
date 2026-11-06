@@ -29,7 +29,8 @@ Multiplayer is tested in the editor with **Multiplayer Play Mode** (`com.unity.m
 - **Input:** the project uses only the new Input System (`activeInputHandler: 1`). The legacy `UnityEngine.Input` API will not work. The project's actions are in `Assets/InputSystem_Actions.inputactions`, and the sample ships its own copy.
 - **Rendering:** URP with separate PC and Mobile pipeline/renderer assets in `Assets/Settings/`.
 - `Assets/TutorialInfo/` and `Assets/Readme.asset` are URP template boilerplate and can be deleted.
-- The only scene in the build is `Assets/Scenes/SampleScene.unity`. The multiplayer sample scene is `Packages/com.unity.multiplayer.getting-started.casual/Example.unity`.
+- **Town location:** modelled procedurally in Blender (source: `Art/Blender/GoldenMileTown.blend`) and exported to `Assets/Art/Town/` as `Town.fbx`, `Town_palette.json` (material colours, emission and textures, plus point lights keyed by the `LIGHT_*` empties in the FBX) and `Textures/`. `Assets/Editor/TownSceneBuilder.cs` (menu GoldenMile > Build Town Scene) turns that into `Assets/Scenes/Town.unity`: it creates the URP materials, lights, fog, post-processing and a local (not networked) capsule player. Player scripts are in `Assets/Scripts/Player/`. After re-exporting from Blender, rerun the menu item instead of editing the scene by hand.
+- `Assets/Scenes/Town.unity` is first in the build; `Assets/Scenes/SampleScene.unity` is also there. The multiplayer sample scene is `Packages/com.unity.multiplayer.getting-started.casual/Example.unity`.
 
 ## Conventions
 
