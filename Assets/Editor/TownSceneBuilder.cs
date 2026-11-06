@@ -161,12 +161,22 @@ namespace GoldenMile.EditorTools
 
         static void AddLights(Transform town, LightDef[] defs)
         {
+            // Lights are separate scene objects placed at the LIGHT_* empties, not components added
+            // to the FBX instance: added components are prefab overrides keyed by the model's internal
+            // object IDs, and they silently drop off when the hierarchy in Blender changes.
             var byName = new Dictionary<string, LightDef>();
             foreach (var d in defs) byName[d.name] = d;
+            var root = new GameObject("TownLights").transform;
+            int count = 0;
             foreach (var t in town.GetComponentsInChildren<Transform>())
             {
                 if (!byName.TryGetValue(t.name, out var d)) continue;
-                var light = t.gameObject.AddComponent<Light>();
+                var go = new GameObject(t.name);
+                go.transform.SetParent(root, false);
+                go.transform.position = t.position;
+                go.isStatic = true;
+                count++;
+                var light = go.AddComponent<Light>();
                 light.type = LightType.Point;
                 light.color = new Color(d.color[0], d.color[1], d.color[2]);
                 light.range = d.range;
@@ -174,6 +184,8 @@ namespace GoldenMile.EditorTools
                 light.shadows = LightShadows.None;
                 light.lightmapBakeType = LightmapBakeType.Realtime;
             }
+            Debug.Log($"[GoldenMile] Town lights: {count} of {defs.Length} from the palette");
+            if (count < defs.Length) Debug.LogWarning("[GoldenMile] Some palette lights have no LIGHT_* empty in Town.fbx");
         }
 
         static void SetupAtmosphere()
