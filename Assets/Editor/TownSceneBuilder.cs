@@ -145,9 +145,8 @@ namespace GoldenMile.EditorTools
             var importer = (ModelImporter)AssetImporter.GetAtPath(ModelPath);
             importer.globalScale = 1f;
             importer.useFileScale = true;
-            // The FBX is exported Z-up without Blender's "Apply Transform" (it breaks nested
-            // hierarchies), so Unity does the axis conversion and every node keeps identity rotation.
-            importer.bakeAxisConversion = true;
+            // The FBX is exported Y-up with the axis conversion already baked in (export_town_fbx.py).
+            importer.bakeAxisConversion = false;
             importer.addCollider = true;
             importer.importCameras = false;
             importer.importLights = false;
