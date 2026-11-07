@@ -37,6 +37,21 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: M_BottleBlue
+    second: {fileID: 2100000, guid: 2f2cb067cc106534f80d432b31766a25, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_BottleBrown
+    second: {fileID: 2100000, guid: 5744aee5378e51d4b80c571a380d8c6c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_BottleClear
+    second: {fileID: 2100000, guid: 23f4821eeeaf8ac48848b7ecd8a86844, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: M_BottleGreen
     second: {fileID: 2100000, guid: 5a75e1697d0f5d84f86d33437e665473, type: 2}
   - first:
@@ -92,6 +107,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: M_Copper
+    second: {fileID: 2100000, guid: 4c1bd9bcd38043a498cac1a906219170, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: M_CrossRed
     second: {fileID: 2100000, guid: c71293ef857346d41b20b960b01984ae, type: 2}
   - first:
@@ -99,6 +119,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: M_Curb
     second: {fileID: 2100000, guid: 30c2fa036ae25fc4893326d977d60dbc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_EnamelGreen
+    second: {fileID: 2100000, guid: 01331bf52f185b74a956113a5f3b4083, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -127,6 +152,21 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: M_Label
+    second: {fileID: 2100000, guid: dc91aa2cd0013d14eb97807df9be6117, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_LabelDark
+    second: {fileID: 2100000, guid: 30f7d47728f407342a297000f3f1007b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_LabelRed
+    second: {fileID: 2100000, guid: 84233eab9ec544a44a4b9d8b4fac78de, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: M_LampGlow
     second: {fileID: 2100000, guid: cc70cbf534129e940be1f1beb260ba45, type: 2}
   - first:
@@ -139,6 +179,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: M_Metal
     second: {fileID: 2100000, guid: 3c492da653eeaac44896e9dbddd12656, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_MugGlass
+    second: {fileID: 2100000, guid: 3ebf138adac90d340b716ee523d63c89, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -207,6 +252,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: M_Soil
+    second: {fileID: 2100000, guid: 74bc6873d968c9748b446237e444e706, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: M_Stone
     second: {fileID: 2100000, guid: d72c50ea346003746a249a82c30b2d11, type: 2}
   - first:
@@ -219,6 +269,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: M_Tree
     second: {fileID: 2100000, guid: 5ae37fe940b9cf04c9f758ca6e740cf2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_TreeDark
+    second: {fileID: 2100000, guid: 8cb054cdfd63a014caae124b25cd9753, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_TreeLight
+    second: {fileID: 2100000, guid: 8844fb5e2b076014fbe2571da746e35a, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

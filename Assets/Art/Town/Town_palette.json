@@ -103,6 +103,57 @@
    "tile": 1.0
   },
   {
+   "name": "M_BottleBlue",
+   "color": [
+    0.22,
+    0.4,
+    0.66
+   ],
+   "smoothness": 0.8,
+   "emission": [
+    0.22,
+    0.4,
+    0.66
+   ],
+   "emissionStrength": 0.35,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
+   "name": "M_BottleBrown",
+   "color": [
+    0.45,
+    0.2,
+    0.07
+   ],
+   "smoothness": 0.8,
+   "emission": [
+    0.45,
+    0.2,
+    0.07
+   ],
+   "emissionStrength": 0.35,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
+   "name": "M_BottleClear",
+   "color": [
+    0.72,
+    0.86,
+    0.8
+   ],
+   "smoothness": 0.85,
+   "emission": [
+    0.72,
+    0.86,
+    0.8
+   ],
+   "emissionStrength": 0.3,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
    "name": "M_BottleGreen",
    "color": [
     0.18431372710218924,
@@ -290,6 +341,23 @@
    "tile": 1.0
   },
   {
+   "name": "M_Copper",
+   "color": [
+    0.86,
+    0.43,
+    0.15
+   ],
+   "smoothness": 0.7,
+   "emission": [
+    0.86,
+    0.43,
+    0.15
+   ],
+   "emissionStrength": 0.2,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
    "name": "M_CrossRed",
    "color": [
     0.95,
@@ -318,6 +386,23 @@
     0.9999999999999999,
     0.9999999999999999,
     0.9999999999999999
+   ],
+   "emissionStrength": 0.0,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
+   "name": "M_EnamelGreen",
+   "color": [
+    0.2,
+    0.44,
+    0.3
+   ],
+   "smoothness": 0.6,
+   "emission": [
+    1.0,
+    1.0,
+    1.0
    ],
    "emissionStrength": 0.0,
    "texture": "",
@@ -409,6 +494,57 @@
    "tile": 1.0
   },
   {
+   "name": "M_Label",
+   "color": [
+    0.94,
+    0.83,
+    0.62
+   ],
+   "smoothness": 0.1,
+   "emission": [
+    0.94,
+    0.83,
+    0.62
+   ],
+   "emissionStrength": 0.25,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
+   "name": "M_LabelDark",
+   "color": [
+    0.2,
+    0.13,
+    0.12
+   ],
+   "smoothness": 0.2,
+   "emission": [
+    0.2,
+    0.13,
+    0.12
+   ],
+   "emissionStrength": 0.15,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
+   "name": "M_LabelRed",
+   "color": [
+    0.66,
+    0.13,
+    0.1
+   ],
+   "smoothness": 0.2,
+   "emission": [
+    0.66,
+    0.13,
+    0.1
+   ],
+   "emissionStrength": 0.25,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
    "name": "M_LampGlow",
    "color": [
     0.9999999999999999,
@@ -456,6 +592,23 @@
     0.9999999999999999
    ],
    "emissionStrength": 0.0,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
+   "name": "M_MugGlass",
+   "color": [
+    0.86,
+    0.9,
+    0.84
+   ],
+   "smoothness": 0.9,
+   "emission": [
+    0.86,
+    0.9,
+    0.84
+   ],
+   "emissionStrength": 0.15,
    "texture": "",
    "tile": 1.0
   },
@@ -681,6 +834,23 @@
    "tile": 1.0
   },
   {
+   "name": "M_Soil",
+   "color": [
+    0.24,
+    0.16,
+    0.11
+   ],
+   "smoothness": 0.05,
+   "emission": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "emissionStrength": 0.0,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
    "name": "M_Stone",
    "color": [
     0.725490202602611,
@@ -726,6 +896,40 @@
     0.9999999999999999,
     0.9999999999999999,
     0.9999999999999999
+   ],
+   "emissionStrength": 0.0,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
+   "name": "M_TreeDark",
+   "color": [
+    0.24,
+    0.47,
+    0.22
+   ],
+   "smoothness": 0.1,
+   "emission": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "emissionStrength": 0.0,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
+   "name": "M_TreeLight",
+   "color": [
+    0.5,
+    0.7,
+    0.3
+   ],
+   "smoothness": 0.1,
+   "emission": [
+    1.0,
+    1.0,
+    1.0
    ],
    "emissionStrength": 0.0,
    "texture": "",
