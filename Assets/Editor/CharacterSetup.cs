@@ -52,7 +52,7 @@ namespace GoldenMile.EditorTools
         static readonly string[] LoopingClips = { "Idle", "Walk", "Run", "Fall", "DrunkIdle", "DrunkIdle1", "WalkDrunk0", "WalkDrunk1", "WalkDrunk2", "WalkDrunk3" };
 
         // Drunk walks, from slightly tipsy to barely standing (Mixamo "Drunk Walking" variants, In Place);
-        // index i plays at ThirdPersonPlayer.DrunkLevels[i]. Standing: Idle up to level 0, DrunkIdle at
+        // index i plays at PlayerDrunkenness.DrunkLevels[i]. Standing: Idle up to level 0, DrunkIdle at
         // level 1, DrunkIdle1 (more drunk) from level 2.
         static readonly string[] DrunkWalkClips = { "WalkDrunk0", "WalkDrunk1", "WalkDrunk2", "WalkDrunk3" };
         // Upper-body layer that plays Drink (Mixamo "Drinking") over the locomotion; PlayerDrinking.
@@ -70,23 +70,56 @@ namespace GoldenMile.EditorTools
         public const float WalkTimeScale = WalkSpeed / 2f;
 
         // Bump when the import settings below change, so Unity reimports the models.
-        public override uint GetVersion() => 5;
+        public override uint GetVersion() => 7;
+
+        /// <summary>
+        /// Mixamo X Bot in T-pose (Mixamo Characters > X Bot, "FBX for Unity", T-pose, with skin).
+        /// The clips are downloaded without skin, so each file has no bind pose and Unity would build
+        /// its avatar from the clip's first frame: every clip then carries its own "neutral" pose
+        /// (in Walk the left foot is 26 degrees off the right), which is added to every frame on
+        /// retargeting. All clips copy this avatar instead.
+        /// </summary>
+        public const string ClipAvatarModelPath = "Assets/Art/Characters/XBot/XBot.fbx";
 
         static bool IsCharacter(string path) => Characters.Any(c => c.model == path);
         static bool IsAnimation(string path) => path.StartsWith(AnimDir + "/") && path.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase);
 
         void OnPreprocessModel()
         {
+            if (assetPath == ClipAvatarModelPath)
+            {
+                var xbot = (ModelImporter)assetImporter;
+                xbot.animationType = ModelImporterAnimationType.Human;
+                xbot.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                xbot.importAnimation = false;
+                xbot.materialImportMode = ModelImporterMaterialImportMode.None;
+                xbot.importCameras = xbot.importLights = false;
+                return;
+            }
             if (!IsCharacter(assetPath) && !IsAnimation(assetPath)) return;
             var importer = (ModelImporter)assetImporter;
             importer.animationType = ModelImporterAnimationType.Human;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            if (IsAnimation(assetPath))
+            {
+                // Reimported when the X Bot changes (or first appears).
+                context.DependsOnArtifact(ClipAvatarModelPath);
+                var clipAvatar = AssetDatabase.LoadAllAssetsAtPath(ClipAvatarModelPath).OfType<Avatar>().FirstOrDefault();
+                if (clipAvatar != null && clipAvatar.isHuman)
+                {
+                    importer.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
+                    importer.sourceAvatar = clipAvatar;
+                }
+                else
+                    Debug.LogWarning($"{ClipAvatarModelPath} is missing: {assetPath} gets an avatar from its first frame, and the retargeted pose will be off.");
+            }
             if (IsCharacter(assetPath))
             {
                 importer.importAnimation = false;
                 importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
                 importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
                 importer.importCameras = importer.importLights = false;
+                importer.humanDescription = FreshHumanDescription();
             }
             else
             {
@@ -94,6 +127,30 @@ namespace GoldenMile.EditorTools
                 importer.materialImportMode = ModelImporterMaterialImportMode.None;
             }
         }
+
+        // The 21 bones of the Blender rigs, named after Unity's humanoid bones.
+        static readonly string[] RigBones =
+        {
+            "Hips", "Spine", "Chest", "Neck", "Head",
+            "LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand",
+            "RightShoulder", "RightUpperArm", "RightLowerArm", "RightHand",
+            "LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "LeftToes",
+            "RightUpperLeg", "RightLowerLeg", "RightFoot", "RightToes",
+        };
+
+        /// <summary>
+        /// Bone mapping with an empty skeleton, so the avatar takes its T-pose from the model as it
+        /// is now. Otherwise the importer keeps the skeleton pose saved in the .meta at the first
+        /// import, and a model re-rigged in Blender (bones moved or turned) is retargeted against
+        /// its old bind pose: e.g. the feet turn out twice as far.
+        /// </summary>
+        static HumanDescription FreshHumanDescription() => new HumanDescription
+        {
+            human = RigBones.Select(b => new HumanBone { boneName = b, humanName = b, limit = new HumanLimit { useDefaultValues = true } }).ToArray(),
+            skeleton = new SkeletonBone[0],
+            upperArmTwist = 0.5f, lowerArmTwist = 0.5f, upperLegTwist = 0.5f, lowerLegTwist = 0.5f,
+            armStretch = 0.05f, legStretch = 0.05f, feetSpacing = 0f, hasTranslationDoF = false,
+        };
 
         void OnPreprocessAnimation()
         {
@@ -224,9 +281,9 @@ namespace GoldenMile.EditorTools
             var tree = new BlendTree { name = "Locomotion", blendType = BlendTreeType.Simple1D, blendParameter = "Speed", useAutomaticThresholds = false };
             AssetDatabase.AddObjectToAsset(tree, ctrl);
 
-            // Idle and Walk are each a tree on Drunk (ThirdPersonPlayer sets it to one of its
+            // Idle and Walk are each a tree on Drunk (PlayerDrunkenness sets it to one of its
             // DrunkLevels, so normally exactly one clip plays). Run stays sober.
-            float[] levels = GoldenMile.Player.ThirdPersonPlayer.DrunkLevels;
+            float[] levels = GoldenMile.Player.PlayerDrunkenness.DrunkLevels;
             AnimationClip drunkIdle = LoadClip("DrunkIdle"), drunkIdle1 = LoadClip("DrunkIdle1");
             var idleTree = DrunkTree(ctrl, "Idle", idle, new[] { (idle, levels[0]), (drunkIdle, levels[1]), (drunkIdle1, levels[2]) });
             var walkTree = DrunkTree(ctrl, "Walk", walk, DrunkWalkClips.Select((n, i) => (LoadClip(n), levels[i])).ToArray());

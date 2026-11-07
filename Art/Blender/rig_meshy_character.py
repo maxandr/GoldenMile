@@ -40,6 +40,14 @@ mesh = next(o for o in bpy.data.objects if o.type == "MESH")
 mesh.name = NAME
 mesh.data.name = NAME
 
+# Re-rigging an already rigged Art/Blender/<Name>.blend: drop the old rig and weights first.
+for o in [o for o in bpy.data.objects if o.type == "ARMATURE"]:
+    bpy.data.objects.remove(o, do_unlink=True)
+mesh.parent = None
+for m in [m for m in mesh.modifiers if m.type == "ARMATURE"]:
+    mesh.modifiers.remove(m)
+mesh.vertex_groups.clear()
+
 # --- scale and apply transforms -------------------------------------------------------------
 bpy.ops.object.select_all(action="DESELECT")
 mesh.select_set(True)
@@ -88,7 +96,32 @@ while x > 0.1 * SPAN:
         break
     x -= step
 UPPER_ARM_X = shoulder_x - 0.03 * H
-WRIST_X = UPPER_ARM_X + 0.72 * (SPAN - UPPER_ARM_X)
+
+
+def arm_girth(x0, x1):
+    """Height + depth of the arm's cross-section between x0 and x1 (None if too few vertices)."""
+    s = band(x0, x1, zmin=ARM_Z - 0.1 * H, zmax=ARM_Z + 0.1 * H, side=1)
+    if len(s) < 5:
+        return None
+    return (max(v.z for v in s) - min(v.z for v in s)) + (max(v.y for v in s) - min(v.y for v in s))
+
+
+# Wrist: the thinnest slice of the forearm before the hand widens (the outermost of the slices
+# within 10% of the thinnest). A fixed fraction of the span puts it inside big hands, and the
+# palm then bends with the forearm.
+arm_len = SPAN - UPPER_ARM_X
+slices = []
+x = UPPER_ARM_X + 0.45 * arm_len
+while x < SPAN - 0.06 * H:
+    g = arm_girth(x, x + 0.01 * H)
+    if g is not None:
+        slices.append((x + 0.005 * H, g))
+    x += 0.005 * H
+if slices:
+    thinnest = min(g for _, g in slices)
+    WRIST_X = max(x for x, g in slices if g <= 1.1 * thinnest)
+else:
+    WRIST_X = UPPER_ARM_X + 0.72 * arm_len
 ELBOW_X = (UPPER_ARM_X + WRIST_X) / 2
 HAND_END_X = SPAN - 0.015 * H
 
@@ -115,6 +148,7 @@ def torso_y(zc):
 
 
 print(f"[rig] {NAME}: H={H:.3f} span={SPAN:.3f} arm_z={ARM_Z:.3f} shoulder_x={shoulder_x:.3f} "
+      f"wrist_x={WRIST_X:.3f} ({(WRIST_X - UPPER_ARM_X) / arm_len:.2f} of the arm) "
       f"leg_x={LEG_X:.3f} hips_z={HIPS_Z:.3f} toe_y={TOE_Y:.3f}")
 
 # --- armature --------------------------------------------------------------------------------
@@ -192,6 +226,10 @@ for v in mesh.data.vertices:
     mesh.vertex_groups[nearest].add([v.index], 1.0, "REPLACE")
     fixed += 1
 print(f"[rig] groups={len(mesh.vertex_groups)} verts given to the nearest bone={fixed}")
+
+# Feet: turn the Foot/Toes chain to the feet's real direction and re-split their weights.
+import align_feet  # noqa: E402
+align_feet.align(rig, mesh)
 
 # --- material and texture --------------------------------------------------------------------
 mat = mesh.data.materials[0]

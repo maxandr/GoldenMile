@@ -356,12 +356,12 @@ ModelImporter:
     - name: LeftFoot
       parentName: LeftLowerLeg
       position: {x: 0.000000009778887, y: 0.25072008, z: 0.0000000060535967}
-      rotation: {x: -0.6051662, y: 0.075994745, z: -0.013145817, w: 0.79235464}
-      scale: {x: 0.99999994, y: 0.9999999, z: 0.9999999}
+      rotation: {x: -0.0565259, y: 0.7871651, z: -0.5858293, w: -0.18433651}
+      scale: {x: 1, y: 0.99999964, z: 1}
     - name: LeftToes
       parentName: LeftFoot
-      position: {x: 0.0000000010783869, y: 0.15628998, z: -8.4786134e-10}
-      rotation: {x: -0.13833605, y: -0.00000006312835, z: -0.000000012579084, w: 0.99038535}
+      position: {x: -0.0000000033434402, y: 0.1516152, z: -0.000000007450581}
+      rotation: {x: 0.1468072, y: 0.00000006060002, z: 0.0000000078402715, w: 0.9891651}
       scale: {x: 1, y: 1, z: 1}
     - name: RightUpperLeg
       parentName: Hips
@@ -376,12 +376,12 @@ ModelImporter:
     - name: RightFoot
       parentName: RightLowerLeg
       position: {x: -0.000000009778887, y: 0.25072008, z: 0.0000000060535967}
-      rotation: {x: -0.6051662, y: -0.075994745, z: 0.013145817, w: 0.79235464}
-      scale: {x: 0.99999994, y: 0.9999999, z: 0.9999999}
+      rotation: {x: 0.0565259, y: 0.7871651, z: -0.5858293, w: 0.18433651}
+      scale: {x: 1, y: 0.99999964, z: 1}
     - name: RightToes
       parentName: RightFoot
-      position: {x: -0.0000000010783869, y: 0.15628998, z: -8.4786134e-10}
-      rotation: {x: -0.13833605, y: 0.00000006312835, z: 0.000000012579084, w: 0.99038535}
+      position: {x: 0.0000000033434402, y: 0.1516152, z: -0.000000007450581}
+      rotation: {x: 0.1468072, y: -0.00000006060002, z: -0.0000000078402715, w: 0.9891651}
       scale: {x: 1, y: 1, z: 1}
     armTwist: 0.5
     foreArmTwist: 0.5
@@ -390,11 +390,11 @@ ModelImporter:
     armStretch: 0.05
     legStretch: 0.05
     feetSpacing: 0
-    globalScale: 1
+    globalScale: 0
     rootMotionBoneName: 
     hasTranslationDoF: 0
     hasExtraRoot: 0
-    skeletonHasParents: 1
+    skeletonHasParents: 0
   lastHumanDescriptionAvatarSource: {instanceID: 0}
   autoGenerateAvatarMappingIfUnspecified: 1
   animationType: 3
