@@ -1,0 +1,106 @@
+using System.Collections.Generic;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace GoldenMile.Npc
+{
+    /// <summary>
+    /// Server side: when a game is hosted, builds the town's NavMesh from its colliders and
+    /// spawns one networked copy of each townsfolk prefab at a random reachable spot around
+    /// <see cref="center"/>. Clients get the NPCs through NGO and never need the NavMesh.
+    /// Sits on the NetworkManager (TownSceneBuilder adds it); the prefabs come from NpcPrefabBuilder
+    /// and must be in the network prefab list.
+    /// </summary>
+    [RequireComponent(typeof(NetworkManager))]
+    public class NpcSpawner : MonoBehaviour
+    {
+        [SerializeField] GameObject[] prefabs;
+        [Tooltip("Root of the town geometry; its colliders become the NavMesh.")]
+        [SerializeField] Transform town;
+        [Tooltip("Centre of the area the NPCs spawn and wander in.")]
+        [SerializeField] Transform center;
+        [SerializeField] float radius = 25f;
+
+        [Header("NavMesh agent")]
+        [SerializeField] float agentRadius = 0.3f;
+        [SerializeField] float agentHeight = 1.7f;
+        [SerializeField] float agentClimb = 0.35f;
+        [SerializeField] float agentSlope = 40f;
+
+        NetworkManager network;
+        NavMeshDataInstance navMesh;
+
+        void Awake()
+        {
+            network = GetComponent<NetworkManager>();
+            network.OnServerStarted += SpawnAll;
+        }
+
+        void OnDestroy()
+        {
+            if (network != null) network.OnServerStarted -= SpawnAll;
+            if (navMesh.valid) navMesh.Remove();
+        }
+
+        void SpawnAll()
+        {
+            if (!BuildNavMesh()) return;
+
+            Vector3 origin = center != null ? center.position : transform.position;
+            if (!NavMesh.SamplePosition(origin, out var hit, 5f, NavMesh.AllAreas))
+            {
+                Debug.LogWarning("[NpcSpawner] No NavMesh near the NPC centre; no townsfolk spawned.");
+                return;
+            }
+            origin = hit.position;
+
+            foreach (var prefab in prefabs)
+            {
+                if (prefab == null) continue;
+                NpcWander.TryRandomPoint(origin, radius, origin, out Vector3 pos);
+                var go = Instantiate(prefab, pos, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+                if (go.TryGetComponent(out NpcWander wander))
+                {
+                    wander.Home = origin;
+                    wander.WanderRadius = radius;
+                }
+                go.GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
+            }
+        }
+
+        /// <summary>Bakes the NavMesh from the town's colliders once per session (it takes a moment).</summary>
+        bool BuildNavMesh()
+        {
+            if (navMesh.valid) return true;
+            if (town == null)
+            {
+                Debug.LogWarning("[NpcSpawner] No town set; no NavMesh, no townsfolk.");
+                return false;
+            }
+
+            var sources = new List<NavMeshBuildSource>();
+            NavMeshBuilder.CollectSources(town, ~0, NavMeshCollectGeometry.PhysicsColliders, 0,
+                new List<NavMeshBuildMarkup>(), sources);
+            var bounds = new Bounds(town.position, Vector3.zero);
+            foreach (var c in town.GetComponentsInChildren<Collider>()) bounds.Encapsulate(c.bounds);
+            bounds.Expand(2f);
+
+            // Default agent type, sized to the characters so they fit through the bar door.
+            var settings = NavMesh.GetSettingsByID(0);
+            settings.agentRadius = agentRadius;
+            settings.agentHeight = agentHeight;
+            settings.agentClimb = agentClimb;
+            settings.agentSlope = agentSlope;
+
+            var data = NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
+            if (data == null)
+            {
+                Debug.LogWarning("[NpcSpawner] NavMesh build failed.");
+                return false;
+            }
+            navMesh = NavMesh.AddNavMeshData(data);
+            return navMesh.valid;
+        }
+    }
+}

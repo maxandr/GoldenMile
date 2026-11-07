@@ -18,6 +18,8 @@ namespace GoldenMile.EditorTools
     ///
     /// Assets/Art/Characters/Bartender/Bartender.fbx: the bar NPC, rigged the same way
     ///   (Art/Blender/Bartender.blend, export_bartender_fbx.py); Bartender.controller only plays Idle.
+    /// Assets/Art/Characters/{Townsfolk}/*.fbx: the wandering NPCs (see Townsfolk), rigged the same
+    ///   way by rig_meshy_character.py; they use Mariner.controller (only Speed changes).
     ///
     /// GoldenMile > Build Character Animator rebuilds Mariner.controller and Bartender.controller
     /// (TownSceneBuilder calls it too).
@@ -31,12 +33,19 @@ namespace GoldenMile.EditorTools
         public const string BartenderModelPath = BartenderDir + "/Bartender.fbx";
         public const string BartenderControllerPath = BartenderDir + "/Bartender.controller";
 
+        /// <summary>
+        /// Townsfolk NPCs that wander the town (NpcPrefabBuilder). Each is
+        /// Assets/Art/Characters/{name}/{name}.fbx, rigged by Art/Blender/rig_meshy_character.py.
+        /// </summary>
+        public static readonly string[] Townsfolk = { "Elder", "Grandma", "OfficerDonut", "PoliceOfficer", "Skater" };
+        public static string TownsfolkModelPath(string name) => $"Assets/Art/Characters/{name}/{name}.fbx";
+
         // Character models: the FBX, its material name (also the .mat asset next to it) and the albedo.
-        static readonly (string model, string material, string albedo)[] Characters =
+        static readonly (string model, string material, string albedo)[] Characters = new[]
         {
             (ModelPath, "M_Mariner", CharacterDir + "/Mariner_Albedo.png"),
             (BartenderModelPath, "M_Bartender", BartenderDir + "/Bartender_Albedo.png"),
-        };
+        }.Concat(Townsfolk.Select(n => (TownsfolkModelPath(n), "M_" + n, $"Assets/Art/Characters/{n}/{n}_Albedo.png"))).ToArray();
         const string AnimDir = "Assets/Art/Characters/Animations";
         static readonly string[] LoopingClips = { "Idle", "Walk", "Run", "Fall" };
         const float JumpFirstFrame = 12f; // bottom of the crouch; the feet leave the ground at ~16
@@ -45,7 +54,7 @@ namespace GoldenMile.EditorTools
         public const float WalkSpeed = 2f, RunSpeed = 5.5f;
 
         // Bump when the import settings below change, so Unity reimports the models.
-        public override uint GetVersion() => 2;
+        public override uint GetVersion() => 3;
 
         static bool IsCharacter(string path) => Characters.Any(c => c.model == path);
         static bool IsAnimation(string path) => path.StartsWith(AnimDir + "/") && path.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase);

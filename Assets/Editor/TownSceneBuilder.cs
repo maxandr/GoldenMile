@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using GoldenMile.Networking;
+using GoldenMile.Npc;
 using GoldenMile.Player;
 using GoldenMile.UI;
 using Unity.Netcode;
@@ -154,6 +155,8 @@ namespace GoldenMile.EditorTools
             // The FBX is exported Y-up with the axis conversion already baked in (export_town_fbx.py).
             importer.bakeAxisConversion = false;
             importer.addCollider = true;
+            // NpcSpawner builds the NavMesh from these meshes at runtime, which needs CPU access to them.
+            importer.isReadable = true;
             importer.importCameras = false;
             importer.importLights = false;
             importer.importAnimation = false;
@@ -318,6 +321,17 @@ namespace GoldenMile.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
 
             netGo.AddComponent<SessionMenu>();
+
+            // Townsfolk: the host builds the NavMesh and spawns the wandering NPCs.
+            var npcs = netGo.AddComponent<NpcSpawner>();
+            so = new SerializedObject(npcs);
+            GameObject[] npcPrefabs = NpcPrefabBuilder.Build();
+            var prefabsProp = so.FindProperty("prefabs");
+            prefabsProp.arraySize = npcPrefabs.Length;
+            for (int i = 0; i < npcPrefabs.Length; i++) prefabsProp.GetArrayElementAtIndex(i).objectReferenceValue = npcPrefabs[i];
+            so.FindProperty("town").objectReferenceValue = town;
+            so.FindProperty("center").objectReferenceValue = spawn;
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>

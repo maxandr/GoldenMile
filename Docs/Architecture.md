@@ -26,6 +26,19 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► ThirdPe
 - Animator parameters are bools/floats only (`Speed`, `Grounded`, `VerticalSpeed`), so
   `NetworkAnimator` replicates them, including to late joiners.
 
+## Townsfolk NPCs — `Assets/Scripts/Npc/`, `GoldenMile.Npc`
+- Five wandering characters (`CharacterSetup.Townsfolk`: Elder, Grandma, OfficerDonut,
+  PoliceOfficer, Skater), prefabs in `Assets/Prefabs/Townsfolk/` built by `NpcPrefabBuilder`
+  (GoldenMile > Build NPC Prefabs) and registered in `DefaultNetworkPrefabs.asset`.
+- **Server-authoritative**: `NpcSpawner` (on the NetworkManager) builds the NavMesh from the
+  town's colliders at runtime when the server starts, then spawns one of each NPC near the spawn
+  point. `NpcWander` runs the `NavMeshAgent` on the server only (walk to a random reachable
+  spot, pause, repeat); clients see `NetworkTransform` / `NetworkAnimator` in Server mode.
+- They share `Mariner.controller` (only `Speed` changes); the walk clip is retimed per
+  character from its walking speed and `Animator.humanScale`.
+- Models: Meshy T-pose models rigged by `Art/Blender/rig_meshy_character.py` (measures the
+  joints from the mesh, automatic weights), re-exported with `export_character_fbx.py`.
+
 ## UI — `Assets/Scripts/UI/`, `GoldenMile.UI`
 - `SessionMenu`: temporary IMGUI menu with one Play button (`IConnectionService.PlayAsync`: quick-join any open game, or host a new open one; no join code); reads state and calls `Connection.Service` only.
 
