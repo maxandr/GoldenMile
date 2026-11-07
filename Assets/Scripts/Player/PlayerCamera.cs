@@ -1,0 +1,174 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace GoldenMile.Player
+{
+    /// <summary>
+    /// Camera of the local player. First person by default: the camera sits at the eyes (the
+    /// Animator's head bone, so walking and drunk sway move the view), the head is hidden, and the
+    /// body turns with the view (<see cref="ThirdPersonPlayer.FaceCamera"/>). V switches to an orbit
+    /// view behind the player. While the player can't move (knocked down, getting up) the camera
+    /// always orbits the head, so the ragdoll is seen from outside.
+    /// The orbit pulls in when walls are in the way (needed inside the bar).
+    /// Mouse / right stick to look, Esc frees the cursor, a click locks it again.
+    /// Without a target (not in a game yet) the cursor stays free.
+    /// </summary>
+    public class PlayerCamera : MonoBehaviour
+    {
+        [SerializeField] InputActionAsset actions;
+        [SerializeField] Transform target;
+        [SerializeField] bool firstPerson = true;
+        [SerializeField] float mouseSensitivity = 0.12f;
+        [SerializeField] float stickSensitivity = 180f;
+
+        [Header("First person")]
+        [Tooltip("Eye position relative to the head bone, in the view's yaw frame (up, forward).")]
+        [SerializeField] Vector3 eyeOffset = new Vector3(0f, 0.1f, 0.12f);
+        [Tooltip("Eye height when the target has no humanoid Animator.")]
+        [SerializeField] float fallbackEyeHeight = 1.65f;
+        [Tooltip("How fast the eyes follow the head bone (1/s): removes jitter, keeps the sway.")]
+        [SerializeField] float headFollow = 18f;
+        [SerializeField] float minPitchFirstPerson = -80f, maxPitchFirstPerson = 80f;
+
+        [Header("Orbit")]
+        [SerializeField] Vector3 pivotOffset = new Vector3(0f, 1.6f, 0f);
+        [SerializeField] float distance = 4.5f;
+        [SerializeField] float minDistance = 0.4f;
+        [SerializeField] float minPitch = -35f, maxPitch = 70f;
+        [SerializeField] float collisionRadius = 0.25f;
+        [SerializeField] LayerMask collisionMask = ~0;
+
+        InputAction look;
+        float yaw, pitch, currentDistance;
+        bool wasFirstPerson;
+
+        ThirdPersonPlayer movement;
+        Transform head;
+        Vector3 headScale, eyeLocal;
+        bool headHidden;
+
+        public void SetYaw(float value) => yaw = value;
+
+        /// <summary>Starts following <paramref name="newTarget"/> facing its way; null stops and frees the cursor.</summary>
+        public void SetTarget(Transform newTarget)
+        {
+            HideHead(false);
+            if (movement != null) movement.FaceCamera = false;
+
+            target = newTarget;
+            movement = null; head = null;
+            currentDistance = distance;
+            pitch = 0f;
+            wasFirstPerson = false;
+            if (target != null)
+            {
+                yaw = target.eulerAngles.y;
+                movement = target.GetComponent<ThirdPersonPlayer>();
+                var animator = target.GetComponentInChildren<Animator>();
+                if (animator != null && animator.isHuman) head = animator.GetBoneTransform(HumanBodyBones.Head);
+                if (head != null) headScale = head.localScale;
+            }
+            LockCursor(target != null);
+        }
+
+        void Awake()
+        {
+            look = actions.FindActionMap("Player", true).FindAction("Look", true);
+            currentDistance = distance;
+            if (target != null) SetTarget(target);
+        }
+
+        void OnEnable() => LockCursor(target != null);
+
+        void OnDisable() => HideHead(false);
+
+        static void LockCursor(bool locked)
+        {
+            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !locked;
+        }
+
+        void LateUpdate()
+        {
+            if (target == null) return;
+
+            var kb = Keyboard.current; var mouse = Mouse.current;
+            if (kb != null && kb.escapeKey.wasPressedThisFrame) LockCursor(false);
+            if (kb != null && kb.vKey.wasPressedThisFrame) firstPerson = !firstPerson;
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked) LockCursor(true);
+
+            Vector2 delta = look.ReadValue<Vector2>();
+            bool fromMouse = look.activeControl != null && look.activeControl.device is Pointer;
+            if (fromMouse)
+            {
+                if (Cursor.lockState != CursorLockMode.Locked) delta = Vector2.zero;
+                delta *= mouseSensitivity;
+            }
+            else delta *= stickSensitivity * Time.deltaTime;
+
+            // First person only while the player controls the body; a ragdoll is watched from outside.
+            bool canMove = movement == null || movement.enabled;
+            bool fp = firstPerson && canMove;
+            if (movement != null) movement.FaceCamera = fp;
+
+            yaw += delta.x;
+            pitch = fp
+                ? Mathf.Clamp(pitch - delta.y, minPitchFirstPerson, maxPitchFirstPerson)
+                : Mathf.Clamp(pitch - delta.y, minPitch, maxPitch);
+
+            if (fp) FirstPersonView();
+            else OrbitView(wasFirstPerson);
+            wasFirstPerson = fp;
+        }
+
+        void FirstPersonView()
+        {
+            HideHead(true);
+            Quaternion yawRot = Quaternion.Euler(0f, yaw, 0f);
+
+            // The head bone relative to the root, in the body's frame; smoothed against animation jitter.
+            Vector3 local = head != null
+                ? Quaternion.Inverse(target.rotation) * (head.position - target.position)
+                : new Vector3(0f, fallbackEyeHeight, 0f);
+            eyeLocal = wasFirstPerson ? Vector3.Lerp(eyeLocal, local, 1f - Mathf.Exp(-headFollow * Time.deltaTime)) : local;
+
+            // Placed in the view's yaw frame, not the body's: the body turns a frame later.
+            Vector3 eye = target.position + yawRot * (eyeLocal + eyeOffset);
+            transform.SetPositionAndRotation(eye, Quaternion.Euler(pitch, yaw, 0f));
+        }
+
+        void OrbitView(bool fromFirstPerson)
+        {
+            HideHead(false);
+            // Coming out of first person (a knockdown, or V): pull back from the head instead of jumping.
+            if (fromFirstPerson) currentDistance = minDistance;
+
+            Quaternion rot = Quaternion.Euler(pitch, yaw, 0f);
+            // Follow the head when lying down: the root may be far from the body during the get-up.
+            bool canMove = movement == null || movement.enabled;
+            Vector3 pivot = !canMove && head != null ? head.position + Vector3.up * 0.3f : target.position + pivotOffset;
+            Vector3 dir = rot * Vector3.back;
+
+            float wanted = distance;
+            if (Physics.SphereCast(pivot, collisionRadius, dir, out RaycastHit hit, distance, collisionMask, QueryTriggerInteraction.Ignore)
+                && hit.transform.root != target.root)
+                wanted = Mathf.Max(minDistance, hit.distance - 0.05f);
+
+            currentDistance = wanted < currentDistance ? wanted : Mathf.Lerp(currentDistance, wanted, 6f * Time.deltaTime);
+            transform.SetPositionAndRotation(pivot + dir * currentDistance, rot);
+        }
+
+        /// <summary>
+        /// Shrinks the head bone so the camera doesn't see the inside of the head (the head is part
+        /// of the one skinned mesh). Only on this client and only while standing: the ragdoll's head
+        /// collider is under that bone, and it is restored before the ragdoll's next physics step
+        /// (knockdowns start in Update, this runs in LateUpdate).
+        /// </summary>
+        void HideHead(bool hide)
+        {
+            if (head == null || headHidden == hide) return;
+            head.localScale = hide ? headScale * 0.001f : headScale;
+            headHidden = hide;
+        }
+    }
+}

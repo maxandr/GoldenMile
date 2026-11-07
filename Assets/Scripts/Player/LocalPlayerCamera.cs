@@ -2,13 +2,13 @@ using UnityEngine;
 
 namespace GoldenMile.Player
 {
-    /// <summary>Points the scene's ThirdPersonCamera at this client's own player when it spawns.</summary>
-    [RequireComponent(typeof(ThirdPersonCamera))]
+    /// <summary>Points the scene's PlayerCamera at this client's own player when it spawns.</summary>
+    [RequireComponent(typeof(PlayerCamera))]
     public class LocalPlayerCamera : MonoBehaviour
     {
-        ThirdPersonCamera orbit;
+        PlayerCamera orbit;
 
-        void Awake() => orbit = GetComponent<ThirdPersonCamera>();
+        void Awake() => orbit = GetComponent<PlayerCamera>();
 
         void OnEnable()
         {

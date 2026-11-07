@@ -42,6 +42,12 @@ namespace GoldenMile.Player
         /// <summary>0..1, how drunk the character is.</summary>
         public float Intoxication { get; set; }
 
+        /// <summary>
+        /// True in first person (set by PlayerCamera): the body turns with the camera instead of
+        /// towards the movement direction, so sideways / backwards input strafes.
+        /// </summary>
+        public bool FaceCamera { get; set; }
+
         CharacterController controller;
         InputAction move, jump, sprint;
         Vector3 planarVelocity;
@@ -97,7 +103,12 @@ namespace GoldenMile.Player
             Vector3 wish = (forward * input.y + right * input.x) * ((sprint.IsPressed() ? sprintSpeed : walkSpeed) * speedFactor);
             planarVelocity = Vector3.MoveTowards(planarVelocity, wish, acceleration * dt);
 
-            if (wish.sqrMagnitude > 0.01f)
+            if (FaceCamera && cameraTransform != null)
+            {
+                // First person: the body always looks where the camera looks; movement strafes.
+                transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
+            }
+            else if (wish.sqrMagnitude > 0.01f)
             {
                 Quaternion target = Quaternion.LookRotation(wish, Vector3.up);
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, target, turnSpeed * dt);

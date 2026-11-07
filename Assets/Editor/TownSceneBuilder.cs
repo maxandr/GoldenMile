@@ -297,7 +297,7 @@ namespace GoldenMile.EditorTools
             camGo.transform.position = viewFrom + facing * new Vector3(0f, 2.5f, -4.5f);
             camGo.transform.LookAt(viewFrom + Vector3.up * 1.6f);
 
-            var orbit = camGo.AddComponent<ThirdPersonCamera>();
+            var orbit = camGo.AddComponent<PlayerCamera>();
             var so = new SerializedObject(orbit);
             so.FindProperty("actions").objectReferenceValue = actions;
             so.ApplyModifiedPropertiesWithoutUndo();

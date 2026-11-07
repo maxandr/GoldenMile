@@ -6,7 +6,7 @@ Overview of the systems and how they depend on each other. Decisions with their 
 ```
 UI (SessionMenu) ──► Networking (IConnectionService, PlayerSpawner) ──► NGO / Multiplayer Services
                                                      ▲
-Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► ThirdPersonCamera)
+Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerCamera)
 ```
 
 ## Networking — `Assets/Scripts/Networking/`, `GoldenMile.Networking`
@@ -22,7 +22,7 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► ThirdPe
 - Movement and animation are **owner-authoritative** (ADR 0001): `NetworkTransform` and
   `NetworkAnimator` in Owner mode; `ThirdPersonPlayer` runs only on the owner.
 - `PlayerNetwork`: thin network layer; enables owner-only components, announces the local player.
-- `LocalPlayerCamera`: points the scene's `ThirdPersonCamera` at the local player.
+- `LocalPlayerCamera`: points the scene's `PlayerCamera` at the local player (first person by default, V toggles an orbit view; while knocked down it orbits the ragdoll).
 - Animator parameters are bools/floats only (`Speed`, `Grounded`, `VerticalSpeed`), so
   `NetworkAnimator` replicates them, including to late joiners.
 - **Knockdown** (`PlayerKnockdown` + `Ragdoll`): a car moving towards the player faster than
