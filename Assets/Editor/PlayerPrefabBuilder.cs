@@ -11,7 +11,8 @@ namespace GoldenMile.EditorTools
     /// Builds the networked player prefab, Assets/Prefabs/Player.prefab:
     ///   root  CharacterController, NetworkObject, NetworkTransform (Owner), NetworkAnimator (Owner),
     ///         ThirdPersonPlayer (disabled; PlayerNetwork enables it on the owner), PlayerNetwork
-    ///   child Mariner model with its Animator (CharacterSetup).
+    ///         Ragdoll, PlayerKnockdown (cars knock the player down)
+    ///   child Mariner model with its Animator (CharacterSetup) and the ragdoll bodies (RagdollBuilder).
     /// GoldenMile > Build Player Prefab; TownSceneBuilder calls it too.
     /// </summary>
     static class PlayerPrefabBuilder
@@ -59,6 +60,31 @@ namespace GoldenMile.EditorTools
                 var ownerOnly = so.FindProperty("ownerOnly");
                 ownerOnly.arraySize = 1;
                 ownerOnly.GetArrayElementAtIndex(0).objectReferenceValue = move;
+                so.ApplyModifiedPropertiesWithoutUndo();
+
+                // Ragdoll and getting knocked down by cars.
+                Rigidbody[] bodies = RagdollBuilder.Build(animator);
+                var ragdoll = root.AddComponent<Ragdoll>();
+                so = new SerializedObject(ragdoll);
+                so.FindProperty("animator").objectReferenceValue = animator;
+                var bodiesProp = so.FindProperty("bodies");
+                bodiesProp.arraySize = bodies.Length;
+                for (int i = 0; i < bodies.Length; i++) bodiesProp.GetArrayElementAtIndex(i).objectReferenceValue = bodies[i];
+                so.ApplyModifiedPropertiesWithoutUndo();
+
+                var relay = animator.gameObject.AddComponent<RootMotionRelay>();
+                so = new SerializedObject(relay);
+                so.FindProperty("target").objectReferenceValue = root.transform;
+                so.ApplyModifiedPropertiesWithoutUndo();
+
+                var knockdown = root.AddComponent<PlayerKnockdown>();
+                so = new SerializedObject(knockdown);
+                so.FindProperty("rootMotion").objectReferenceValue = relay;
+                so.FindProperty("ragdoll").objectReferenceValue = ragdoll;
+                so.FindProperty("animator").objectReferenceValue = animator;
+                so.FindProperty("movement").objectReferenceValue = move;
+                so.FindProperty("controller").objectReferenceValue = cc;
+                so.FindProperty("networkTransform").objectReferenceValue = nt;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
                 System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(PrefabPath));

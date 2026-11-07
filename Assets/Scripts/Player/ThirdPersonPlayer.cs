@@ -46,7 +46,13 @@ namespace GoldenMile.Player
             sprint = map.FindAction("Sprint", true);
         }
 
-        void OnEnable() => actions.FindActionMap("Player", true).Enable();
+        void OnEnable()
+        {
+            // Start from rest (e.g. after getting up from a knockdown).
+            planarVelocity = Vector3.zero;
+            verticalVelocity = airTime = 0f;
+            actions.FindActionMap("Player", true).Enable();
+        }
         void OnDisable() => actions.FindActionMap("Player", true).Disable();
 
         void Update()

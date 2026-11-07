@@ -25,6 +25,21 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► ThirdPe
 - `LocalPlayerCamera`: points the scene's `ThirdPersonCamera` at the local player.
 - Animator parameters are bools/floats only (`Speed`, `Grounded`, `VerticalSpeed`), so
   `NetworkAnimator` replicates them, including to late joiners.
+- **Knockdown** (`PlayerKnockdown` + `Ragdoll`): a car moving towards the player faster than
+  2 m/s (`CarDriver.Velocity`) that overlaps them knocks them down. Owner-authoritative: the owner
+  detects the hit against the cars as it sees them, simulates the ragdoll, keeps the root under
+  the hips (so `NetworkTransform` and the camera follow the body) and, once the body is at rest,
+  teleports the root to where the get-up animation starts and plays `GetUpBack` / `GetUpFront`
+  (lying on the back / belly), blending from the ragdoll pose. The get-up clips are trimmed to
+  the movement (`CharacterSetup.GetUpRange`) and their turn/travel is root motion that the owner
+  applies to the root (`RootMotionRelay`), so the body ends on the root. `GetUpState`
+  (StateMachineBehaviour on the two states) tells `PlayerKnockdown` when getting up starts
+  (root motion on) and when the transition back to Locomotion is over (control returns). While
+  down the ragdoll ignores the car that hit it (driving on over the body would press it into the
+  road); while getting up its colliders stay on (kinematic), so cars still brake for it. The others do not simulate: they
+  get `KnockdownRpc`, then the pose of the 11 bodies ~20 times a second (`PoseRpc`, unreliable),
+  then `GetUpRpc`. The ragdoll (Rigidbody + Collider + CharacterJoint on the humanoid bones,
+  kinematic with colliders off while animated) is built by `RagdollBuilder` from the Animator.
 
 ## Townsfolk NPCs — `Assets/Scripts/Npc/`, `GoldenMile.Npc`
 - Five wandering characters (`CharacterSetup.Townsfolk`: Elder, Grandma, OfficerDonut,

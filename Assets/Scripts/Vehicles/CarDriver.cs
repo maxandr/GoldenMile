@@ -33,12 +33,31 @@ namespace GoldenMile.Vehicles
 
         public float Wheelbase => wheelbase;
 
+        /// <summary>
+        /// World velocity of the car as this instance sees it (server and clients alike, measured
+        /// from the replicated movement), e.g. for a player's client to tell how hard it was hit.
+        /// </summary>
+        public Vector3 Velocity { get; private set; }
+
         float speed;
+        Vector3 lastPosition;
         readonly RaycastHit[] hits = new RaycastHit[16];
 
         public override void OnNetworkSpawn()
         {
             if (IsServer && Route != null) Place();
+            lastPosition = transform.position;
+        }
+
+        void LateUpdate()
+        {
+            float dt = Time.deltaTime;
+            if (dt <= 0f) return;
+            Vector3 v = (transform.position - lastPosition) / dt;
+            lastPosition = transform.position;
+            // A teleport (spawn, late join snapping) is not driving; the clients' interpolated
+            // movement is a little uneven, hence the smoothing.
+            Velocity = v.sqrMagnitude > 900f ? Vector3.zero : Vector3.Lerp(Velocity, v, 1f - Mathf.Exp(-15f * dt));
         }
 
         void Update()

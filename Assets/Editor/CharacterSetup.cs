@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -15,6 +16,7 @@ namespace GoldenMile.EditorTools
     /// Assets/Art/Characters/Animations/*.fbx: Mixamo clips downloaded "FBX for Unity, Without Skin";
     ///   each file is imported as Humanoid with its own avatar and the clip is renamed after the file.
     ///   Idle, Walk, Run and Fall loop; locomotion is expected to be "In Place".
+    ///   GetUpBack / GetUpFront ("Getting Up" from back / stomach) are played by PlayerKnockdown.
     ///
     /// Assets/Art/Characters/Bartender/Bartender.fbx: the bar NPC, rigged the same way
     ///   (Art/Blender/Bartender.blend, export_bartender_fbx.py); Bartender.controller only plays Idle.
@@ -50,11 +52,20 @@ namespace GoldenMile.EditorTools
         static readonly string[] LoopingClips = { "Idle", "Walk", "Run", "Fall" };
         const float JumpFirstFrame = 12f; // bottom of the crouch; the feet leave the ground at ~16
 
+        // Frames of the get-up clips where the character actually moves (30 fps; measured from the
+        // bone curves: GetUpBack lies still until ~55 and stands still after ~195, GetUpFront
+        // starts at ~25 and has settled by ~200).
+        static readonly Dictionary<string, (float first, float last)> GetUpRange = new()
+        {
+            ["GetUpBack"] = (55f, 195f),
+            ["GetUpFront"] = (25f, 200f),
+        };
+
         // Speeds (m/s) at which the blend tree shows each clip; ThirdPersonPlayer feeds real speed.
         public const float WalkSpeed = 2f, RunSpeed = 5.5f;
 
         // Bump when the import settings below change, so Unity reimports the models.
-        public override uint GetVersion() => 3;
+        public override uint GetVersion() => 4;
 
         static bool IsCharacter(string path) => Characters.Any(c => c.model == path);
         static bool IsAnimation(string path) => path.StartsWith(AnimDir + "/") && path.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase);
@@ -102,6 +113,17 @@ namespace GoldenMile.EditorTools
                     // CharacterController alone decides the height.
                     clip.firstFrame = Mathf.Max(clip.firstFrame, JumpFirstFrame);
                     clip.lockRootHeightY = false;
+                }
+                if (GetUpRange.TryGetValue(name, out var range))
+                {
+                    // Mixamo "Getting Up": only the movement, not the seconds of lying still
+                    // before it and standing still after it. Turning and travel stay root motion,
+                    // which PlayerKnockdown applies to the root while getting up, so the body
+                    // ends standing on the root and the blend to Locomotion does not slide it.
+                    clip.firstFrame = range.first;
+                    clip.lastFrame = range.last;
+                    clip.lockRootRotation = false;
+                    clip.lockRootPositionXZ = false;
                 }
                 clip.keepOriginalOrientation = true;
                 clip.keepOriginalPositionY = true;
@@ -230,6 +252,21 @@ namespace GoldenMile.EditorTools
             t = fallState.AddTransition(locomotion);
             t.hasExitTime = false; t.duration = 0.15f;
             t.AddCondition(AnimatorConditionMode.If, 0, "Grounded");
+
+            // Getting up after a knockdown (PlayerKnockdown plays them with Animator.Play, GetUpState on
+            // the state reports its start and end back to it; NetworkAnimator
+            // replicates the state change). No transitions lead in; each returns to Locomotion at its end.
+            foreach (var (name, y) in new[] { ("GetUpBack", 240f), ("GetUpFront", 300f) })
+            {
+                var clip = LoadClip(name);
+                if (clip == null) Debug.LogWarning($"[CharacterSetup] {AnimDir}/{name}.fbx is missing; the {name} state will be empty.");
+                var getUp = sm.AddState(name, new Vector3(0, y));
+                getUp.motion = clip;
+                getUp.AddStateMachineBehaviour<GoldenMile.Player.GetUpState>();
+                t = getUp.AddTransition(locomotion);
+                // Blend into standing over the last bit of the (trimmed) movement.
+                t.hasExitTime = true; t.exitTime = 0.85f; t.hasFixedDuration = true; t.duration = 0.4f;
+            }
 
             EditorUtility.SetDirty(ctrl);
             AssetDatabase.SaveAssets();
