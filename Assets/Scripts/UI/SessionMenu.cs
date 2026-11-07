@@ -35,7 +35,7 @@ namespace GoldenMile.UI
             if (service.IsConnected)
             {
                 GUILayout.BeginArea(new Rect(10, 10, 260, 100), GUI.skin.box);
-                GUILayout.Label(!service.IsHost ? "In a game" : service.JoinCode == null ? "Solo game" : "Hosting an open game");
+                GUILayout.Label(!service.IsHost ? "In a game" : service.IsSolo ? "Solo game" : "Hosting an open game");
                 GUI.enabled = !busy;
                 if (GUILayout.Button("Leave")) Run(service.LeaveAsync(), "");
                 GUI.enabled = true;

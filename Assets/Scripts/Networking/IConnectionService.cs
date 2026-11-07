@@ -16,6 +16,9 @@ namespace GoldenMile.Networking
         bool IsConnected { get; }
         bool IsHost { get; }
 
+        /// <summary>True in a local game started by <see cref="PlaySoloAsync"/>.</summary>
+        bool IsSolo { get; }
+
         /// <summary>Code that friends enter to join; null when not connected.</summary>
         string JoinCode { get; }
 

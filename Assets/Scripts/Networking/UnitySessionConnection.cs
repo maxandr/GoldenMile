@@ -23,6 +23,7 @@ namespace GoldenMile.Networking
         public int MaxPlayers { get; }
         public bool IsConnected => _session != null || _solo;
         public bool IsHost => _solo || (_session?.IsHost ?? false);
+        public bool IsSolo => _solo;
         public string JoinCode => _session?.Code;
 
         public event Action<string> PlayerJoined;
