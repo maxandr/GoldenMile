@@ -52,20 +52,14 @@ namespace GoldenMile.EditorTools
         static readonly string[] LoopingClips = { "Idle", "Walk", "Run", "Fall" };
         const float JumpFirstFrame = 12f; // bottom of the crouch; the feet leave the ground at ~16
 
-        // Frames of the get-up clips where the character actually moves (30 fps; measured from the
-        // bone curves: GetUpBack lies still until ~55 and stands still after ~195, GetUpFront
-        // starts at ~25 and has settled by ~200).
-        static readonly Dictionary<string, (float first, float last)> GetUpRange = new()
-        {
-            ["GetUpBack"] = (55f, 195f),
-            ["GetUpFront"] = (25f, 200f),
-        };
+        // Get-up clips. They are trimmed to the movement in Mixamo already, so the whole take is used.
+        static readonly string[] GetUpClips = { "GetUpBack", "GetUpFront" };
 
         // Speeds (m/s) at which the blend tree shows each clip; ThirdPersonPlayer feeds real speed.
         public const float WalkSpeed = 2f, RunSpeed = 5.5f;
 
         // Bump when the import settings below change, so Unity reimports the models.
-        public override uint GetVersion() => 4;
+        public override uint GetVersion() => 5;
 
         static bool IsCharacter(string path) => Characters.Any(c => c.model == path);
         static bool IsAnimation(string path) => path.StartsWith(AnimDir + "/") && path.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase);
@@ -114,14 +108,11 @@ namespace GoldenMile.EditorTools
                     clip.firstFrame = Mathf.Max(clip.firstFrame, JumpFirstFrame);
                     clip.lockRootHeightY = false;
                 }
-                if (GetUpRange.TryGetValue(name, out var range))
+                if (GetUpClips.Contains(name))
                 {
-                    // Mixamo "Getting Up": only the movement, not the seconds of lying still
-                    // before it and standing still after it. Turning and travel stay root motion,
-                    // which PlayerKnockdown applies to the root while getting up, so the body
-                    // ends standing on the root and the blend to Locomotion does not slide it.
-                    clip.firstFrame = range.first;
-                    clip.lastFrame = range.last;
+                    // Mixamo "Getting Up": turning and travel stay root motion, which
+                    // PlayerKnockdown applies to the root while getting up, so the body ends
+                    // standing on the root and the blend to Locomotion does not slide it.
                     clip.lockRootRotation = false;
                     clip.lockRootPositionXZ = false;
                 }
