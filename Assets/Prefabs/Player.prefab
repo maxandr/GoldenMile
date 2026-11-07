@@ -110,6 +110,7 @@ GameObject:
   - component: {fileID: 6284154267296781300}
   - component: {fileID: 2506021671726370445}
   - component: {fileID: 4650650986516308497}
+  - component: {fileID: 2553331145945948088}
   - component: {fileID: 8221253527217246390}
   m_Layer: 0
   m_Name: Player
@@ -171,16 +172,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 0
+  GlobalObjectIdHash: 3543725330
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 0
+  m_InScenePlaced: 1
   ActiveSceneSynchronization: 0
-  SceneMigrationSynchronization: 1
+  SceneMigrationSynchronization: 0
   SpawnWithObservers: 1
   DontDestroyWithOwner: 0
   AutoObjectParentSync: 1
@@ -425,6 +426,42 @@ MonoBehaviour:
   drinkDuration: 4.8
   blendOut: 0.3
   cheatDrink: {fileID: 11400000, guid: b8098ac42a9e0cf4a9c41bc4e2282ff2, type: 2}
+--- !u!114 &2553331145945948088
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1042039058564073675}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 31d965fae8c5f514ca8ee6e9f60e183a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Player.PlayerDarts
+  ShowTopMostFoldoutHeaderGroup: 1
+  actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  movement: {fileID: 4572934381772753580}
+  vitals: {fileID: 2414861828053710753}
+  knockdown: {fileID: 2506021671726370445}
+  drinking: {fileID: 4650650986516308497}
+  controller: {fileID: 3411721735990953703}
+  networkTransform: {fileID: 7866356902956205520}
+  soberSway: 0.35
+  drunkSway: 4.5
+  soberSwaySpeed: 0.45
+  drunkSwaySpeed: 1.2
+  drunkShake: 1.2
+  zoom: 0.7
+  fillTime: 0.9
+  drunkFillBoost: 1.3
+  drunkPowerWobble: 0.12
+  sweetSpot: 0.75
+  idealSpeed: 8
+  powerToSpeed: 0.8
+  throwCooldown: 0.6
+  heldOffset: {x: 0.12, y: -0.085, z: 0.3}
+  pullBack: 0.1
+  releaseOffset: {x: 0.14, y: -0.07, z: 0.45}
 --- !u!114 &8221253527217246390
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -441,6 +478,7 @@ MonoBehaviour:
   actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   knockdown: {fileID: 2506021671726370445}
   drinking: {fileID: 4650650986516308497}
+  darts: {fileID: 2553331145945948088}
   maxViewAngle: 35
   serverSlack: 1
 --- !u!1 &1716561066868907441

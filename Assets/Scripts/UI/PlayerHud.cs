@@ -1,3 +1,4 @@
+using GoldenMile.Darts;
 using GoldenMile.Player;
 using UnityEngine;
 
@@ -6,7 +7,8 @@ namespace GoldenMile.UI
     /// <summary>
     /// Temporary HUD (IMGUI, like <see cref="SessionMenu"/>): the local player's health,
     /// intoxication and bladder bars in the bottom-left corner, and the prompt of what E would use
-    /// (<see cref="PlayerInteractor.Focus"/>). Only reads <see cref="PlayerVitals"/> and
+    /// (<see cref="PlayerInteractor.Focus"/>) and, while playing darts, the swaying crosshair, the power
+    /// meter and the turn (<see cref="PlayerDarts"/>, <see cref="Dartboard"/>). Only reads <see cref="PlayerVitals"/> and
     /// <see cref="PlayerInteractor"/> of <see cref="PlayerNetwork.Local"/>; draws nothing until
     /// the local player has spawned.
     /// </summary>
@@ -22,6 +24,7 @@ namespace GoldenMile.UI
         PlayerNetwork owner;
         PlayerVitals vitals;
         PlayerInteractor interactor;
+        PlayerDarts darts;
         GUIStyle label, prompt;
 
         void OnGUI()
@@ -33,6 +36,7 @@ namespace GoldenMile.UI
                 owner = local;
                 vitals = local.GetComponent<PlayerVitals>();
                 interactor = local.GetComponent<PlayerInteractor>();
+                darts = local.GetComponent<PlayerDarts>();
             }
             if (vitals == null || !vitals.IsSpawned) return;
 
@@ -47,6 +51,8 @@ namespace GoldenMile.UI
             Bar(ref y, "Intoxication", vitals.Intoxication, IntoxicationColor);
             Bar(ref y, "Bladder", vitals.Bladder, BladderColor);
 
+            if (darts != null && darts.IsPlaying) DrawDarts(scale, height);
+
             // What E would do, under the centre of the screen.
             var focus = interactor != null ? interactor.Focus : null;
             if (focus != null)
@@ -57,6 +63,60 @@ namespace GoldenMile.UI
                 Fill(r, BackColor);
                 GUI.Label(r, "[E]  " + focus.Prompt, prompt);
             }
+        }
+
+        static readonly Color SweetColor = new(0.3f, 0.85f, 0.35f, 0.85f);
+        static readonly Color OutlineColor = new(0f, 0f, 0f, 0.8f);
+
+        /// <summary>Darts: crosshair where the aim is now, the power meter, the turn and how to play.</summary>
+        void DrawDarts(float scale, float height)
+        {
+            float width = Screen.width / scale;
+            prompt ??= new GUIStyle(label) { fontSize = 16, alignment = TextAnchor.MiddleCenter };
+
+            // Crosshair (screen y is up, GUI y is down).
+            Vector2 p = darts.AimScreenPoint / scale;
+            float cx = p.x, cy = height - p.y;
+            Color cross = darts.CanThrow || darts.Charging ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+            const float gap = 4f, len = 9f;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                float o = pass == 0 ? 1f : 0f; // outline first, 1 px wider on every side
+                Color c = pass == 0 ? OutlineColor : cross;
+                Fill(new Rect(cx - gap - len - o, cy - 1f - o, len + 2 * o, 2f + 2 * o), c);
+                Fill(new Rect(cx + gap - o, cy - 1f - o, len + 2 * o, 2f + 2 * o), c);
+                Fill(new Rect(cx - 1f - o, cy - gap - len - o, 2f + 2 * o, len + 2 * o), c);
+                Fill(new Rect(cx - 1f - o, cy + gap - o, 2f + 2 * o, len + 2 * o), c);
+                Fill(new Rect(cx - 1f - o, cy - 1f - o, 2f + 2 * o, 2f + 2 * o), c);
+            }
+
+            // Power meter, with the sweet spot (the dart flies to the crosshair) in green.
+            if (darts.ShowPower)
+            {
+                var meter = new Rect(width / 2f - 130f, height * 0.8f, 260f, 16f);
+                Fill(meter, BackColor);
+                float inner = meter.width - 4f;
+                Fill(new Rect(meter.x + 2f + inner * (darts.SweetSpot - 0.04f), meter.y + 2f, inner * 0.08f, meter.height - 4f), SweetColor);
+                Fill(new Rect(meter.x + 2f, meter.y + 5f, inner * darts.Power, meter.height - 10f), IntoxicationColor);
+                Fill(new Rect(meter.x + 2f + inner * darts.Power - 1.5f, meter.y - 3f, 3f, meter.height + 6f), Color.white);
+            }
+
+            // The turn and the board's best.
+            Dartboard board = darts.Board;
+            var text = new System.Text.StringBuilder("DARTS    ");
+            for (int i = 0; i < board.DartsPerTurn; i++)
+                text.Append(i < board.DartsThrown ? DartboardLayout.Label(board.DartCode(i)) : "—").Append("   ");
+            text.Append("= ").Append(board.TurnTotal);
+            if (board.Best > 0)
+                text.Append("      Best ").Append(board.Best)
+                    .Append(board.BestBy == darts.OwnerClientId ? " (you)" : $" (player {board.BestBy + 1})");
+            var top = new Rect(width / 2f - 230f, Margin, 460f, 30f);
+            Fill(top, BackColor);
+            GUI.Label(top, text.ToString(), prompt);
+
+            var help = new Rect(width / 2f - 230f, height - Margin - 26f, 460f, 26f);
+            Fill(help, BackColor);
+            GUI.Label(help, "Hold LMB: power, release: throw     [E] Stop playing", prompt);
         }
 
         void Bar(ref float y, string title, float value, Color color)

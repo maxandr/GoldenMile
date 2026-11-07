@@ -56,6 +56,14 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
   to the centre of the view (`PlayerHud` shows its prompt); E sends `InteractRpc` with a
   `NetworkBehaviourReference`, and the server re-checks range and `CanInteract` before calling
   `Interact` (server-authoritative). Nothing can be used while knocked down or drinking.
+- **Darts** (`PlayerDarts`, implements `Darts.IDartThrower`; `Assets/Scripts/Darts/`): a
+  `Dartboard` (in-scene `Interactable` per bar, DartsBuilder) is taken with E; the server
+  remembers the thrower and tells the owner, who steps up to the oche (movement locked, first
+  person, zoom, eyes held still). Aim sway and the power meter depend on intoxication. The owner
+  sends each throw (origin, velocity) to the server, which flies it (`DartFlight`, a plain
+  ballistic arc, so every client draws the same curve), scores it (`DartboardLayout`), keeps the
+  turn and the best turn in NetworkVariables (server-authoritative scoring) and broadcasts the
+  throw; each client flies its own local `ThrownDart`. Darts are not networked objects.
 - **Drinking** (`PlayerDrinking`, implements `Drinks.IDrinker`): the server hands over a served
   `DrinkData` (`TryStartDrinking`), remembers it and tells the owner, who plays the upper-body
   Drink layer; the mug (`HeldMug`, under the left hand: the Mixamo clip drinks with the left)

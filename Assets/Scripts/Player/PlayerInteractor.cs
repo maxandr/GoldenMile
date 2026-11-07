@@ -10,13 +10,14 @@ namespace GoldenMile.Player
     /// looking at (camera direction) within that interactable's range, which the HUD shows as a
     /// prompt; E asks the server to use it. The server checks the distance and
     /// <see cref="Interactable.CanInteract"/> again before calling <see cref="Interactable.Interact"/>.
-    /// Nothing can be used while knocked down or drinking.
+    /// Nothing can be used while knocked down, drinking or playing darts.
     /// </summary>
     public class PlayerInteractor : NetworkBehaviour
     {
         [SerializeField] InputActionAsset actions;
         [SerializeField] PlayerKnockdown knockdown;
         [SerializeField] PlayerDrinking drinking;
+        [SerializeField] PlayerDarts darts;
 
         [Tooltip("Largest angle (degrees) between the view direction and an interactable that still focuses it.")]
         [SerializeField] float maxViewAngle = 35f;
@@ -56,6 +57,7 @@ namespace GoldenMile.Player
         {
             if (knockdown != null && knockdown.IsKnockedDown) return null;
             if (drinking != null && drinking.IsDrinking) return null;
+            if (darts != null && darts.IsPlaying) return null;
 
             Transform view = Camera.main != null ? Camera.main.transform : transform;
             float minDot = Mathf.Cos(maxViewAngle * Mathf.Deg2Rad);

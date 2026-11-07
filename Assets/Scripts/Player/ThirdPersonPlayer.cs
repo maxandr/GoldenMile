@@ -47,6 +47,12 @@ namespace GoldenMile.Player
         /// </summary>
         public bool FaceCamera { get; set; }
 
+        /// <summary>
+        /// While true the body stands still: no walking or jumping (it still turns with the camera in
+        /// first person). Set from outside by activities that hold the player in place (e.g. PlayerDarts).
+        /// </summary>
+        public bool MovementLocked { get; set; }
+
         CharacterController controller;
         InputAction move, jump, sprint;
         bool jumpPressed; // set by the Jump action, used (or dropped) by the next Update
@@ -90,7 +96,7 @@ namespace GoldenMile.Player
         void Update()
         {
             float dt = Time.deltaTime;
-            Vector2 input = Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f);
+            Vector2 input = MovementLocked ? Vector2.zero : Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f);
 
             Vector3 forward = Vector3.forward, right = Vector3.right;
             if (cameraTransform != null)
@@ -121,7 +127,7 @@ namespace GoldenMile.Player
             if (controller.isGrounded)
             {
                 verticalVelocity = -2f;
-                if (jumpPressed) verticalVelocity = Mathf.Sqrt(2f * jumpHeight * -gravity);
+                if (jumpPressed && !MovementLocked) verticalVelocity = Mathf.Sqrt(2f * jumpHeight * -gravity);
             }
             jumpPressed = false; // a press in the air does not jump on landing
             verticalVelocity += gravity * dt;

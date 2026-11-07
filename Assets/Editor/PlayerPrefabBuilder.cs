@@ -16,6 +16,7 @@ namespace GoldenMile.EditorTools
     ///         PlayerVitals (health, intoxication, bladder; server-authoritative),
     ///         PlayerDrunkenness (disabled, owner only; intoxication -> drunk walk / idle and slower movement),
     ///         PlayerDrinking (drinks a served drink; the mug shows in the left hand),
+    ///         PlayerDarts (plays darts at a Dartboard: aim, power, throw),
     ///         PlayerInteractor (E uses the bartender, a mug, ...)
     ///   child Mariner model with its Animator (CharacterSetup), the ragdoll bodies (RagdollBuilder),
     ///         HeldMug under the LeftHand bone (DrinkPrefabBuilder's mug mesh, gripped by the fingers)
@@ -125,11 +126,23 @@ namespace GoldenMile.EditorTools
                 if (drinkClip != null) so.FindProperty("drinkDuration").floatValue = drinkClip.length;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
+                var darts = root.AddComponent<PlayerDarts>();
+                so = new SerializedObject(darts);
+                so.FindProperty("actions").objectReferenceValue = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ActionsPath);
+                so.FindProperty("movement").objectReferenceValue = move;
+                so.FindProperty("vitals").objectReferenceValue = vitals;
+                so.FindProperty("knockdown").objectReferenceValue = knockdown;
+                so.FindProperty("drinking").objectReferenceValue = drinking;
+                so.FindProperty("controller").objectReferenceValue = cc;
+                so.FindProperty("networkTransform").objectReferenceValue = nt;
+                so.ApplyModifiedPropertiesWithoutUndo();
+
                 var interactor = root.AddComponent<PlayerInteractor>();
                 so = new SerializedObject(interactor);
                 so.FindProperty("actions").objectReferenceValue = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ActionsPath);
                 so.FindProperty("knockdown").objectReferenceValue = knockdown;
                 so.FindProperty("drinking").objectReferenceValue = drinking;
+                so.FindProperty("darts").objectReferenceValue = darts;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
                 System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(PrefabPath));

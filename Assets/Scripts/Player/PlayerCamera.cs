@@ -39,6 +39,8 @@ namespace GoldenMile.Player
         [SerializeField] LayerMask collisionMask = ~0;
 
         InputAction look, toggleView, releaseCursor, lockCursor;
+        Camera cam;
+        float baseFov;
         float yaw, pitch, currentDistance;
         bool wasFirstPerson;
 
@@ -48,6 +50,19 @@ namespace GoldenMile.Player
         bool headHidden;
 
         public void SetYaw(float value) => yaw = value;
+        public void SetPitch(float value) => pitch = value;
+
+        /// <summary>First person even if V chose the orbit view (e.g. while playing darts).</summary>
+        public bool ForceFirstPerson { get; set; }
+
+        /// <summary>First person: the eyes stop following the head bone (no animation sway), e.g. to aim steadily.</summary>
+        public bool HoldEyes { get; set; }
+
+        /// <summary>Multiplies the field of view (smoothly); below 1 zooms in. 1 = normal.</summary>
+        public float FovScale { get; set; } = 1f;
+
+        /// <summary>The camera this component moves.</summary>
+        public Camera Camera => cam;
 
         /// <summary>Starts following <paramref name="newTarget"/> facing its way; null stops and frees the cursor.</summary>
         public void SetTarget(Transform newTarget)
@@ -73,6 +88,8 @@ namespace GoldenMile.Player
 
         void Awake()
         {
+            cam = GetComponent<Camera>();
+            if (cam != null) baseFov = cam.fieldOfView;
             look = actions.FindActionMap("Player", true).FindAction("Look", true);
             var cameraMap = actions.FindActionMap("Camera", true);
             toggleView = cameraMap.FindAction("ToggleView", true);
@@ -122,10 +139,11 @@ namespace GoldenMile.Player
                 delta *= mouseSensitivity;
             }
             else delta *= stickSensitivity * Time.deltaTime;
+            delta *= FovScale; // zoomed in: finer aim
 
             // First person only while the player controls the body; a ragdoll is watched from outside.
             bool canMove = movement == null || movement.enabled;
-            bool fp = firstPerson && canMove;
+            bool fp = (firstPerson || ForceFirstPerson) && canMove;
             if (movement != null) movement.FaceCamera = fp;
 
             yaw += delta.x;
@@ -136,6 +154,9 @@ namespace GoldenMile.Player
             if (fp) FirstPersonView();
             else OrbitView(wasFirstPerson);
             wasFirstPerson = fp;
+
+            if (cam != null)
+                cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, baseFov * FovScale, 1f - Mathf.Exp(-8f * Time.deltaTime));
         }
 
         void FirstPersonView()
@@ -147,7 +168,8 @@ namespace GoldenMile.Player
             Vector3 local = head != null
                 ? Quaternion.Inverse(target.rotation) * (head.position - target.position)
                 : new Vector3(0f, fallbackEyeHeight, 0f);
-            eyeLocal = wasFirstPerson ? Vector3.Lerp(eyeLocal, local, 1f - Mathf.Exp(-headFollow * Time.deltaTime)) : local;
+            if (!wasFirstPerson) eyeLocal = local;
+            else if (!HoldEyes) eyeLocal = Vector3.Lerp(eyeLocal, local, 1f - Mathf.Exp(-headFollow * Time.deltaTime));
 
             // Placed in the view's yaw frame, not the body's: the body turns a frame later.
             Vector3 eye = target.position + yawRot * (eyeLocal + eyeOffset);
