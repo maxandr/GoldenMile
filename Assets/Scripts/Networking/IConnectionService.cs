@@ -35,6 +35,13 @@ namespace GoldenMile.Networking
         /// <exception cref="ConnectionException">No game could be joined or created.</exception>
         Task PlayAsync();
 
+        /// <summary>
+        /// Starts a local game with this client as host, without any online service: no sign-in,
+        /// no matchmaking, nobody else can join. Starts at once, for testing and single player.
+        /// </summary>
+        /// <exception cref="ConnectionException">The local game could not be started.</exception>
+        Task PlaySoloAsync();
+
         /// <summary>Creates a game with this client as host and returns its join code.</summary>
         /// <exception cref="ConnectionException">The game could not be created.</exception>
         Task<string> HostAsync();

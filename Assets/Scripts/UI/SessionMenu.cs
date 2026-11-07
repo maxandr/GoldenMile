@@ -7,7 +7,7 @@ namespace GoldenMile.UI
 {
     /// <summary>
     /// Temporary main menu (IMGUI) until the game has a real one. Play joins any open game or
-    /// hosts a new one (no join code). Talks only to <see cref="Connection.Service"/>: no game
+    /// hosts a new one (no join code); Solo starts a local game at once, without online services. Talks only to <see cref="Connection.Service"/>: no game
     /// logic and no backend calls here. While in a game it shows a Leave button
     /// (press Esc to free the cursor).
     /// </summary>
@@ -35,7 +35,7 @@ namespace GoldenMile.UI
             if (service.IsConnected)
             {
                 GUILayout.BeginArea(new Rect(10, 10, 260, 100), GUI.skin.box);
-                GUILayout.Label(service.IsHost ? "Hosting an open game" : "In a game");
+                GUILayout.Label(!service.IsHost ? "In a game" : service.JoinCode == null ? "Solo game" : "Hosting an open game");
                 GUI.enabled = !busy;
                 if (GUILayout.Button("Leave")) Run(service.LeaveAsync(), "");
                 GUI.enabled = true;
@@ -43,11 +43,12 @@ namespace GoldenMile.UI
                 return;
             }
 
-            float w = 300, h = 120;
+            float w = 300, h = 170;
             GUILayout.BeginArea(new Rect((Screen.width / scale - w) / 2, (Screen.height / scale - h) / 2, w, h), GUI.skin.box);
             GUILayout.Label("GoldenMile");
             GUI.enabled = !busy;
             if (GUILayout.Button("Play", GUILayout.Height(40))) Run(service.PlayAsync(), "Looking for a game...");
+            if (GUILayout.Button("Solo", GUILayout.Height(40))) Run(service.PlaySoloAsync(), "");
             GUI.enabled = true;
             GUILayout.Label(status);
             GUILayout.EndArea();

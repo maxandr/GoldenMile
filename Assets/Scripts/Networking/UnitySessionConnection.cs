@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
 using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
 using Unity.Services.Multiplayer;
 using UnityEngine;
 
@@ -17,10 +18,11 @@ namespace GoldenMile.Networking
     public class UnitySessionConnection : IConnectionService
     {
         private ISession _session;
+        private bool _solo;
 
         public int MaxPlayers { get; }
-        public bool IsConnected => _session != null;
-        public bool IsHost => _session?.IsHost ?? false;
+        public bool IsConnected => _session != null || _solo;
+        public bool IsHost => _solo || (_session?.IsHost ?? false);
         public string JoinCode => _session?.Code;
 
         public event Action<string> PlayerJoined;
@@ -47,6 +49,37 @@ namespace GoldenMile.Networking
             {
                 throw new ConnectionException($"Could not find or create a game: {e.Message}", e);
             }
+        }
+
+        public Task PlaySoloAsync()
+        {
+            EnsureNotConnected();
+
+            var network = NetworkManager.Singleton;
+            if (network == null)
+                throw new ConnectionException("No NetworkManager in the scene.");
+
+            // A previous online game leaves the transport set to Relay; switch it back to a direct
+            // connection on localhost. Port 0 lets the OS pick a free port, so several editor
+            // instances can each play solo at the same time.
+            if (network.NetworkConfig.NetworkTransport is UnityTransport transport)
+                transport.SetConnectionData("127.0.0.1", 0, "127.0.0.1");
+
+            if (!network.StartHost())
+                throw new ConnectionException("Could not start a local game.");
+
+            _solo = true;
+            network.OnClientStopped += OnSoloStopped;
+            return Task.CompletedTask;
+        }
+
+        private void OnSoloStopped(bool wasHost)
+        {
+            if (!_solo)
+                return;
+            _solo = false;
+            if (NetworkManager.Singleton != null)
+                NetworkManager.Singleton.OnClientStopped -= OnSoloStopped;
         }
 
         public async Task<string> HostAsync()
@@ -86,6 +119,13 @@ namespace GoldenMile.Networking
 
         public async Task LeaveAsync()
         {
+            if (_solo)
+            {
+                StopNetwork();
+                OnSoloStopped(true);
+                return;
+            }
+
             if (_session == null)
                 return;
 
@@ -120,7 +160,7 @@ namespace GoldenMile.Networking
 
         private void EnsureNotConnected()
         {
-            if (_session != null)
+            if (IsConnected)
                 throw new ConnectionException("Already in a game. Call LeaveAsync first.");
         }
 
