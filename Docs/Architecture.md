@@ -26,7 +26,9 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► ThirdPe
 - Animator parameters are bools/floats only (`Speed`, `Grounded`, `VerticalSpeed`), so
   `NetworkAnimator` replicates them, including to late joiners.
 - **Knockdown** (`PlayerKnockdown` + `Ragdoll`): a car moving towards the player faster than
-  2 m/s (`CarDriver.Velocity`) that overlaps them knocks them down. Owner-authoritative: the owner
+  2 m/s that overlaps them knocks them down. The player sees cars only through
+  `IKnockdownSource` (`Assets/Scripts/Gameplay/`, its `Velocity`), which `CarDriver` implements,
+  so Player does not depend on Vehicles and other hazards can knock players down too. Owner-authoritative: the owner
   detects the hit against the cars as it sees them, simulates the ragdoll, keeps the root under
   the hips (so `NetworkTransform` and the camera follow the body) and, once the body is at rest,
   teleports the root to where the get-up animation starts and plays `GetUpBack` / `GetUpFront`

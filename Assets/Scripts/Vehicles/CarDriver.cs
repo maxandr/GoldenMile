@@ -1,3 +1,4 @@
+using GoldenMile.Gameplay;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
@@ -9,9 +10,9 @@ namespace GoldenMile.Vehicles
     /// server moves the car and NetworkTransform (Server mode) replicates it; on clients this
     /// component does nothing (CarWheels spins the wheels everywhere from the replicated motion).
     /// Slows down for turns (the route's speed limit) and brakes for players, NPCs and other cars
-    /// in front of it.
+    /// in front of it. Knocks players down (<see cref="IKnockdownSource"/>).
     /// </summary>
-    public class CarDriver : NetworkBehaviour
+    public class CarDriver : NetworkBehaviour, IKnockdownSource
     {
         [SerializeField] float maxSpeed = 7f;
         [SerializeField] float acceleration = 2.5f;

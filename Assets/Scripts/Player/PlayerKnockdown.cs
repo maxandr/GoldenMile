@@ -1,4 +1,4 @@
-using GoldenMile.Vehicles;
+using GoldenMile.Gameplay;
 using Unity.Netcode;
 using Unity.Netcode.Components;
 using UnityEngine;
@@ -6,9 +6,10 @@ using UnityEngine;
 namespace GoldenMile.Player
 {
     /// <summary>
-    /// A car that hits the player knocks them down: the character goes ragdoll, lies until it
-    /// comes to rest, then gets up with a Mixamo get-up animation (GetUpBack / GetUpFront,
-    /// chosen by whether it lies on its back or its belly) blended from the ragdoll pose.
+    /// A car (any <see cref="IKnockdownSource"/>) that hits the player knocks them down: the
+    /// character goes ragdoll, lies until it comes to rest, then gets up with a Mixamo get-up
+    /// animation (GetUpBack / GetUpFront, chosen by whether it lies on its back or its belly)
+    /// blended from the ragdoll pose.
     ///
     /// Owner-authoritative like the rest of the player (ADR 0001): the owner detects the hit
     /// against the cars as it sees them, simulates the ragdoll and decides when to get up.
@@ -112,15 +113,15 @@ namespace GoldenMile.Player
             switch (phase)
             {
                 case Phase.Standing:
-                    if (Time.time >= graceUntil && controller.enabled && TryGetHit(out Vector3 launch, out var car))
+                    if (Time.time >= graceUntil && controller.enabled && TryGetHit(out Vector3 launch, out var source))
                     {
                         // The car drives on over the body; colliding with it would press the body
                         // into the road. The hit itself is the launch velocity.
-                        hitBy = car.GetComponentsInChildren<Collider>();
+                        hitBy = source.transform.GetComponentsInChildren<Collider>();
                         EnterDown(true, launch);
                         ragdoll.IgnoreCollisions(hitBy, true);
                         KnockdownRpc(launch);
-                        if (vitals != null) vitals.ReportHit(car.Velocity.magnitude);
+                        if (vitals != null) vitals.ReportHit(source.Velocity.magnitude);
                     }
                     break;
 
@@ -153,11 +154,11 @@ namespace GoldenMile.Player
             graceUntil = Time.time + recoverGrace;
         }
 
-        /// <summary>Is a car that is moving towards the player fast enough overlapping them?</summary>
-        bool TryGetHit(out Vector3 launch, out CarDriver hitCar)
+        /// <summary>Is a knockdown source (a car) moving towards the player fast enough overlapping them?</summary>
+        bool TryGetHit(out Vector3 launch, out IKnockdownSource hitBySource)
         {
             launch = default;
-            hitCar = null;
+            hitBySource = null;
             Vector3 up = Vector3.up;
             Vector3 p = transform.position + controller.center;
             float half = Mathf.Max(0f, controller.height / 2f - controller.radius);
@@ -165,11 +166,11 @@ namespace GoldenMile.Player
             int n = Physics.OverlapCapsuleNonAlloc(p - up * half, p + up * half, r, overlap, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
             {
-                var car = overlap[i].GetComponentInParent<CarDriver>();
-                if (car == null) continue;
-                Vector3 v = car.Velocity;
+                var source = overlap[i].GetComponentInParent<IKnockdownSource>();
+                if (source == null) continue;
+                Vector3 v = source.Velocity;
                 float speed = v.magnitude;
-                Vector3 away = transform.position - car.transform.position;
+                Vector3 away = transform.position - source.transform.position;
                 away.y = 0f;
                 if (speed < minHitSpeed || Vector3.Dot(v, away) <= 0f) continue;
 
@@ -178,7 +179,7 @@ namespace GoldenMile.Player
                 side.y = 0f;
                 side = side.sqrMagnitude > 1e-4f ? side.normalized : Vector3.zero;
                 launch = v * carVelocityTransfer + side * (sidewaysPush * speed) + up * (upwardBase + upwardPerSpeed * speed);
-                hitCar = car;
+                hitBySource = source;
                 return true;
             }
             return false;
