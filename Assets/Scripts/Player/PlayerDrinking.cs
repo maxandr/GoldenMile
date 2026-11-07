@@ -86,11 +86,6 @@ namespace GoldenMile.Player
 
         void UpdateOwner()
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            // Cheat: T drinks instantly, without the animation (editor and development builds only).
-            var kb = Keyboard.current;
-            if (kb != null && kb.tKey.wasPressedThisFrame) CheatDrinkRpc();
-#endif
             if (drinkTimer <= 0f) return;
 
             if (knockdown != null && knockdown.IsKnockedDown)
@@ -135,7 +130,30 @@ namespace GoldenMile.Player
             holding.Value = false;
         }
 
+        public override void OnNetworkSpawn()
+        {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (!IsOwner) return;
+            cheatAction = InputSystem.actions?.FindAction("Cheats/InstantDrink");
+            if (cheatAction == null) return;
+            cheatAction.performed += OnCheatDrink;
+            cheatAction.Enable();
+#endif
+        }
+
+        public override void OnNetworkDespawn()
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (cheatAction != null) cheatAction.performed -= OnCheatDrink;
+            cheatAction = null;
+#endif
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        InputAction cheatAction;   // Cheats/InstantDrink (T) of the project-wide actions, owner only
+
+        void OnCheatDrink(InputAction.CallbackContext _) => CheatDrinkRpc();
+
         /// <summary>Cheat (T): applies <see cref="cheatDrink"/> at once, with no animation and no rate limit.</summary>
         [Rpc(SendTo.Server)]
         void CheatDrinkRpc(RpcParams rpcParams = default)

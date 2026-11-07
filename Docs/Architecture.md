@@ -91,6 +91,12 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
 - Models: Meshy T-pose models rigged by `Art/Blender/rig_meshy_character.py` (measures the
   joints from the mesh, automatic weights), re-exported with `export_character_fbx.py`.
 
+## Input
+- Event-driven only (ADR 0002): every key is an action in `Assets/InputSystem_Actions.inputactions`
+  (maps `Player`, `Camera`, `Cheats`, `UI`); scripts subscribe to `performed`/`started` and
+  unsubscribe on disable/despawn. No `Keyboard.current` / `Mouse.current` / `WasPressedThisFrame`
+  polling; only continuous values (`Move`, `Look`, holding `Sprint`) are read every frame.
+
 ## UI — `Assets/Scripts/UI/`, `GoldenMile.UI`
 - `SessionMenu`: temporary IMGUI menu with one Play button (`IConnectionService.PlayAsync`: quick-join any open game, or host a new open one; no join code); reads state and calls `Connection.Service` only.
 - `PlayerHud`: temporary IMGUI HUD on the NetworkManager, the local player's three vitals bars

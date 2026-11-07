@@ -49,6 +49,7 @@ namespace GoldenMile.Player
 
         CharacterController controller;
         InputAction move, jump, sprint;
+        bool jumpPressed; // set by the Jump action, used (or dropped) by the next Update
         Vector3 planarVelocity;
         float verticalVelocity, airTime, gait;
 
@@ -73,9 +74,18 @@ namespace GoldenMile.Player
             planarVelocity = Vector3.zero;
             verticalVelocity = airTime = 0f;
             gait = walkSpeed;
+            jumpPressed = false;
+            jump.performed += OnJump;
             actions.FindActionMap("Player", true).Enable();
         }
-        void OnDisable() => actions.FindActionMap("Player", true).Disable();
+
+        void OnDisable()
+        {
+            jump.performed -= OnJump;
+            actions.FindActionMap("Player", true).Disable();
+        }
+
+        void OnJump(InputAction.CallbackContext _) => jumpPressed = true;
 
         void Update()
         {
@@ -111,8 +121,9 @@ namespace GoldenMile.Player
             if (controller.isGrounded)
             {
                 verticalVelocity = -2f;
-                if (jump.WasPressedThisFrame()) verticalVelocity = Mathf.Sqrt(2f * jumpHeight * -gravity);
+                if (jumpPressed) verticalVelocity = Mathf.Sqrt(2f * jumpHeight * -gravity);
             }
+            jumpPressed = false; // a press in the air does not jump on landing
             verticalVelocity += gravity * dt;
 
             controller.Move((planarVelocity + Vector3.up * verticalVelocity) * dt);

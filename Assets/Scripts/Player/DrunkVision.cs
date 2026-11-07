@@ -10,7 +10,8 @@ namespace GoldenMile.Player
     /// weight follows the local player's intoxication (0 = sober, nothing changes; 1 = fully drunk,
     /// every effect at full strength). The image sways and swims (animated lens distortion),
     /// colours split at the edges (chromatic aberration), the distance goes blurry (Gaussian depth
-    /// of field), lights glare (bloom), the edges darken and the hue drifts.
+    /// of field), lights glare (bloom), the edges darken and the hue drifts. Very drunk, the eyes
+    /// see double (<see cref="DoubleVisionPass"/>, a full-screen pass enqueued on game cameras).
     /// Purely local: each client only sees its own player's state. G (cheat) turns it off and on.
     /// Creates itself on start, so no scene needs to contain it.
     /// </summary>
@@ -45,8 +46,54 @@ namespace GoldenMile.Player
         /// <summary>Current strength of the effect, 0..1 (shown as 0..100%).</summary>
         public float Strength => drunk;
 
+        // Double vision: only when very drunk, from DoubleFrom to DoubleFull of the smoothed intoxication.
+        const float DoubleFrom = 0.55f, DoubleFull = 0.9f;
+        const float DoubleMaxShift = 0.022f;   // UV each copy moves from the centre at full strength
+
+        Material doubleMaterial;
+        DoubleVisionPass doublePass;
+        float doubleAmount;
+
+        InputAction toggleAction;   // Cheats/ToggleDrunkVision (G) of the project-wide actions
+
+        void OnEnable()
+        {
+            RenderPipelineManager.beginCameraRendering += EnqueueDoubleVision;
+            toggleAction = InputSystem.actions?.FindAction("Cheats/ToggleDrunkVision");
+            if (toggleAction == null) return;
+            toggleAction.performed += OnToggle;
+            toggleAction.Enable();
+        }
+
+        void OnDisable()
+        {
+            RenderPipelineManager.beginCameraRendering -= EnqueueDoubleVision;
+            if (toggleAction != null) toggleAction.performed -= OnToggle;
+        }
+
+        void OnToggle(InputAction.CallbackContext _)
+        {
+            cheatOff = !cheatOff;
+            cheatLabelUntil = Time.unscaledTime + 2f;
+        }
+
+        void EnqueueDoubleVision(ScriptableRenderContext context, Camera cam)
+        {
+            if (doublePass == null || doubleAmount <= 0.001f || cam.cameraType != CameraType.Game) return;
+            if (!cam.TryGetComponent(out UniversalAdditionalCameraData data) || data.scriptableRenderer == null) return;
+            data.scriptableRenderer.EnqueuePass(doublePass);
+        }
+
         void Awake()
         {
+            var shader = Resources.Load<Shader>("DrunkDoubleVision");
+            if (shader != null && shader.isSupported)
+            {
+                doubleMaterial = CoreUtils.CreateEngineMaterial(shader);
+                doublePass = new DoubleVisionPass(doubleMaterial);
+            }
+            else Debug.LogWarning("DrunkVision: shader Resources/DrunkDoubleVision is missing, no double vision.");
+
             profile = ScriptableObject.CreateInstance<VolumeProfile>();
             profile.name = "DrunkVision";
 
@@ -86,17 +133,11 @@ namespace GoldenMile.Player
         void OnDestroy()
         {
             if (profile != null) Destroy(profile);
+            CoreUtils.Destroy(doubleMaterial);
         }
 
         void Update()
         {
-            var kb = Keyboard.current;
-            if (kb != null && kb.gKey.wasPressedThisFrame)
-            {
-                cheatOff = !cheatOff;
-                cheatLabelUntil = Time.unscaledTime + 2f;
-            }
-
             float target = 0f;
             if (!cheatOff && FindVitals()) target = vitals.Intoxication;
             drunk = Mathf.MoveTowards(drunk, target, Time.unscaledDeltaTime / BlendTime);
@@ -104,6 +145,23 @@ namespace GoldenMile.Player
             volume.weight = drunk;
             volume.enabled = drunk > 0.001f;
             if (volume.enabled) Animate(Time.time);
+            AnimateDoubleVision(Time.time);
+        }
+
+        /// <summary>
+        /// The two images drift apart and now and then almost come together, as if the eyes keep
+        /// trying to focus; a little vertical slip makes it look less like a clean stereo split.
+        /// </summary>
+        void AnimateDoubleVision(float t)
+        {
+            float x = Mathf.Clamp01((drunk - DoubleFrom) / (DoubleFull - DoubleFrom));
+            doubleAmount = x * x * (3f - 2f * x);
+            if (doublePass == null || doubleAmount <= 0.001f) return;
+
+            float apart = Mathf.Clamp01(0.6f + 0.35f * Mathf.Sin(t * 0.8f) + 0.2f * Mathf.Sin(t * 2.3f + 0.5f));
+            float shift = DoubleMaxShift * doubleAmount * apart;
+            var offset = new Vector2(shift, shift * 0.25f * Mathf.Sin(t * 0.57f));
+            doublePass.Set(offset, doubleAmount);
         }
 
         bool FindVitals()

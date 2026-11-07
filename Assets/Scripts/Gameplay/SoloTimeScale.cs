@@ -23,25 +23,39 @@ namespace GoldenMile.Gameplay
             go.AddComponent<SoloTimeScale>();
         }
 
+        // Cheats/TimeScale (mouse wheel) and Cheats/TimeScaleReset (wheel click), project-wide actions.
+        InputAction scaleAction, resetAction;
+
+        void OnEnable()
+        {
+            scaleAction = InputSystem.actions?.FindAction("Cheats/TimeScale");
+            resetAction = InputSystem.actions?.FindAction("Cheats/TimeScaleReset");
+            if (scaleAction != null) { scaleAction.performed += OnScroll; scaleAction.Enable(); }
+            if (resetAction != null) { resetAction.performed += OnReset; resetAction.Enable(); }
+        }
+
+        void OnDisable()
+        {
+            if (scaleAction != null) scaleAction.performed -= OnScroll;
+            if (resetAction != null) resetAction.performed -= OnReset;
+        }
+
+        // Online every client has to run at the same speed: keep 1 if a game stops being solo.
         void Update()
         {
-            if (!Connection.Service.IsSolo)
-            {
-                if (Time.timeScale != 1f) Time.timeScale = 1f;
-                return;
-            }
+            if (!Connection.Service.IsSolo && Time.timeScale != 1f) Time.timeScale = 1f;
+        }
 
-            var mouse = Mouse.current;
-            if (mouse == null) return;
+        void OnReset(InputAction.CallbackContext _)
+        {
+            if (Connection.Service.IsSolo) Time.timeScale = 1f;
+        }
 
-            if (mouse.middleButton.wasPressedThisFrame)
-            {
-                Time.timeScale = 1f;
-                return;
-            }
-
+        void OnScroll(InputAction.CallbackContext ctx)
+        {
+            if (!Connection.Service.IsSolo) return;
             // Only the sign: wheel values per notch differ between platforms.
-            float scroll = mouse.scroll.ReadValue().y;
+            float scroll = ctx.ReadValue<float>();
             if (scroll == 0f) return;
             float scale = Time.timeScale * (scroll > 0f ? Step : 1f / Step);
             // Snap back to exactly 1 when passing it, so the wheel can find normal speed again.

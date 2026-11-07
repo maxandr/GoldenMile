@@ -33,13 +33,23 @@ namespace GoldenMile.Player
             interact = actions.FindActionMap("Player", true).FindAction("Interact", true);
         }
 
+        public override void OnNetworkSpawn()
+        {
+            // started, not performed: Interact has a Hold interaction, a tap must be enough.
+            if (IsOwner) interact.started += OnInteract;
+        }
+
+        public override void OnNetworkDespawn() => interact.started -= OnInteract;
+
+        void OnInteract(InputAction.CallbackContext _)
+        {
+            if (Focus != null) InteractRpc(new NetworkBehaviourReference(Focus));
+        }
+
         void Update()
         {
             if (!IsSpawned || !IsOwner) return;
             Focus = FindFocus();
-            // WasPressedThisFrame ignores the Hold interaction on Interact: a tap is enough.
-            if (Focus != null && interact.WasPressedThisFrame())
-                InteractRpc(new NetworkBehaviourReference(Focus));
         }
 
         Interactable FindFocus()

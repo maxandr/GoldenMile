@@ -38,7 +38,7 @@ namespace GoldenMile.Player
         [SerializeField] float collisionRadius = 0.25f;
         [SerializeField] LayerMask collisionMask = ~0;
 
-        InputAction look;
+        InputAction look, toggleView, releaseCursor, lockCursor;
         float yaw, pitch, currentDistance;
         bool wasFirstPerson;
 
@@ -74,13 +74,35 @@ namespace GoldenMile.Player
         void Awake()
         {
             look = actions.FindActionMap("Player", true).FindAction("Look", true);
+            var cameraMap = actions.FindActionMap("Camera", true);
+            toggleView = cameraMap.FindAction("ToggleView", true);
+            releaseCursor = cameraMap.FindAction("ReleaseCursor", true);
+            lockCursor = cameraMap.FindAction("LockCursor", true);
             currentDistance = distance;
             if (target != null) SetTarget(target);
         }
 
-        void OnEnable() => LockCursor(target != null);
+        void OnEnable()
+        {
+            LockCursor(target != null);
+            toggleView.performed += OnToggleView;
+            releaseCursor.performed += OnReleaseCursor;
+            lockCursor.performed += OnLockCursor;
+            // Its own map: ThirdPersonPlayer disables the Player map while the body can't move.
+            actions.FindActionMap("Camera", true).Enable();
+        }
 
-        void OnDisable() => HideHead(false);
+        void OnDisable()
+        {
+            toggleView.performed -= OnToggleView;
+            releaseCursor.performed -= OnReleaseCursor;
+            lockCursor.performed -= OnLockCursor;
+            HideHead(false);
+        }
+
+        void OnToggleView(InputAction.CallbackContext _) { if (target != null) firstPerson = !firstPerson; }
+        void OnReleaseCursor(InputAction.CallbackContext _) { if (target != null) LockCursor(false); }
+        void OnLockCursor(InputAction.CallbackContext _) { if (target != null) LockCursor(true); }
 
         static void LockCursor(bool locked)
         {
@@ -91,11 +113,6 @@ namespace GoldenMile.Player
         void LateUpdate()
         {
             if (target == null) return;
-
-            var kb = Keyboard.current; var mouse = Mouse.current;
-            if (kb != null && kb.escapeKey.wasPressedThisFrame) LockCursor(false);
-            if (kb != null && kb.vKey.wasPressedThisFrame) firstPerson = !firstPerson;
-            if (mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked) LockCursor(true);
 
             Vector2 delta = look.ReadValue<Vector2>();
             bool fromMouse = look.activeControl != null && look.activeControl.device is Pointer;
