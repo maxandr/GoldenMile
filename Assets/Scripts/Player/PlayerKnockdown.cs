@@ -70,8 +70,11 @@ namespace GoldenMile.Player
         /// <summary>True from the hit until the character stands again.</summary>
         public bool IsKnockedDown => phase != Phase.Standing;
 
+        PlayerVitals vitals;
+
         void Awake()
         {
+            vitals = GetComponent<PlayerVitals>();
             sendBuffer = new Quaternion[ragdoll.BodyCount];
         }
 
@@ -117,6 +120,7 @@ namespace GoldenMile.Player
                         EnterDown(true, launch);
                         ragdoll.IgnoreCollisions(hitBy, true);
                         KnockdownRpc(launch);
+                        if (vitals != null) vitals.ReportHit(car.Velocity.magnitude);
                     }
                     break;
 

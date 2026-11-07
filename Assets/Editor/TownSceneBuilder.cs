@@ -322,6 +322,7 @@ namespace GoldenMile.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
 
             netGo.AddComponent<SessionMenu>();
+            netGo.AddComponent<PlayerHud>();
 
             // Townsfolk: the host builds the NavMesh and spawns the wandering NPCs.
             var npcs = netGo.AddComponent<NpcSpawner>();

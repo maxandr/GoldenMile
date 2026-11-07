@@ -11,7 +11,8 @@ namespace GoldenMile.EditorTools
     /// Builds the networked player prefab, Assets/Prefabs/Player.prefab:
     ///   root  CharacterController, NetworkObject, NetworkTransform (Owner), NetworkAnimator (Owner),
     ///         ThirdPersonPlayer (disabled; PlayerNetwork enables it on the owner), PlayerNetwork
-    ///         Ragdoll, PlayerKnockdown (cars knock the player down)
+    ///         Ragdoll, PlayerKnockdown (cars knock the player down),
+    ///         PlayerVitals (health, intoxication, bladder; server-authoritative)
     ///   child Mariner model with its Animator (CharacterSetup) and the ragdoll bodies (RagdollBuilder).
     /// GoldenMile > Build Player Prefab; TownSceneBuilder calls it too.
     /// </summary>
@@ -86,6 +87,8 @@ namespace GoldenMile.EditorTools
                 so.FindProperty("controller").objectReferenceValue = cc;
                 so.FindProperty("networkTransform").objectReferenceValue = nt;
                 so.ApplyModifiedPropertiesWithoutUndo();
+
+                root.AddComponent<PlayerVitals>();
 
                 System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(PrefabPath));
                 var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
