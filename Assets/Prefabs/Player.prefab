@@ -197,10 +197,10 @@ MonoBehaviour:
   animator: {fileID: 974042327807397304}
   walkSpeed: 2.5
   sprintSpeed: 5.5
-  acceleration: 30
+  acceleration: 60
   sprintAcceleration: 6
   sprintDeceleration: 8
-  speedDampTime: 0.15
+  speedDampTime: 0.05
   fallDelay: 0.15
   turnSpeed: 720
   jumpHeight: 1.1

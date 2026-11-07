@@ -25,13 +25,13 @@ namespace GoldenMile.Player
         [Tooltip("Must equal CharacterSetup.RunSpeed: the blend tree shows the plain run at this Speed.")]
         [SerializeField] float sprintSpeed = 5.5f;
         [Tooltip("Starting, stopping and turning (m/s²).")]
-        [SerializeField] float acceleration = 30f;
+        [SerializeField] float acceleration = 60f;
         [Tooltip("Speeding up from walk to sprint (m/s²): lower means a longer, smoother run-up.")]
         [SerializeField] float sprintAcceleration = 6f;
         [Tooltip("Slowing down from sprint to walk (m/s²).")]
         [SerializeField] float sprintDeceleration = 8f;
-        [Tooltip("Damping time of the animator's Speed parameter (s).")]
-        [SerializeField] float speedDampTime = 0.15f;
+        [Tooltip("Damping time of the animator's Speed parameter (s); kept short so starting off doesn't linger in the idle / walk mix.")]
+        [SerializeField] float speedDampTime = 0.05f;
         [Tooltip("Airborne time before the Fall animation starts, so steps and slopes don't trigger it.")]
         [SerializeField] float fallDelay = 0.15f;
         [SerializeField] float turnSpeed = 720f;
