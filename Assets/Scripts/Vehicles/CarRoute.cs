@@ -8,8 +8,8 @@ namespace GoldenMile.Vehicles
     /// <see cref="points"/> (local X/Z; Y is ignored, the loop lies on this transform's plane).
     /// It is baked into a polyline with a speed limit per sample, from the curvature, so cars slow
     /// down for the turns. Only the server reads it (CarDriver); clients just see the cars move.
-    /// TownSceneBuilder places it on the street; the default points are the town's main street,
-    /// right-hand traffic, with a U-turn at each end.
+    /// TownSceneBuilder places one on each avenue with the points from the town plan
+    /// (<c>TownPlan.carRoutes</c>): right-hand traffic, with a U-turn before each dead end.
     /// </summary>
     public class CarRoute : MonoBehaviour
     {
@@ -33,6 +33,13 @@ namespace GoldenMile.Vehicles
         void Awake() => Bake();
 
         void OnValidate() => samples.Clear();
+
+        /// <summary>Replaces the control points (local X/Z) and re-bakes the loop.</summary>
+        public void SetPoints(Vector3[] newPoints)
+        {
+            points = newPoints;
+            Bake();
+        }
 
         /// <summary>World position at <paramref name="distance"/> metres along the loop (wraps).</summary>
         public Vector3 PositionAt(float distance) => transform.TransformPoint(LocalAt(distance));

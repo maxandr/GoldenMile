@@ -9,7 +9,7 @@ namespace GoldenMile.Drinks
     /// <see cref="drinkPrefab"/> (a mug of beer) at <see cref="serveSpot"/> on the counter, and
     /// anyone can then drink it (<see cref="DrinkPickup"/>). One drink on the counter at a time:
     /// he serves the next one once it has been drunk.
-    /// An in-scene placed NetworkObject (TownSceneBuilder puts it on the scene's Bartender), so the
+    /// An in-scene placed NetworkObject (TownSceneBuilder puts one in every bar), so the
     /// players' requests can name it; it never moves, so it has no NetworkTransform.
     /// </summary>
     public class Bartender : Interactable

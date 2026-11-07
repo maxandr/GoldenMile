@@ -555,6 +555,34 @@
             ]
         },
         {
+            "name": "Hud",
+            "id": "b23631b5-8807-4f50-8fa6-5f2bceed6177",
+            "actions": [
+                {
+                    "name": "ToggleMap",
+                    "type": "Button",
+                    "id": "ab9c604f-f0b9-4e94-a0cc-c4650e33634f",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "id": "7ff6eeb7-8a42-4aac-a8cf-f301278ce8bc",
+                    "path": "<Keyboard>/m",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Keyboard&Mouse",
+                    "action": "ToggleMap",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                }
+            ]
+        },
+        {
             "name": "Cheats",
             "id": "7cf94f81-18ea-4f8e-ac6b-50ea43ae67cb",
             "actions": [

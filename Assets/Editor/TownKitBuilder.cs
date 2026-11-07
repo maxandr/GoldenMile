@@ -1,0 +1,266 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using GoldenMile.Town;
+using UnityEditor;
+using UnityEngine;
+
+namespace GoldenMile.EditorTools
+{
+    /// <summary>
+    /// Builds the town kit from the Blender export (Assets/Art/Town: Town.fbx + Town_palette.json):
+    /// the URP materials from the palette, then one prefab per module in Assets/Prefabs/Town/
+    /// (Bar, House_N0..S4, EndBlock_E/W, StreetLamp, Tree, Hydrant) and TownKit.asset listing them.
+    /// Each module is a copy of its subtree of Town.fbx, re-rooted so it faces +Z (its street) with
+    /// the pivot in the middle of its front on the building line; the point lights are added on
+    /// its LIGHT_* empties from the palette (Art/Blender/split_town_props.py puts every light
+    /// under the module it belongs to). GoldenMile > Build Town Kit; TownSceneBuilder calls it.
+    /// </summary>
+    static class TownKitBuilder
+    {
+        public const string ArtRoot = "Assets/Art/Town";
+        public const string ModelPath = ArtRoot + "/Town.fbx";
+        const string PalettePath = ArtRoot + "/Town_palette.json";
+        const string MaterialDir = ArtRoot + "/Materials";
+        const string PrefabDir = "Assets/Prefabs/Town";
+        public const string KitPath = PrefabDir + "/TownKit.asset";
+        const float LightIntensityScale = 4f;
+
+        // Blender town (in Unity axes): the street runs along X at Z = 0; north buildings (Unity -Z)
+        // face +Z, south ones -Z, with their fronts on the building line Z = ±6.45.
+        static readonly string[] Houses = { "House_N0", "House_N1", "House_N2", "House_N3", "House_S0", "House_S1", "House_S2", "House_S3", "House_S4" };
+        static readonly string[] EndBlocks = { "EndBlock_E", "EndBlock_W" };
+
+        [Serializable] class MatDef { public string name; public float[] color; public float smoothness; public float[] emission; public float emissionStrength; public string texture; public float tile; }
+        [Serializable] class LightDef { public string name; public float[] color; public float range; public float intensity; }
+        [Serializable] class Palette { public MatDef[] materials; public LightDef[] lights; }
+
+        [MenuItem("GoldenMile/Build Town Kit")]
+        public static TownKit Build()
+        {
+            var palette = JsonUtility.FromJson<Palette>(File.ReadAllText(PalettePath));
+            var materials = CreateMaterials(palette);
+            ConfigureModel(materials);
+            Directory.CreateDirectory(PrefabDir);
+
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
+            var town = (GameObject)PrefabUtility.InstantiatePrefab(model);
+            PrefabUtility.UnpackPrefabInstance(town, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            var kit = LoadOrCreateKit();
+            try
+            {
+                AddLights(town.transform, palette.lights);
+                foreach (var t in town.GetComponentsInChildren<Transform>(true)) t.gameObject.isStatic = true;
+
+                kit.bar = Building(town.transform, "Bar", "Bar");
+                var houses = new List<GameObject>();
+                foreach (var h in Houses)
+                    if (Building(town.transform, h, h) is { } p) houses.Add(p);
+                kit.houses = houses.ToArray();
+                var ends = new List<GameObject>();
+                foreach (var e in EndBlocks)
+                    if (EndBlock(town.transform, e) is { } p) ends.Add(p);
+                kit.endBlocks = ends.ToArray();
+                kit.streetLamp = Prop(town.transform, "StreetLamp_01", "StreetLamp");
+                kit.tree = Prop(town.transform, "Tree_01", "Tree");
+                kit.hydrant = Prop(town.transform, "Hydrant", "Hydrant");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(town);
+            }
+
+            Material M(string n) => materials.TryGetValue(n, out var m) ? m : null;
+            kit.asphalt = M("M_Asphalt");
+            kit.curb = M("M_Curb");
+            kit.sidewalk = M("M_Sidewalk");
+            kit.laneLine = M("M_LineWhite");
+            kit.grass = M("M_Grass");
+            kit.wall = M("M_BrickDark");
+            EditorUtility.SetDirty(kit);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[GoldenMile] Town kit built: {kit.houses.Length} houses, {kit.endBlocks.Length} end blocks, bar {(kit.bar != null)}");
+            return kit;
+        }
+
+        static TownKit LoadOrCreateKit()
+        {
+            var kit = AssetDatabase.LoadAssetAtPath<TownKit>(KitPath);
+            if (kit != null) return kit;
+            kit = ScriptableObject.CreateInstance<TownKit>();
+            AssetDatabase.CreateAsset(kit, KitPath);
+            return kit;
+        }
+
+        /// <summary>A building on the original street: its front is the building line nearer to Z = 0.</summary>
+        static GameObject Building(Transform town, string source, string prefabName)
+        {
+            Transform src = Find(town, source);
+            if (src == null) { Debug.LogWarning($"[GoldenMile] Town kit: no {source} in Town.fbx"); return null; }
+            Bounds b = RendererBounds(src);
+            bool north = b.center.z < 0f;
+            var pivot = new Vector3(b.center.x, 0f, north ? -TownPlan.BuildingLine : TownPlan.BuildingLine);
+            return SaveModule(src, prefabName, pivot, north ? Vector3.forward : Vector3.back);
+        }
+
+        /// <summary>An end block stood across the street's end, its windowed long side facing the street.</summary>
+        static GameObject EndBlock(Transform town, string source)
+        {
+            Transform src = Find(town, source);
+            if (src == null) { Debug.LogWarning($"[GoldenMile] Town kit: no {source} in Town.fbx"); return null; }
+            Bounds b = RendererBounds(src);
+            bool west = b.center.x < 0f;
+            var pivot = new Vector3(west ? b.max.x : b.min.x, 0f, b.center.z);
+            return SaveModule(src, source, pivot, west ? Vector3.right : Vector3.left);
+        }
+
+        /// <summary>A street prop: pivot at its own origin (bottom centre), placed at sidewalk height.</summary>
+        static GameObject Prop(Transform town, string source, string prefabName)
+        {
+            Transform src = Find(town, source);
+            if (src == null) { Debug.LogWarning($"[GoldenMile] Town kit: no {source} in Town.fbx (run Art/Blender/split_town_props.py)"); return null; }
+            Vector3 p = src.position;
+            var pivot = new Vector3(p.x, TownPlan.SidewalkHeight, p.z);
+            // Props stand on the sidewalk facing the road (Z = 0).
+            return SaveModule(src, prefabName, pivot, p.z < 0f ? Vector3.forward : Vector3.back);
+        }
+
+        static GameObject SaveModule(Transform src, string prefabName, Vector3 pivot, Vector3 facing)
+        {
+            var root = new GameObject(prefabName) { isStatic = true };
+            root.transform.SetPositionAndRotation(pivot, Quaternion.LookRotation(facing));
+            src.SetParent(root.transform, true);
+            root.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            try
+            {
+                return PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabDir}/{prefabName}.prefab");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+
+        static Bounds RendererBounds(Transform t)
+        {
+            var renderers = t.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) return new Bounds(t.position, Vector3.zero);
+            Bounds b = renderers[0].bounds;
+            foreach (var r in renderers) b.Encapsulate(r.bounds);
+            return b;
+        }
+
+        static Transform Find(Transform root, string name)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name == name) return t;
+            return null;
+        }
+
+        static void AddLights(Transform town, LightDef[] defs)
+        {
+            var byName = new Dictionary<string, LightDef>();
+            foreach (var d in defs) byName[d.name] = d;
+            int count = 0;
+            foreach (var t in town.GetComponentsInChildren<Transform>(true))
+            {
+                if (!byName.TryGetValue(t.name, out var d)) continue;
+                count++;
+                var light = t.gameObject.AddComponent<Light>();
+                light.type = LightType.Point;
+                light.color = new Color(d.color[0], d.color[1], d.color[2]);
+                light.range = d.range;
+                light.intensity = d.intensity * LightIntensityScale;
+                light.shadows = LightShadows.None;
+                light.lightmapBakeType = LightmapBakeType.Realtime;
+            }
+            if (count < defs.Length) Debug.LogWarning($"[GoldenMile] Town kit: {defs.Length - count} palette lights have no LIGHT_* empty in Town.fbx");
+        }
+
+        static Dictionary<string, Material> CreateMaterials(Palette palette)
+        {
+            Directory.CreateDirectory(MaterialDir);
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            var result = new Dictionary<string, Material>();
+            foreach (var def in palette.materials)
+            {
+                // Build the material fully in memory and only then create the asset: URP's material
+                // postprocessor sets the keywords (_EMISSION) from the properties at creation time.
+                string path = $"{MaterialDir}/{def.name}.mat";
+                AssetDatabase.DeleteAsset(path);
+                var mat = new Material(shader) { name = def.name };
+
+                var color = new Color(def.color[0], def.color[1], def.color[2]);
+                mat.SetColor("_BaseColor", color);
+                mat.SetFloat("_Smoothness", Mathf.Clamp01(def.smoothness) * 0.6f);
+                mat.SetFloat("_Metallic", 0f);
+
+                Texture2D tex = null;
+                if (!string.IsNullOrEmpty(def.texture))
+                {
+                    string texPath = $"{ArtRoot}/Textures/{def.texture}.png";
+                    if (AssetImporter.GetAtPath(texPath) is TextureImporter ti && ti.wrapMode != TextureWrapMode.Repeat)
+                    { ti.wrapMode = TextureWrapMode.Repeat; ti.SaveAndReimport(); }
+                    tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+                }
+                mat.SetTexture("_BaseMap", tex);
+                // The mesh UVs are in metres, so tiling = 1 / texture size in metres.
+                float tile = def.tile > 0f ? def.tile : 1f;
+                mat.SetTextureScale("_BaseMap", Vector2.one / tile);
+
+                if (def.emissionStrength > 0f)
+                {
+                    var e = new Color(def.emission[0], def.emission[1], def.emission[2]).linear * (def.emissionStrength * 0.6f);
+                    mat.EnableKeyword("_EMISSION");
+                    mat.SetColor("_EmissionColor", e);
+                    mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                }
+                else
+                {
+                    mat.DisableKeyword("_EMISSION");
+                    mat.SetColor("_EmissionColor", Color.black);
+                    mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
+                }
+                AssetDatabase.CreateAsset(mat, path);
+                result[def.name] = mat;
+            }
+            AssetDatabase.SaveAssets();
+
+            // Safety net in case a postprocessor cleared the keyword anyway.
+            foreach (var def in palette.materials)
+            {
+                var mat = AssetDatabase.LoadAssetAtPath<Material>($"{MaterialDir}/{def.name}.mat");
+                if (def.emissionStrength > 0f && !mat.IsKeywordEnabled("_EMISSION"))
+                {
+                    mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                    mat.EnableKeyword("_EMISSION");
+                    EditorUtility.SetDirty(mat);
+                }
+                result[def.name] = mat;
+            }
+            AssetDatabase.SaveAssets();
+            return result;
+        }
+
+        static void ConfigureModel(Dictionary<string, Material> materials)
+        {
+            var importer = (ModelImporter)AssetImporter.GetAtPath(ModelPath);
+            importer.globalScale = 1f;
+            importer.useFileScale = true;
+            // The FBX is exported Y-up with the axis conversion already baked in (export_town_fbx.py).
+            importer.bakeAxisConversion = false;
+            importer.addCollider = true;
+            // NpcSpawner builds the NavMesh from these meshes at runtime, which needs CPU access to them.
+            importer.isReadable = true;
+            importer.importCameras = false;
+            importer.importLights = false;
+            importer.importAnimation = false;
+            importer.animationType = ModelImporterAnimationType.None;
+            importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
+            importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
+            foreach (var kv in materials)
+                importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), kv.Key), kv.Value);
+            importer.SaveAndReimport();
+        }
+    }
+}

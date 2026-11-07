@@ -1,16 +1,15 @@
-using System;
 using System.Collections.Generic;
 using System.IO;
 using GoldenMile.Drinks;
 using GoldenMile.Networking;
 using GoldenMile.Npc;
 using GoldenMile.Player;
+using GoldenMile.Town;
 using GoldenMile.UI;
 using GoldenMile.Vehicles;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEditor;
-using UnityEditor.AssetImporters;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -20,26 +19,26 @@ using UnityEngine.Rendering.Universal;
 namespace GoldenMile.EditorTools
 {
     /// <summary>
-    /// Builds Assets/Scenes/Town.unity from the Blender export in Assets/Art/Town
-    /// (Town.fbx + Town_palette.json): URP materials, lights from the LIGHT_* empties,
-    /// night atmosphere, post-processing, the camera and the NetworkManager that spawns the networked players.
+    /// Builds Assets/Scenes/Town.unity: plans the town (<see cref="TownPlanner"/>, fixed
+    /// <see cref="Seed"/> and <see cref="Settings"/>), assembles it from the town kit
+    /// (<see cref="TownKitBuilder"/>, modules from Town.fbx) with <see cref="TownAssembler"/>, and adds
+    /// a bartender to every bar, night atmosphere, post-processing, the camera and the NetworkManager
+    /// that spawns the networked players, the townsfolk and the traffic.
     /// Runs once automatically if the scene is missing; rerun via GoldenMile > Build Town Scene.
+    /// The generated meshes (streets, ground, walls) are saved to Assets/Art/Town/Generated/.
     /// </summary>
     [InitializeOnLoad]
     static class TownSceneBuilder
     {
-        const string Root = "Assets/Art/Town";
-        const string ModelPath = Root + "/Town.fbx";
-        const string PalettePath = Root + "/Town_palette.json";
-        const string MaterialDir = Root + "/Materials";
         const string ScenePath = "Assets/Scenes/Town.unity";
+        const string GeneratedDir = TownKitBuilder.ArtRoot + "/Generated";
         const string ActionsPath = "Assets/InputSystem_Actions.inputactions";
         const string NetworkPrefabsPath = "Assets/DefaultNetworkPrefabs.asset";
-        const float LightIntensityScale = 4f;
+        const string BarIconPath = "Assets/Art/UI/Icons/Bar_Icon.png";
 
-        [Serializable] class MatDef { public string name; public float[] color; public float smoothness; public float[] emission; public float emissionStrength; public string texture; public float tile; }
-        [Serializable] class LightDef { public string name; public float[] color; public float range; public float intensity; }
-        [Serializable] class Palette { public MatDef[] materials; public LightDef[] lights; }
+        /// <summary>The town's seed. Fixed for now; a runtime generator will pick a new one per game (Docs/Decisions/0002-modular-town.md).</summary>
+        public const int Seed = 1;
+        public static TownPlanSettings Settings => new() { avenues = 4, segments = 3, lotsPerRow = 5, bars = 8 };
 
         static TownSceneBuilder()
         {
@@ -48,7 +47,7 @@ namespace GoldenMile.EditorTools
                 // Multiplayer Play Mode clones live under Library/VP and must not write assets.
                 if (Application.dataPath.Replace('\\', '/').Contains("/Library/VP/")) return;
                 if (EditorApplication.isPlayingOrWillChangePlaymode) return;
-                if (File.Exists(ScenePath) || !File.Exists(ModelPath)) return;
+                if (File.Exists(ScenePath) || !File.Exists(TownKitBuilder.ModelPath)) return;
                 Build();
             };
         }
@@ -58,146 +57,46 @@ namespace GoldenMile.EditorTools
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
-            var palette = JsonUtility.FromJson<Palette>(File.ReadAllText(PalettePath));
-            var materials = CreateMaterials(palette);
-            ConfigureModel(materials);
+            TownKit kit = TownKitBuilder.Build();
+            TownPlanSettings settings = Settings;
+            settings.houseVariants = kit.houses.Length;
+            settings.endBlockVariants = kit.endBlocks.Length;
+            TownPlan plan = TownPlanner.Plan(settings, Seed);
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var town = TownAssembler.Build(plan, kit, null, (prefab, parent) => (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent));
+            foreach (var t in town.root.GetComponentsInChildren<Transform>(true)) t.gameObject.isStatic = true;
+            SaveMeshes(town.meshes);
+            // The plan stays in the scene for the map (and anything else that needs the layout at runtime).
+            town.root.AddComponent<TownLayout>().Set(plan);
 
-            var model = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
-            var town = (GameObject)PrefabUtility.InstantiatePrefab(model);
-            town.name = "Town";
-            foreach (var t in town.GetComponentsInChildren<Transform>()) t.gameObject.isStatic = true;
-
-            AddLights(town.transform, palette.lights);
             SetupAtmosphere();
-            AddBounds(town);
-            AddPlayer(town.transform);
-            AddBartender(town.transform);
+            AddBounds(plan.bounds);
+            var spawn = new GameObject("SpawnPoint").transform;
+            spawn.SetPositionAndRotation(plan.spawnPoint, Quaternion.Euler(0f, plan.spawnYaw, 0f));
+            Transform lookAt = town.spawnBar != null ? FindChild(town.spawnBar.transform, "LIGHT_Bar_awning") : null;
+            AddPlayer(town.root.transform, spawn, lookAt, plan);
+
+            var mug = DrinkPrefabBuilder.Build();
+            foreach (var bar in town.bars) AddBartender(bar.transform, mug);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             HashInSceneNetworkObjects(scene);
             AddToBuildSettings();
-            Debug.Log("[GoldenMile] Town scene built: " + ScenePath + ". Press Play.");
+            Debug.Log($"[GoldenMile] Town scene built: {ScenePath} — {town.bars.Count} bars, {plan.lots.Count} plots, " +
+                      $"{plan.bounds.size.x:0} x {plan.bounds.size.z:0} m. Press Play.");
         }
 
-        static Dictionary<string, Material> CreateMaterials(Palette palette)
+        static void SaveMeshes(List<Mesh> meshes)
         {
-            Directory.CreateDirectory(MaterialDir);
-            var shader = Shader.Find("Universal Render Pipeline/Lit");
-            var result = new Dictionary<string, Material>();
-            foreach (var def in palette.materials)
+            Directory.CreateDirectory(GeneratedDir);
+            foreach (var mesh in meshes)
             {
-                // Build the material fully in memory and only then create the asset: URP's material
-                // postprocessor sets the keywords (_EMISSION) from the properties at creation time.
-                string path = $"{MaterialDir}/{def.name}.mat";
+                string path = $"{GeneratedDir}/{mesh.name}.asset";
                 AssetDatabase.DeleteAsset(path);
-                var mat = new Material(shader) { name = def.name };
-
-                var color = new Color(def.color[0], def.color[1], def.color[2]);
-                mat.SetColor("_BaseColor", color);
-                mat.SetFloat("_Smoothness", Mathf.Clamp01(def.smoothness) * 0.6f);
-                mat.SetFloat("_Metallic", 0f);
-
-                Texture2D tex = null;
-                if (!string.IsNullOrEmpty(def.texture))
-                {
-                    string texPath = $"{Root}/Textures/{def.texture}.png";
-                    if (AssetImporter.GetAtPath(texPath) is TextureImporter ti && ti.wrapMode != TextureWrapMode.Repeat)
-                    { ti.wrapMode = TextureWrapMode.Repeat; ti.SaveAndReimport(); }
-                    tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
-                }
-                mat.SetTexture("_BaseMap", tex);
-                // The mesh UVs are in metres, so tiling = 1 / texture size in metres.
-                float tile = def.tile > 0f ? def.tile : 1f;
-                mat.SetTextureScale("_BaseMap", Vector2.one / tile);
-
-                if (def.emissionStrength > 0f)
-                {
-                    var e = new Color(def.emission[0], def.emission[1], def.emission[2]).linear * (def.emissionStrength * 0.6f);
-                    mat.EnableKeyword("_EMISSION");
-                    mat.SetColor("_EmissionColor", e);
-                    mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
-                }
-                else
-                {
-                    mat.DisableKeyword("_EMISSION");
-                    mat.SetColor("_EmissionColor", Color.black);
-                    mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
-                }
-                AssetDatabase.CreateAsset(mat, path);
-                result[def.name] = mat;
+                AssetDatabase.CreateAsset(mesh, path);
             }
             AssetDatabase.SaveAssets();
-
-            // Safety net in case a postprocessor cleared the keyword anyway.
-            int emissive = 0;
-            foreach (var def in palette.materials)
-            {
-                if (def.emissionStrength <= 0f) continue;
-                var mat = AssetDatabase.LoadAssetAtPath<Material>($"{MaterialDir}/{def.name}.mat");
-                if (!mat.IsKeywordEnabled("_EMISSION"))
-                {
-                    mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
-                    mat.EnableKeyword("_EMISSION");
-                    EditorUtility.SetDirty(mat);
-                }
-                if (mat.IsKeywordEnabled("_EMISSION")) emissive++;
-                result[def.name] = mat;
-            }
-            AssetDatabase.SaveAssets();
-            Debug.Log($"[GoldenMile] Town materials: {palette.materials.Length}, emissive: {emissive}");
-            return result;
-        }
-
-        static void ConfigureModel(Dictionary<string, Material> materials)
-        {
-            var importer = (ModelImporter)AssetImporter.GetAtPath(ModelPath);
-            importer.globalScale = 1f;
-            importer.useFileScale = true;
-            // The FBX is exported Y-up with the axis conversion already baked in (export_town_fbx.py).
-            importer.bakeAxisConversion = false;
-            importer.addCollider = true;
-            // NpcSpawner builds the NavMesh from these meshes at runtime, which needs CPU access to them.
-            importer.isReadable = true;
-            importer.importCameras = false;
-            importer.importLights = false;
-            importer.importAnimation = false;
-            importer.animationType = ModelImporterAnimationType.None;
-            importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
-            importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
-            foreach (var kv in materials)
-                importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), kv.Key), kv.Value);
-            importer.SaveAndReimport();
-        }
-
-        static void AddLights(Transform town, LightDef[] defs)
-        {
-            // Lights are separate scene objects placed at the LIGHT_* empties, not components added
-            // to the FBX instance: added components are prefab overrides keyed by the model's internal
-            // object IDs, and they silently drop off when the hierarchy in Blender changes.
-            var byName = new Dictionary<string, LightDef>();
-            foreach (var d in defs) byName[d.name] = d;
-            var root = new GameObject("TownLights").transform;
-            int count = 0;
-            foreach (var t in town.GetComponentsInChildren<Transform>())
-            {
-                if (!byName.TryGetValue(t.name, out var d)) continue;
-                var go = new GameObject(t.name);
-                go.transform.SetParent(root, false);
-                go.transform.position = t.position;
-                go.isStatic = true;
-                count++;
-                var light = go.AddComponent<Light>();
-                light.type = LightType.Point;
-                light.color = new Color(d.color[0], d.color[1], d.color[2]);
-                light.range = d.range;
-                light.intensity = d.intensity * LightIntensityScale;
-                light.shadows = LightShadows.None;
-                light.lightmapBakeType = LightmapBakeType.Realtime;
-            }
-            Debug.Log($"[GoldenMile] Town lights: {count} of {defs.Length} from the palette");
-            if (count < defs.Length) Debug.LogWarning("[GoldenMile] Some palette lights have no LIGHT_* empty in Town.fbx");
         }
 
         static void SetupAtmosphere()
@@ -221,7 +120,7 @@ namespace GoldenMile.EditorTools
             RenderSettings.fogColor = new Color(0.12f, 0.09f, 0.22f);
             RenderSettings.fogDensity = 0.012f;
 
-            string profilePath = Root + "/TownVolumeProfile.asset";
+            string profilePath = TownKitBuilder.ArtRoot + "/TownVolumeProfile.asset";
             var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(profilePath);
             if (profile == null)
             {
@@ -247,10 +146,9 @@ namespace GoldenMile.EditorTools
             volume.sharedProfile = profile;
         }
 
-        static void AddBounds(GameObject town)
+        /// <summary>Invisible walls round the town (the boundary walls are only 4 m high).</summary>
+        static void AddBounds(Bounds b)
         {
-            var b = new Bounds(town.transform.position, Vector3.zero);
-            foreach (var r in town.GetComponentsInChildren<Renderer>()) b.Encapsulate(r.bounds);
             var root = new GameObject("WorldBounds").transform;
             const float h = 30f, t = 1f;
             void Wall(string n, Vector3 c, Vector3 s)
@@ -272,20 +170,10 @@ namespace GoldenMile.EditorTools
         /// client once a game is hosted or joined (SessionMenu). The scene has the camera, which
         /// follows the local player, and the NetworkManager with the spawn rules.
         /// </summary>
-        static void AddPlayer(Transform town)
+        static void AddPlayer(Transform town, Transform spawn, Transform lookAt, TownPlan plan)
         {
             var actions = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ActionsPath);
-            Transform spawn = FindChild(town, "SpawnPoint");
-            Transform bar = FindChild(town, "LIGHT_Bar_awning");
             GameObject playerPrefab = PlayerPrefabBuilder.Build();
-
-            Vector3 viewFrom = spawn != null ? spawn.position : Vector3.zero;
-            Quaternion facing = Quaternion.identity;
-            if (bar != null)
-            {
-                Vector3 look = bar.position - viewFrom; look.y = 0f;
-                if (look.sqrMagnitude > 0.01f) facing = Quaternion.LookRotation(look);
-            }
 
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             var cam = camGo.AddComponent<Camera>();
@@ -295,9 +183,9 @@ namespace GoldenMile.EditorTools
             cam.backgroundColor = new Color(0.1f, 0.07f, 0.2f);
             camGo.AddComponent<AudioListener>();
             camGo.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
-            // Until the local player spawns, the camera shows the street from the spawn point.
-            camGo.transform.position = viewFrom + facing * new Vector3(0f, 2.5f, -4.5f);
-            camGo.transform.LookAt(viewFrom + Vector3.up * 1.6f);
+            // Until the local player spawns, the camera shows the start bar from the spawn point.
+            camGo.transform.position = spawn.position + spawn.rotation * new Vector3(0f, 2.5f, -4.5f);
+            camGo.transform.LookAt(spawn.position + Vector3.up * 1.6f);
 
             var orbit = camGo.AddComponent<PlayerCamera>();
             var so = new SerializedObject(orbit);
@@ -320,13 +208,17 @@ namespace GoldenMile.EditorTools
             var spawner = netGo.AddComponent<PlayerSpawner>();
             so = new SerializedObject(spawner);
             so.FindProperty("spawnPoint").objectReferenceValue = spawn;
-            so.FindProperty("lookAt").objectReferenceValue = bar;
+            so.FindProperty("lookAt").objectReferenceValue = lookAt;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             netGo.AddComponent<SessionMenu>();
             netGo.AddComponent<PlayerHud>();
+            var map = netGo.AddComponent<TownMap>();
+            so = new SerializedObject(map);
+            so.FindProperty("barIcon").objectReferenceValue = LoadIcon(BarIconPath);
+            so.ApplyModifiedPropertiesWithoutUndo();
 
-            // Townsfolk: the host builds the NavMesh and spawns the wandering NPCs.
+            // Townsfolk: the host builds the NavMesh and spawns the wandering NPCs over the whole town.
             var npcs = netGo.AddComponent<NpcSpawner>();
             so = new SerializedObject(npcs);
             GameObject[] npcPrefabs = NpcPrefabBuilder.Build();
@@ -335,20 +227,28 @@ namespace GoldenMile.EditorTools
             for (int i = 0; i < npcPrefabs.Length; i++) prefabsProp.GetArrayElementAtIndex(i).objectReferenceValue = npcPrefabs[i];
             so.FindProperty("town").objectReferenceValue = town;
             so.FindProperty("center").objectReferenceValue = spawn;
+            so.FindProperty("radius").floatValue = Mathf.Max(25f, Mathf.Min(plan.bounds.extents.x, plan.bounds.extents.z) * 0.6f);
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            AddTraffic(town, netGo);
+            AddTraffic(netGo, plan);
         }
 
         /// <summary>
-        /// Cars: a CarRoute loop on the main street (the road surface is 2 cm above the town's
-        /// origin; its default points are the street's lanes with a U-turn at each end) and a
-        /// TrafficSpawner on the NetworkManager that spawns the car prefabs on it when a game is hosted.
+        /// Cars: a CarRoute loop on each avenue (from the plan, 2 cm above the ground: the road
+        /// surface) and a TrafficSpawner on the NetworkManager that spawns the car prefabs on them.
         /// </summary>
-        static void AddTraffic(Transform town, GameObject netGo)
+        static void AddTraffic(GameObject netGo, TownPlan plan)
         {
-            var route = new GameObject("CarRoute").AddComponent<CarRoute>();
-            route.transform.position = town.position + Vector3.up * 0.02f;
+            var routesRoot = new GameObject("CarRoutes").transform;
+            var routes = new List<CarRoute>();
+            for (int i = 0; i < plan.carRoutes.Count; i++)
+            {
+                var route = new GameObject($"CarRoute_{i + 1}").AddComponent<CarRoute>();
+                route.transform.SetParent(routesRoot);
+                route.transform.position = Vector3.up * TownPlan.RoadHeight;
+                route.SetPoints(plan.carRoutes[i]);
+                routes.Add(route);
+            }
 
             var traffic = netGo.AddComponent<TrafficSpawner>();
             var so = new SerializedObject(traffic);
@@ -356,28 +256,30 @@ namespace GoldenMile.EditorTools
             var prefabsProp = so.FindProperty("prefabs");
             prefabsProp.arraySize = cars.Length;
             for (int i = 0; i < cars.Length; i++) prefabsProp.GetArrayElementAtIndex(i).objectReferenceValue = cars[i];
-            so.FindProperty("route").objectReferenceValue = route;
+            var routesProp = so.FindProperty("routes");
+            routesProp.arraySize = routes.Count;
+            for (int i = 0; i < routes.Count; i++) routesProp.GetArrayElementAtIndex(i).objectReferenceValue = routes[i];
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>
-        /// The bartender NPC stands at the NPC_Bartender empty (behind the bar counter) and faces
-        /// the BarCounter, playing Idle. Every client has the same copy in its scene; it is an
-        /// in-scene placed NetworkObject with Bartender (E orders a beer, served on the counter at
-        /// ServeSpot). Like the lights, it is a separate object, not a child of the FBX instance.
+        /// A bartender at the bar's NPC_Bartender empty (behind the counter), facing the BarCounter,
+        /// playing Idle. Every client has the same copy in its scene: an in-scene placed NetworkObject
+        /// with Bartender (E orders a beer, served on the counter at ServeSpot). A separate scene
+        /// object next to the bar module, not a child of it.
         /// </summary>
-        static void AddBartender(Transform town)
+        static void AddBartender(Transform bar, DrinkPickup mugPrefab)
         {
-            Transform spot = FindChild(town, "NPC_Bartender");
+            Transform spot = FindChild(bar, "NPC_Bartender");
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterSetup.BartenderModelPath);
             if (spot == null || model == null)
             {
-                Debug.LogWarning("[GoldenMile] No bartender: NPC_Bartender empty in Town.fbx or Bartender.fbx is missing");
+                Debug.LogWarning($"[GoldenMile] No bartender in {bar.name}: NPC_Bartender empty in Town.fbx or Bartender.fbx is missing");
                 return;
             }
 
             var bartender = (GameObject)PrefabUtility.InstantiatePrefab(model);
-            bartender.name = "Bartender";
+            bartender.name = "Bartender_" + bar.name;
             bartender.transform.position = spot.position;
 
             var animator = bartender.GetComponent<Animator>();
@@ -394,10 +296,10 @@ namespace GoldenMile.EditorTools
             body.height = 1.7f; body.radius = 0.25f; body.center = new Vector3(0f, 0.85f, 0f);
 
             // Face the counter: the character looks along +Z when its left arm is on -X.
-            Transform counter = FindChild(town, "BarCounter");
-            Vector3 look = counter != null ? counter.position - spot.position : Vector3.back;
+            Transform counter = FindChild(bar, "BarCounter");
+            Vector3 look = counter != null ? counter.position - spot.position : bar.forward;
             look.y = 0f;
-            if (look.sqrMagnitude < 0.0001f) look = Vector3.back;
+            if (look.sqrMagnitude < 0.0001f) look = bar.forward;
             bartender.transform.rotation = Quaternion.LookRotation(look);
             Transform leftArm = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.LeftUpperArm) : null;
             if (leftArm != null && bartender.transform.InverseTransformPoint(leftArm.position).x > 0f)
@@ -405,7 +307,6 @@ namespace GoldenMile.EditorTools
 
             // He serves beer: E orders a mug, which he puts on the counter in front of him, at the
             // customers' edge. In-scene placed NetworkObject (hashed by HashInSceneNetworkObjects).
-            var mugPrefab = DrinkPrefabBuilder.Build();
             var serveSpot = new GameObject("ServeSpot").transform;
             serveSpot.SetParent(bartender.transform, false);
             Vector3 fwd = look.normalized;
@@ -433,7 +334,7 @@ namespace GoldenMile.EditorTools
         }
 
         /// <summary>
-        /// In-scene placed NetworkObjects (the bartender) are identified by GlobalObjectIdHash, which
+        /// In-scene placed NetworkObjects (the bartenders) are identified by GlobalObjectIdHash, which
         /// NGO computes in NetworkObject.OnValidate from the object's id in the saved scene. A new,
         /// unsaved scene has no such id yet, so the hash stays 0 and the clients cannot match the
         /// object: compute it now that the scene is saved, and save again.
@@ -453,9 +354,29 @@ namespace GoldenMile.EditorTools
             EditorSceneManager.SaveScene(scene);
         }
 
+        /// <summary>A UI icon (PNG with alpha), imported as an uncompressed sprite-free texture without mipmaps.</summary>
+        static Texture2D LoadIcon(string path)
+        {
+            // A PNG just copied into Assets has no importer until it is imported.
+            if (AssetImporter.GetAtPath(path) == null && File.Exists(path)) AssetDatabase.ImportAsset(path);
+            if (AssetImporter.GetAtPath(path) is TextureImporter ti &&
+                (ti.mipmapEnabled || !ti.alphaIsTransparency || ti.textureCompression != TextureImporterCompression.Uncompressed))
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.mipmapEnabled = false;
+                ti.alphaIsTransparency = true;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.textureCompression = TextureImporterCompression.Uncompressed;
+                ti.SaveAndReimport();
+            }
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (icon == null) Debug.LogWarning($"[GoldenMile] {path} is missing; the map shows no bar icons.");
+            return icon;
+        }
+
         static Transform FindChild(Transform root, string name)
         {
-            foreach (var t in root.GetComponentsInChildren<Transform>())
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
                 if (t.name == name) return t;
             return null;
         }
