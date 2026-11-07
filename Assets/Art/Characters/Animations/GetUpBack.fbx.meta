@@ -35,8 +35,8 @@ ModelImporter:
       name: GetUpBack
       takeName: mixamo.com
       internalID: -203655887218126122
-      firstFrame: 55
-      lastFrame: 195
+      firstFrame: 0
+      lastFrame: 51
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
