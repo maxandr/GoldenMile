@@ -18,6 +18,7 @@ GameObject:
   - component: {fileID: 6284154267296781300}
   - component: {fileID: 2506021671726370445}
   - component: {fileID: 2414861828053710753}
+  - component: {fileID: 4650650986516308497}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -78,16 +79,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 0
+  GlobalObjectIdHash: 2827775523
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 0
+  m_InScenePlaced: 1
   ActiveSceneSynchronization: 0
-  SceneMigrationSynchronization: 1
+  SceneMigrationSynchronization: 0
   SpawnWithObservers: 1
   DontDestroyWithOwner: 0
   AutoObjectParentSync: 1
@@ -170,6 +171,14 @@ MonoBehaviour:
       NameHash: -1148172834
       Synchronize: 1
       ParameterType: 1
+    - name: Drunk
+      NameHash: -649906751
+      Synchronize: 1
+      ParameterType: 1
+    - name: Drinking
+      NameHash: 963803069
+      Synchronize: 1
+      ParameterType: 4
   AnimatorParametersExpanded: 0
 --- !u!114 &4572934381772753580
 MonoBehaviour:
@@ -193,6 +202,8 @@ MonoBehaviour:
   turnSpeed: 720
   jumpHeight: 1.1
   gravity: -20
+  drunkSpeedFactor: 0.7
+  drunkBlendTime: 1.5
 --- !u!114 &3299171747081933376
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -283,6 +294,27 @@ MonoBehaviour:
   hitDamagePerSpeed: 0.03
   maxHitDamage: 0.6
   sendStep: 0.002
+--- !u!114 &4650650986516308497
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1042039058564073675}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b24c9f769460cf24985e8751c4876b5e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Player.PlayerDrinking
+  ShowTopMostFoldoutHeaderGroup: 1
+  actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  animator: {fileID: 974042327807397304}
+  movement: {fileID: 4572934381772753580}
+  knockdown: {fileID: 2506021671726370445}
+  vitals: {fileID: 2414861828053710753}
+  drinkDuration: 4.8
+  blendOut: 0.3
+  drink: {fileID: 11400000, guid: b8098ac42a9e0cf4a9c41bc4e2282ff2, type: 2}
 --- !u!1001 &6696549180068278313
 PrefabInstance:
   m_ObjectHideFlags: 0

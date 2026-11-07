@@ -1,3 +1,4 @@
+using GoldenMile.Drinks;
 using GoldenMile.Player;
 using Unity.Netcode;
 using Unity.Netcode.Components;
@@ -12,7 +13,8 @@ namespace GoldenMile.EditorTools
     ///   root  CharacterController, NetworkObject, NetworkTransform (Owner), NetworkAnimator (Owner),
     ///         ThirdPersonPlayer (disabled; PlayerNetwork enables it on the owner), PlayerNetwork
     ///         Ragdoll, PlayerKnockdown (cars knock the player down),
-    ///         PlayerVitals (health, intoxication, bladder; server-authoritative)
+    ///         PlayerVitals (health, intoxication, bladder; server-authoritative),
+    ///         PlayerDrinking (E drinks; feeds intoxication to the drunk walk / idle)
     ///   child Mariner model with its Animator (CharacterSetup) and the ragdoll bodies (RagdollBuilder).
     /// GoldenMile > Build Player Prefab; TownSceneBuilder calls it too.
     /// </summary>
@@ -20,6 +22,8 @@ namespace GoldenMile.EditorTools
     {
         public const string PrefabPath = "Assets/Prefabs/Player.prefab";
         const string ActionsPath = "Assets/InputSystem_Actions.inputactions";
+        // What E drinks (a DrinkData asset made by hand, not by this builder).
+        const string DefaultDrinkPath = "Assets/Data/Drinks/Beer.asset";
 
         [MenuItem("GoldenMile/Build Player Prefab")]
         public static GameObject Build()
@@ -88,7 +92,21 @@ namespace GoldenMile.EditorTools
                 so.FindProperty("networkTransform").objectReferenceValue = nt;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
-                root.AddComponent<PlayerVitals>();
+                var vitals = root.AddComponent<PlayerVitals>();
+
+                var drinking = root.AddComponent<PlayerDrinking>();
+                so = new SerializedObject(drinking);
+                so.FindProperty("actions").objectReferenceValue = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ActionsPath);
+                so.FindProperty("animator").objectReferenceValue = animator;
+                so.FindProperty("movement").objectReferenceValue = move;
+                so.FindProperty("knockdown").objectReferenceValue = knockdown;
+                so.FindProperty("vitals").objectReferenceValue = vitals;
+                var beer = AssetDatabase.LoadAssetAtPath<DrinkData>(DefaultDrinkPath);
+                if (beer == null) Debug.LogWarning($"[PlayerPrefabBuilder] {DefaultDrinkPath} is missing; E drinks nothing.");
+                so.FindProperty("drink").objectReferenceValue = beer;
+                var drinkClip = CharacterSetup.LoadClip("Drink");
+                if (drinkClip != null) so.FindProperty("drinkDuration").floatValue = drinkClip.length;
+                so.ApplyModifiedPropertiesWithoutUndo();
 
                 System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(PrefabPath));
                 var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);

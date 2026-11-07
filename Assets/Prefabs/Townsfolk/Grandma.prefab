@@ -142,6 +142,14 @@ MonoBehaviour:
       NameHash: -1148172834
       Synchronize: 1
       ParameterType: 1
+    - name: Drunk
+      NameHash: -649906751
+      Synchronize: 1
+      ParameterType: 1
+    - name: Drinking
+      NameHash: 963803069
+      Synchronize: 1
+      ParameterType: 4
   AnimatorParametersExpanded: 0
 --- !u!136 &7455002551408230358
 CapsuleCollider:

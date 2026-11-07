@@ -49,7 +49,14 @@ namespace GoldenMile.EditorTools
             (BartenderModelPath, "M_Bartender", BartenderDir + "/Bartender_Albedo.png"),
         }.Concat(Townsfolk.Select(n => (TownsfolkModelPath(n), "M_" + n, $"Assets/Art/Characters/{n}/{n}_Albedo.png"))).ToArray();
         const string AnimDir = "Assets/Art/Characters/Animations";
-        static readonly string[] LoopingClips = { "Idle", "Walk", "Run", "Fall" };
+        static readonly string[] LoopingClips = { "Idle", "Walk", "Run", "Fall", "DrunkIdle", "DrunkIdle1", "WalkDrunk0", "WalkDrunk1", "WalkDrunk2", "WalkDrunk3" };
+
+        // Drunk walks, from slightly tipsy to barely standing (Mixamo "Drunk Walking" variants, In Place);
+        // index i plays at ThirdPersonPlayer.DrunkLevels[i]. Standing: Idle up to level 0, DrunkIdle at
+        // level 1, DrunkIdle1 (more drunk) from level 2.
+        static readonly string[] DrunkWalkClips = { "WalkDrunk0", "WalkDrunk1", "WalkDrunk2", "WalkDrunk3" };
+        // Upper-body layer that plays Drink (Mixamo "Drinking") over the locomotion; PlayerDrinking.
+        public const string UpperBodyMaskPath = CharacterDir + "/UpperBody.mask";
         const float JumpFirstFrame = 12f; // bottom of the crouch; the feet leave the ground at ~16
 
         // Get-up clips. They are trimmed to the movement in Mixamo already, so the whole take is used.
@@ -179,7 +186,7 @@ namespace GoldenMile.EditorTools
             return ctrl;
         }
 
-        static AnimationClip LoadClip(string name)
+        public static AnimationClip LoadClip(string name)
         {
             return AssetDatabase.LoadAllAssetsAtPath($"{AnimDir}/{name}.fbx")
                 .OfType<AnimationClip>()
@@ -205,13 +212,22 @@ namespace GoldenMile.EditorTools
             ctrl.AddParameter("Speed", AnimatorControllerParameterType.Float);
             ctrl.AddParameter("Grounded", AnimatorControllerParameterType.Bool);
             ctrl.AddParameter("VerticalSpeed", AnimatorControllerParameterType.Float);
+            ctrl.AddParameter("Drunk", AnimatorControllerParameterType.Float);
+            ctrl.AddParameter("Drinking", AnimatorControllerParameterType.Bool);
             ctrl.parameters = ctrl.parameters.Select(p => { if (p.name == "Grounded") p.defaultBool = true; return p; }).ToArray();
 
             var sm = ctrl.layers[0].stateMachine;
             var tree = new BlendTree { name = "Locomotion", blendType = BlendTreeType.Simple1D, blendParameter = "Speed", useAutomaticThresholds = false };
             AssetDatabase.AddObjectToAsset(tree, ctrl);
-            if (idle) tree.AddChild(idle, 0f);
-            if (walk) tree.AddChild(walk, WalkSpeed);
+
+            // Idle and Walk are each a tree on Drunk (ThirdPersonPlayer sets it to one of its
+            // DrunkLevels, so normally exactly one clip plays). Run stays sober.
+            float[] levels = GoldenMile.Player.ThirdPersonPlayer.DrunkLevels;
+            AnimationClip drunkIdle = LoadClip("DrunkIdle"), drunkIdle1 = LoadClip("DrunkIdle1");
+            var idleTree = DrunkTree(ctrl, "Idle", idle, new[] { (idle, levels[0]), (drunkIdle, levels[1]), (drunkIdle1, levels[2]) });
+            var walkTree = DrunkTree(ctrl, "Walk", walk, DrunkWalkClips.Select((n, i) => (LoadClip(n), levels[i])).ToArray());
+            if (idleTree) tree.AddChild(idleTree, 0f);
+            if (walkTree) tree.AddChild(walkTree, WalkSpeed);
             if (run) tree.AddChild(run, RunSpeed);
 
             var locomotion = sm.AddState("Locomotion", new Vector3(300, 0));
@@ -259,10 +275,81 @@ namespace GoldenMile.EditorTools
                 t.hasExitTime = true; t.exitTime = 0.85f; t.hasFixedDuration = true; t.duration = 0.4f;
             }
 
+            BuildDrinkLayer(ctrl);
+
             EditorUtility.SetDirty(ctrl);
             AssetDatabase.SaveAssets();
             BuildBartenderController();
             return ctrl;
+        }
+
+        /// <summary>
+        /// A 1D tree on Drunk: the sober clip at 0, then each drunk variant at its level. Missing
+        /// variants are skipped with a warning; with none, the sober clip itself is returned.
+        /// </summary>
+        static Motion DrunkTree(AnimatorController ctrl, string name, AnimationClip sober, (AnimationClip clip, float level)[] drunk)
+        {
+            var present = drunk.Where(d => d.clip != null).ToArray();
+            if (present.Length < drunk.Length)
+                Debug.LogWarning($"[CharacterSetup] Some drunk {name} clips are missing in {AnimDir}; they are left out.");
+            if (present.Length == 0) return sober;
+
+            var t = new BlendTree { name = name, blendType = BlendTreeType.Simple1D, blendParameter = "Drunk", useAutomaticThresholds = false };
+            AssetDatabase.AddObjectToAsset(t, ctrl);
+            if (sober) t.AddChild(sober, 0f);
+            foreach (var (clip, level) in present) t.AddChild(clip, level);
+            return t;
+        }
+
+        /// <summary>
+        /// Layer "Drink": override, upper body only (UpperBody.mask), so the legs keep walking.
+        /// Empty (default, no motion) -> Drink while the Drinking bool is set, back when it is
+        /// cleared (PlayerDrinking clears it just before the clip ends).
+        /// </summary>
+        static void BuildDrinkLayer(AnimatorController ctrl)
+        {
+            var clip = LoadClip("Drink");
+            if (clip == null) { Debug.LogWarning($"[CharacterSetup] {AnimDir}/Drink.fbx is missing; no Drink layer."); return; }
+
+            ctrl.AddLayer("Drink");
+            var layers = ctrl.layers;
+            var layer = layers[layers.Length - 1];
+            layer.defaultWeight = 1f;
+            layer.blendingMode = AnimatorLayerBlendingMode.Override;
+            layer.avatarMask = UpperBodyMask();
+            ctrl.layers = layers;
+
+            var sm = layer.stateMachine;
+            var empty = sm.AddState("Empty", new Vector3(300, 0));
+            sm.defaultState = empty;
+            var drink = sm.AddState("Drink", new Vector3(300, 120));
+            drink.motion = clip;
+
+            var t = empty.AddTransition(drink);
+            t.hasExitTime = false; t.hasFixedDuration = true; t.duration = 0.25f;
+            t.AddCondition(AnimatorConditionMode.If, 0, "Drinking");
+            t = drink.AddTransition(empty);
+            t.hasExitTime = false; t.hasFixedDuration = true; t.duration = 0.3f;
+            t.AddCondition(AnimatorConditionMode.IfNot, 0, "Drinking");
+        }
+
+        /// <summary>Humanoid mask: body, head, arms and hands; no root, legs or foot IK.</summary>
+        static AvatarMask UpperBodyMask()
+        {
+            var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(UpperBodyMaskPath);
+            if (mask == null)
+            {
+                mask = new AvatarMask();
+                AssetDatabase.CreateAsset(mask, UpperBodyMaskPath);
+            }
+            for (var part = AvatarMaskBodyPart.Root; part < AvatarMaskBodyPart.LastBodyPart; part++)
+            {
+                bool lower = part == AvatarMaskBodyPart.Root || part == AvatarMaskBodyPart.LeftLeg || part == AvatarMaskBodyPart.RightLeg
+                    || part == AvatarMaskBodyPart.LeftFootIK || part == AvatarMaskBodyPart.RightFootIK;
+                mask.SetHumanoidBodyPartActive(part, !lower);
+            }
+            EditorUtility.SetDirty(mask);
+            return mask;
         }
 
         /// <summary>The bartender just stands behind the bar: a single looping Idle state.</summary>
