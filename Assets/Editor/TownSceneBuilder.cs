@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using GoldenMile.Drinks;
 using GoldenMile.Networking;
 using GoldenMile.Npc;
 using GoldenMile.Player;
@@ -75,6 +76,7 @@ namespace GoldenMile.EditorTools
             AddBartender(town.transform);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
+            HashInSceneNetworkObjects(scene);
             AddToBuildSettings();
             Debug.Log("[GoldenMile] Town scene built: " + ScenePath + ". Press Play.");
         }
@@ -360,9 +362,9 @@ namespace GoldenMile.EditorTools
 
         /// <summary>
         /// The bartender NPC stands at the NPC_Bartender empty (behind the bar counter) and faces
-        /// the BarCounter, playing Idle. It is a plain scene object, not networked: every client
-        /// has the same copy in its scene. Like the lights, it is a separate object, not a child
-        /// of the FBX instance.
+        /// the BarCounter, playing Idle. Every client has the same copy in its scene; it is an
+        /// in-scene placed NetworkObject with Bartender (E orders a beer, served on the counter at
+        /// ServeSpot). Like the lights, it is a separate object, not a child of the FBX instance.
         /// </summary>
         static void AddBartender(Transform town)
         {
@@ -400,6 +402,55 @@ namespace GoldenMile.EditorTools
             Transform leftArm = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.LeftUpperArm) : null;
             if (leftArm != null && bartender.transform.InverseTransformPoint(leftArm.position).x > 0f)
                 bartender.transform.rotation *= Quaternion.Euler(0f, 180f, 0f);
+
+            // He serves beer: E orders a mug, which he puts on the counter in front of him, at the
+            // customers' edge. In-scene placed NetworkObject (hashed by HashInSceneNetworkObjects).
+            var mugPrefab = DrinkPrefabBuilder.Build();
+            var serveSpot = new GameObject("ServeSpot").transform;
+            serveSpot.SetParent(bartender.transform, false);
+            Vector3 fwd = look.normalized;
+            Vector3 servePos = spot.position + fwd * 0.9f + Vector3.up * 0.95f;
+            if (counter != null && counter.TryGetComponent(out Renderer counterRenderer))
+            {
+                Bounds b = counterRenderer.bounds;
+                // Enter the counter's box from the customers' side, along the bartender's view line.
+                Vector3 from = new Vector3(spot.position.x, b.center.y, spot.position.z) + fwd * 10f;
+                if (b.IntersectRay(new Ray(from, -fwd), out float dist))
+                    servePos = from - fwd * dist - fwd * 0.15f;
+                servePos.y = b.max.y;
+            }
+            serveSpot.position = servePos;
+            serveSpot.rotation = Quaternion.LookRotation(-fwd);
+
+            bartender.AddComponent<NetworkObject>();
+            var service = bartender.AddComponent<Bartender>();
+            var so = new SerializedObject(service);
+            so.FindProperty("drinkPrefab").objectReferenceValue = mugPrefab;
+            so.FindProperty("serveSpot").objectReferenceValue = serveSpot;
+            // From the customers' side of the counter (he stands ~1 m behind it).
+            so.FindProperty("range").floatValue = 2.4f;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>
+        /// In-scene placed NetworkObjects (the bartender) are identified by GlobalObjectIdHash, which
+        /// NGO computes in NetworkObject.OnValidate from the object's id in the saved scene. A new,
+        /// unsaved scene has no such id yet, so the hash stays 0 and the clients cannot match the
+        /// object: compute it now that the scene is saved, and save again.
+        /// </summary>
+        static void HashInSceneNetworkObjects(UnityEngine.SceneManagement.Scene scene)
+        {
+            var onValidate = typeof(NetworkObject).GetMethod("OnValidate",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            if (onValidate == null) { Debug.LogError("[GoldenMile] NetworkObject.OnValidate not found; in-scene NetworkObjects are not hashed."); return; }
+            foreach (var root in scene.GetRootGameObjects())
+                foreach (var no in root.GetComponentsInChildren<NetworkObject>(true))
+                {
+                    onValidate.Invoke(no, null);
+                    EditorUtility.SetDirty(no);
+                }
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
         }
 
         static Transform FindChild(Transform root, string name)

@@ -15,16 +15,24 @@ namespace GoldenMile.EditorTools
     ///         Ragdoll, PlayerKnockdown (cars knock the player down),
     ///         PlayerVitals (health, intoxication, bladder; server-authoritative),
     ///         PlayerDrunkenness (disabled, owner only; intoxication -> drunk walk / idle and slower movement),
-    ///         PlayerDrinking (E drinks)
-    ///   child Mariner model with its Animator (CharacterSetup) and the ragdoll bodies (RagdollBuilder).
+    ///         PlayerDrinking (drinks a served drink; the mug shows in the left hand),
+    ///         PlayerInteractor (E uses the bartender, a mug, ...)
+    ///   child Mariner model with its Animator (CharacterSetup), the ragdoll bodies (RagdollBuilder),
+    ///         HeldMug under the LeftHand bone (DrinkPrefabBuilder's mug mesh, gripped by the fingers)
+    ///         and DrinkHandIK on the model (brings the mug to the mouth).
     /// GoldenMile > Build Player Prefab; TownSceneBuilder calls it too.
     /// </summary>
     static class PlayerPrefabBuilder
     {
         public const string PrefabPath = "Assets/Prefabs/Player.prefab";
         const string ActionsPath = "Assets/InputSystem_Actions.inputactions";
-        // What E drinks (a DrinkData asset made by hand, not by this builder).
-        const string DefaultDrinkPath = "Assets/Data/Drinks/Beer.asset";
+        // What the T cheat drinks (a DrinkData asset made by hand, not by this builder).
+        const string CheatDrinkPath = "Assets/Data/Drinks/Beer.asset";
+        // The Mariner's mouth (just in front of the lips) relative to his Head bone, in the player's
+        // axes (+Z forward), on the Drink clip's first frame; measured on the model. DrinkHandIK aims the mug at it.
+        static readonly Vector3 MouthFromHead = new(0f, 0.035f, 0.28f);
+        // Where the fist holds the mug, as a fraction of its height from the bottom.
+        const float GripHeight = 0.5f;
 
         [MenuItem("GoldenMile/Build Player Prefab")]
         public static GameObject Build()
@@ -106,15 +114,22 @@ namespace GoldenMile.EditorTools
 
                 var drinking = root.AddComponent<PlayerDrinking>();
                 so = new SerializedObject(drinking);
-                so.FindProperty("actions").objectReferenceValue = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ActionsPath);
                 so.FindProperty("animator").objectReferenceValue = animator;
                 so.FindProperty("knockdown").objectReferenceValue = knockdown;
                 so.FindProperty("vitals").objectReferenceValue = vitals;
-                var beer = AssetDatabase.LoadAssetAtPath<DrinkData>(DefaultDrinkPath);
-                if (beer == null) Debug.LogWarning($"[PlayerPrefabBuilder] {DefaultDrinkPath} is missing; E drinks nothing.");
-                so.FindProperty("drink").objectReferenceValue = beer;
+                so.FindProperty("heldMug").objectReferenceValue = AddHeldMug(animator);
+                var beer = AssetDatabase.LoadAssetAtPath<DrinkData>(CheatDrinkPath);
+                if (beer == null) Debug.LogWarning($"[PlayerPrefabBuilder] {CheatDrinkPath} is missing; the T cheat drinks nothing.");
+                so.FindProperty("cheatDrink").objectReferenceValue = beer;
                 var drinkClip = CharacterSetup.LoadClip("Drink");
                 if (drinkClip != null) so.FindProperty("drinkDuration").floatValue = drinkClip.length;
+                so.ApplyModifiedPropertiesWithoutUndo();
+
+                var interactor = root.AddComponent<PlayerInteractor>();
+                so = new SerializedObject(interactor);
+                so.FindProperty("actions").objectReferenceValue = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ActionsPath);
+                so.FindProperty("knockdown").objectReferenceValue = knockdown;
+                so.FindProperty("drinking").objectReferenceValue = drinking;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
                 System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(PrefabPath));
@@ -126,6 +141,94 @@ namespace GoldenMile.EditorTools
             {
                 Object.DestroyImmediate(root);
             }
+        }
+
+        /// <summary>
+        /// The mug shown in the left hand while drinking (the Mixamo "Drinking" clip drinks with the
+        /// left hand; hidden, PlayerDrinking shows it), plus DrinkHandIK, which brings it to the mouth.
+        /// The grip is measured on the Drink clip's first frame, where the fingers are curled round a
+        /// cup: the mug's axis runs along the knuckles (ring to index, so the thumb side is up) and
+        /// its centre is the middle of the curled fingers.
+        /// </summary>
+        static GameObject AddHeldMug(Animator animator)
+        {
+            Transform hand = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.LeftHand) : null;
+            if (hand == null) { Debug.LogWarning("[PlayerPrefabBuilder] No LeftHand bone; no mug in the hand."); return null; }
+            var holder = new GameObject("HeldMug").transform;
+            holder.SetParent(hand, false);
+            // The bone may be scaled (FBX units); keep the mug at its real size.
+            Vector3 s = hand.lossyScale;
+            holder.localScale = new Vector3(1f / s.x, 1f / s.y, 1f / s.z);
+            if (!DrinkPrefabBuilder.AddMugModel(holder, out float mugHeight, "Mug"))
+                Debug.LogWarning("[PlayerPrefabBuilder] No mug mesh in Town.fbx; the hand is empty.");
+            if (mugHeight <= 0f) mugHeight = 0.18f;
+
+            Transform head = animator.GetBoneTransform(HumanBodyBones.Head);
+            Transform player = animator.transform.parent;
+            var clip = CharacterSetup.LoadClip("Drink");
+            Vector3 mouthLocal = Vector3.zero;
+            bool gripped = false;
+            AnimationMode.StartAnimationMode();
+            try
+            {
+                if (clip != null)
+                {
+                    AnimationMode.BeginSampling();
+                    AnimationMode.SampleAnimationClip(animator.gameObject, clip, 0f);
+                    AnimationMode.EndSampling();
+                }
+                gripped = FitGrip(animator, holder, mugHeight);
+                if (head != null)
+                    mouthLocal = Quaternion.Inverse(head.rotation) * player.TransformDirection(MouthFromHead); // rotation only, like DrinkHandIK
+            }
+            finally
+            {
+                // Puts the bones back into the bind pose; the holder keeps its pose relative to the hand.
+                AnimationMode.StopAnimationMode();
+            }
+            if (!gripped)
+            {
+                Debug.LogWarning("[PlayerPrefabBuilder] No left finger bones; the mug is placed at the palm without a measured grip.");
+                holder.localPosition = new Vector3(0f, 0.05f, 0f);
+                holder.localRotation = Quaternion.identity;
+            }
+
+            var ik = animator.gameObject.AddComponent<DrinkHandIK>();
+            var so = new SerializedObject(ik);
+            so.FindProperty("mug").objectReferenceValue = holder;
+            so.FindProperty("mugLip").vector3Value = new Vector3(0f, mugHeight * 0.95f, 0f);
+            so.FindProperty("mouth").vector3Value = mouthLocal;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            holder.gameObject.SetActive(false);
+            return holder.gameObject;
+        }
+
+        /// <summary>Puts the mug (origin at its bottom centre) into the left fist as it is posed now.</summary>
+        static bool FitGrip(Animator animator, Transform mug, float mugHeight)
+        {
+            Transform B(HumanBodyBones b) => animator.GetBoneTransform(b);
+            Transform index = B(HumanBodyBones.LeftIndexProximal), ring = B(HumanBodyBones.LeftRingProximal) ?? B(HumanBodyBones.LeftMiddleProximal);
+            if (index == null || ring == null) return false;
+            var curled = new[]
+            {
+                HumanBodyBones.LeftIndexIntermediate, HumanBodyBones.LeftIndexDistal,
+                HumanBodyBones.LeftMiddleIntermediate, HumanBodyBones.LeftMiddleDistal,
+                HumanBodyBones.LeftRingIntermediate, HumanBodyBones.LeftRingDistal,
+                HumanBodyBones.LeftThumbIntermediate, HumanBodyBones.LeftThumbDistal,
+            };
+            Vector3 centre = Vector3.zero;
+            int n = 0;
+            foreach (var b in curled)
+                if (B(b) != null) { centre += B(b).position; n++; }
+            if (n < 3) return false;
+            centre /= n;
+
+            Vector3 up = (index.position - ring.position).normalized;
+            Vector3 knuckles = (index.position + ring.position) * 0.5f;
+            centre -= up * Vector3.Dot(centre - knuckles, up); // at the height of the knuckles
+            mug.SetPositionAndRotation(centre - up * (mugHeight * GripHeight), Quaternion.FromToRotation(Vector3.up, up));
+            return true;
         }
 
         /// <summary>The Mariner model (CharacterSetup) as the player's body, facing the player's +Z.</summary>

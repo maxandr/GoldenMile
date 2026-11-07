@@ -4,7 +4,8 @@
 
 Builds the same rig as the Mariner and the Bartender: <Name>Rig with 21 bones named after Unity's
 humanoid bones (Hips, Spine, Chest, Neck, Head, Left/Right Shoulder, UpperArm, LowerArm, Hand,
-UpperLeg, LowerLeg, Foot, Toes), roll 0, and automatic weights. The mesh is cleaned first
+UpperLeg, LowerLeg, Foot, Toes), roll 0, and automatic weights, plus finger bones
+(add_fingers.py: three per finger, found on the mesh). The mesh is cleaned first
 (mesh_cleanup.py: duplicate and hanging vertices removed, holes filled). Joint positions are measured
 from the mesh (arm line, armpit, legs, feet); check them in the saved .blend and move bones by
 hand where the guess is off, then re-export with export_character_fbx.py.
@@ -230,6 +231,10 @@ print(f"[rig] groups={len(mesh.vertex_groups)} verts given to the nearest bone={
 # Feet: turn the Foot/Toes chain to the feet's real direction and re-split their weights.
 import align_feet  # noqa: E402
 align_feet.align(rig, mesh)
+
+# Fingers: three bones per finger found on the mesh, Hand weights split along them.
+import add_fingers  # noqa: E402
+add_fingers.add(rig, mesh)
 
 # --- material and texture --------------------------------------------------------------------
 mat = mesh.data.materials[0]

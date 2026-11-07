@@ -1,5 +1,95 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &801024397257853622
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4105927356202839630}
+  - component: {fileID: 4720981841960011012}
+  - component: {fileID: 1223675410975368962}
+  m_Layer: 0
+  m_Name: Mug
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4105927356202839630
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 801024397257853622}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0, y: -0, z: -0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6715833489617479242}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &4720981841960011012
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 801024397257853622}
+  m_Mesh: {fileID: 7845847705763166087, guid: 9feffd89f92f26046b6b45d621223a13, type: 3}
+--- !u!23 &1223675410975368962
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 801024397257853622}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 269e73625dcc142458a627dc36212972, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
 --- !u!1 &1042039058564073675
 GameObject:
   m_ObjectHideFlags: 0
@@ -20,6 +110,7 @@ GameObject:
   - component: {fileID: 6284154267296781300}
   - component: {fileID: 2506021671726370445}
   - component: {fileID: 4650650986516308497}
+  - component: {fileID: 8221253527217246390}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -80,7 +171,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 3807343107
+  GlobalObjectIdHash: 2844014040
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -327,13 +418,63 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Player.PlayerDrinking
   ShowTopMostFoldoutHeaderGroup: 1
-  actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   animator: {fileID: 974042327807397304}
   knockdown: {fileID: 2506021671726370445}
   vitals: {fileID: 2414861828053710753}
+  heldMug: {fileID: 1716561066868907441}
   drinkDuration: 4.8
   blendOut: 0.3
-  drink: {fileID: 11400000, guid: b8098ac42a9e0cf4a9c41bc4e2282ff2, type: 2}
+  cheatDrink: {fileID: 11400000, guid: b8098ac42a9e0cf4a9c41bc4e2282ff2, type: 2}
+--- !u!114 &8221253527217246390
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1042039058564073675}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 786ae89abd0e5814ca1706284ca5e731, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Player.PlayerInteractor
+  ShowTopMostFoldoutHeaderGroup: 1
+  actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  knockdown: {fileID: 2506021671726370445}
+  drinking: {fileID: 4650650986516308497}
+  maxViewAngle: 35
+  serverSlack: 1
+--- !u!1 &1716561066868907441
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6715833489617479242}
+  m_Layer: 0
+  m_Name: HeldMug
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!4 &6715833489617479242
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1716561066868907441}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.1531354, y: -0.7173968, z: -0.669657, w: -0.11597877}
+  m_LocalPosition: {x: -0.051847976, y: 0.10586991, z: -0.09491968}
+  m_LocalScale: {x: 1.0000006, y: 1.0000001, z: 1.0000004}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 4105927356202839630}
+  m_Father: {fileID: 607077102984451038}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &6696549180068278313
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -382,6 +523,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -5748092503014143842, guid: 0db081deb7f930d4cb07608cfc5c6279, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0.021656174
+      objectReference: {fileID: 0}
+    - target: {fileID: -5748092503014143842, guid: 0db081deb7f930d4cb07608cfc5c6279, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0.0060037095
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 0db081deb7f930d4cb07608cfc5c6279, type: 3}
       propertyPath: m_Name
       value: Mariner
@@ -396,11 +545,17 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 6089480874251674615, guid: 0db081deb7f930d4cb07608cfc5c6279, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6715833489617479242}
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 0db081deb7f930d4cb07608cfc5c6279, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1202636503367333940}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 0db081deb7f930d4cb07608cfc5c6279, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5364697018613107463}
     - targetCorrespondingSourceObject: {fileID: -844551568622484472, guid: 0db081deb7f930d4cb07608cfc5c6279, type: 3}
       insertIndex: -1
       addedObject: {fileID: 3425784145654503409}
@@ -801,6 +956,11 @@ CharacterJoint:
   m_EnablePreprocessing: 1
   m_MassScale: 1
   m_ConnectedMassScale: 1
+--- !u!4 &607077102984451038 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6089480874251674615, guid: 0db081deb7f930d4cb07608cfc5c6279, type: 3}
+  m_PrefabInstance: {fileID: 6696549180068278313}
+  m_PrefabAsset: {fileID: 0}
 --- !u!95 &974042327807397304 stripped
 Animator:
   m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 0db081deb7f930d4cb07608cfc5c6279, type: 3}
@@ -1079,6 +1239,23 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Player.RootMotionRelay
   target: {fileID: 5547113078838535141}
+--- !u!114 &5364697018613107463
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5777979982075268472}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4731efc463ce86b468e063dcbad582d7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Player.DrinkHandIK
+  mug: {fileID: 6715833489617479242}
+  mugLip: {x: 0, y: 0.171, z: 0}
+  mouth: {x: 0.0140804015, y: 0.045595724, z: 0.27811468}
+  startBelowHead: 0.3
+  fullBelowHead: 0.05
 --- !u!1 &5834393662536808381 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -8351637573853198444, guid: 0db081deb7f930d4cb07608cfc5c6279, type: 3}

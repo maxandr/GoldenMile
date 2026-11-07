@@ -171,9 +171,9 @@ CapsuleCollider:
   m_Enabled: 1
   serializedVersion: 2
   m_Radius: 0.35000002
-  m_Height: 1.9821205
+  m_Height: 1.9693809
   m_Direction: 1
-  m_Center: {x: 0, y: 0.99106026, z: 0}
+  m_Center: {x: 0, y: 0.9846904, z: 0}
 --- !u!195 &4696291187708353020
 NavMeshAgent:
   m_ObjectHideFlags: 0
@@ -192,7 +192,7 @@ NavMeshAgent:
   m_AutoTraverseOffMeshLink: 1
   m_AutoBraking: 1
   m_AutoRepath: 1
-  m_Height: 1.9821205
+  m_Height: 1.9693809
   m_BaseOffset: 0
   m_WalkableMask: 4294967295
   m_ObstacleAvoidanceType: 2
@@ -261,6 +261,14 @@ PrefabInstance:
     - target: {fileID: -8679921383154817045, guid: ce71e8e6f31b33842bf5e8842670ffa7, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -6856109824704292252, guid: ce71e8e6f31b33842bf5e8842670ffa7, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.022351608
+      objectReference: {fileID: 0}
+    - target: {fileID: -6856109824704292252, guid: ce71e8e6f31b33842bf5e8842670ffa7, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0.0735318
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: ce71e8e6f31b33842bf5e8842670ffa7, type: 3}
       propertyPath: m_Name

@@ -50,6 +50,33 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
   `Drink(alcohol, volume)`, `Relieve`. A car knockdown costs health: the owner, which detects
   the hit, reports the car's speed (`ReportHit` -> `ReportHitRpc`, accepted only from the owner).
   Health at 0 does nothing yet.
+- **Interaction** (`PlayerInteractor`, E): anything E can use derives from `Interactable`
+  (`Assets/Scripts/Gameplay/`, a NetworkBehaviour that registers itself while spawned), so Player
+  does not depend on what it uses. The owner focuses the interactable in range that is closest
+  to the centre of the view (`PlayerHud` shows its prompt); E sends `InteractRpc` with a
+  `NetworkBehaviourReference`, and the server re-checks range and `CanInteract` before calling
+  `Interact` (server-authoritative). Nothing can be used while knocked down or drinking.
+- **Drinking** (`PlayerDrinking`, implements `Drinks.IDrinker`): the server hands over a served
+  `DrinkData` (`TryStartDrinking`), remembers it and tells the owner, who plays the upper-body
+  Drink layer; the mug (`HeldMug`, under the left hand: the Mixamo clip drinks with the left)
+  shows on every client while the layer plays, gripped by the fingers (fitted by
+  PlayerPrefabBuilder on the clip's first frame). `DrinkHandIK` (on the model, the Drink layer's IK
+  pass, every client) moves the left hand so the mug's rim reaches the mouth: the clip was made on
+  X Bot, whose mouth is ~10 cm in front of the head bone, the Mariner's ~25 cm, so unaided the
+  hand stops at his cheek. Its weight follows the animated hand height, so lifting and lowering
+  stay the clip's. At the end the owner reports back and the server
+  applies the drink it handed over, so a client cannot choose the numbers. A knockdown loses it.
+
+## Drinks and the bar — `Assets/Scripts/Drinks/`, `GoldenMile.Drinks`
+- `DrinkData`: a kind of drink (ScriptableObject in `Assets/Data/Drinks/`, `Beer.asset`).
+- `Bartender` (Interactable, E: "Order Beer"): an in-scene placed NetworkObject on the scene's
+  bartender (TownSceneBuilder; it computes the `GlobalObjectIdHash` after saving the scene). The
+  server spawns `drinkPrefab` at `ServeSpot` on the counter; one drink at a time (replicated
+  `serving` flag), the next once it has been drunk.
+- `DrinkPickup` (Interactable, E: "Drink Beer"): the served mug,
+  `Assets/Prefabs/Drinks/BeerMug.prefab` (`DrinkPrefabBuilder`, mesh of the town's `BeerMug_01`,
+  in the network prefab list, no NetworkTransform). E hands its `DrinkData` to the player's
+  `IDrinker` and despawns it.
 
 ## Townsfolk NPCs — `Assets/Scripts/Npc/`, `GoldenMile.Npc`
 - Five wandering characters (`CharacterSetup.Townsfolk`: Elder, Grandma, OfficerDonut,

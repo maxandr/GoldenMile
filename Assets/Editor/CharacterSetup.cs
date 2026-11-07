@@ -119,7 +119,7 @@ namespace GoldenMile.EditorTools
                 importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
                 importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
                 importer.importCameras = importer.importLights = false;
-                importer.humanDescription = FreshHumanDescription();
+                importer.humanDescription = FreshHumanDescription(assetPath);
             }
             else
             {
@@ -128,7 +128,7 @@ namespace GoldenMile.EditorTools
             }
         }
 
-        // The 21 bones of the Blender rigs, named after Unity's humanoid bones.
+        // The 21 body bones of the Blender rigs, named after Unity's humanoid bones.
         static readonly string[] RigBones =
         {
             "Hips", "Spine", "Chest", "Neck", "Head",
@@ -138,19 +138,48 @@ namespace GoldenMile.EditorTools
             "RightUpperLeg", "RightLowerLeg", "RightFoot", "RightToes",
         };
 
+        // Finger bones (Art/Blender/add_fingers.py): the humanoid finger names without spaces, e.g.
+        // "LeftIndexProximal" for "Left Index Proximal". Only the ones the model has are mapped (the
+        // Mariner has no little finger).
+        static readonly string[] FingerHumanNames = HumanTrait.BoneName
+            .Where(n => n.StartsWith("Left ") || n.StartsWith("Right "))
+            .Where(n => n.EndsWith(" Proximal") || n.EndsWith(" Intermediate") || n.EndsWith(" Distal"))
+            .ToArray();
+
+        /// <summary>Whether the model file names a node <paramref name="bone"/> (FBX keeps node names as plain ASCII).</summary>
+        static bool HasNode(byte[] fbx, string bone)
+        {
+            var name = System.Text.Encoding.ASCII.GetBytes(bone);
+            for (int i = 0; i + name.Length < fbx.Length; i++)
+            {
+                int k = 0;
+                while (k < name.Length && fbx[i + k] == name[k]) k++;
+                // Whole name only: "LeftIndexProximal" must not match inside a longer name.
+                if (k == name.Length && !char.IsLetterOrDigit((char)fbx[i + k]) && (i == 0 || !char.IsLetterOrDigit((char)fbx[i - 1])))
+                    return true;
+            }
+            return false;
+        }
+
         /// <summary>
         /// Bone mapping with an empty skeleton, so the avatar takes its T-pose from the model as it
         /// is now. Otherwise the importer keeps the skeleton pose saved in the .meta at the first
         /// import, and a model re-rigged in Blender (bones moved or turned) is retargeted against
         /// its old bind pose: e.g. the feet turn out twice as far.
         /// </summary>
-        static HumanDescription FreshHumanDescription() => new HumanDescription
+        static HumanDescription FreshHumanDescription(string modelPath)
         {
-            human = RigBones.Select(b => new HumanBone { boneName = b, humanName = b, limit = new HumanLimit { useDefaultValues = true } }).ToArray(),
-            skeleton = new SkeletonBone[0],
-            upperArmTwist = 0.5f, lowerArmTwist = 0.5f, upperLegTwist = 0.5f, lowerLegTwist = 0.5f,
-            armStretch = 0.05f, legStretch = 0.05f, feetSpacing = 0f, hasTranslationDoF = false,
-        };
+            var fbx = File.ReadAllBytes(modelPath);
+            var bones = RigBones.Select(b => (bone: b, human: b))
+                .Concat(FingerHumanNames.Select(h => (bone: h.Replace(" ", ""), human: h)).Where(f => HasNode(fbx, f.bone)));
+            return new HumanDescription
+            {
+                human = bones.Select(b => new HumanBone { boneName = b.bone, humanName = b.human, limit = new HumanLimit { useDefaultValues = true } }).ToArray(),
+                skeleton = new SkeletonBone[0],
+                upperArmTwist = 0.5f, lowerArmTwist = 0.5f, upperLegTwist = 0.5f, lowerLegTwist = 0.5f,
+                armStretch = 0.05f, legStretch = 0.05f, feetSpacing = 0f, hasTranslationDoF = false,
+            };
+        }
 
         void OnPreprocessAnimation()
         {
@@ -377,7 +406,7 @@ namespace GoldenMile.EditorTools
         /// <summary>
         /// Layer "Drink": override, upper body only (UpperBody.mask), so the legs keep walking.
         /// Empty (default, no motion) -> Drink while the Drinking bool is set, back when it is
-        /// cleared (PlayerDrinking clears it just before the clip ends).
+        /// cleared (PlayerDrinking clears it just before the clip ends). IK pass on, for DrinkHandIK.
         /// </summary>
         static void BuildDrinkLayer(AnimatorController ctrl)
         {
@@ -390,6 +419,8 @@ namespace GoldenMile.EditorTools
             layer.defaultWeight = 1f;
             layer.blendingMode = AnimatorLayerBlendingMode.Override;
             layer.avatarMask = UpperBodyMask();
+            // DrinkHandIK (on the model) brings the mug to the mouth in this layer's IK pass.
+            layer.iKPass = true;
             ctrl.layers = layers;
 
             var sm = layer.stateMachine;
