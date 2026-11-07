@@ -6,20 +6,18 @@ using UnityEngine.InputSystem;
 namespace GoldenMile.Player
 {
     /// <summary>
-    /// Drinking and being drunk. The owner presses Interact (E) to drink: the upper-body Drink
+    /// Drinking. The owner presses Interact (E) to drink: the upper-body Drink
     /// layer of the Animator plays the Drink clip (bool Drinking, replicated by NetworkAnimator;
     /// the legs keep walking), and when the clip ends the server is asked to apply the drink
     /// (<see cref="PlayerVitals.Drink"/> with the <see cref="DrinkData"/> in the drink field;
     /// ADR 0001: vitals are server-authoritative).
-    /// The owner also passes the replicated intoxication to <see cref="ThirdPersonPlayer"/>, which
-    /// picks the drunk walk / idle from it.
+    /// What being drunk does afterwards is <see cref="PlayerDrunkenness"/>'s job.
     /// A knockdown cancels the drink (nothing is drunk).
     /// </summary>
     public class PlayerDrinking : NetworkBehaviour
     {
         [SerializeField] InputActionAsset actions;
         [SerializeField] Animator animator;
-        [SerializeField] ThirdPersonPlayer movement;
         [SerializeField] PlayerKnockdown knockdown;
         [SerializeField] PlayerVitals vitals;
 
@@ -49,13 +47,18 @@ namespace GoldenMile.Player
         void Update()
         {
             if (!IsSpawned || !IsOwner) return;
-            movement.Intoxication = vitals.Intoxication;
 
             if (knockdown != null && knockdown.IsKnockedDown)
             {
                 if (IsDrinking) Cancel();
                 return;
             }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // Cheat: T drinks instantly, without the animation (editor and development builds only).
+            var kb = Keyboard.current;
+            if (kb != null && kb.tKey.wasPressedThisFrame) CheatDrinkRpc();
+#endif
 
             if (!IsDrinking)
             {
@@ -96,5 +99,16 @@ namespace GoldenMile.Player
             if (drink == null) { Debug.LogWarning("[PlayerDrinking] No DrinkData set; nothing to drink.", this); return; }
             vitals.Drink(drink.Alcohol, drink.Volume);
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>Cheat (T): applies the drink at once, with no animation and no rate limit.</summary>
+        [Rpc(SendTo.Server)]
+        void CheatDrinkRpc(RpcParams rpcParams = default)
+        {
+            if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
+            if (drink == null) { Debug.LogWarning("[PlayerDrinking] No DrinkData set; nothing to drink.", this); return; }
+            vitals.Drink(drink.Alcohol, drink.Volume);
+        }
+#endif
     }
 }

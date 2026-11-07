@@ -14,7 +14,8 @@ namespace GoldenMile.EditorTools
     ///         ThirdPersonPlayer (disabled; PlayerNetwork enables it on the owner), PlayerNetwork
     ///         Ragdoll, PlayerKnockdown (cars knock the player down),
     ///         PlayerVitals (health, intoxication, bladder; server-authoritative),
-    ///         PlayerDrinking (E drinks; feeds intoxication to the drunk walk / idle)
+    ///         PlayerDrunkenness (disabled, owner only; intoxication -> drunk walk / idle and slower movement),
+    ///         PlayerDrinking (E drinks)
     ///   child Mariner model with its Animator (CharacterSetup) and the ragdoll bodies (RagdollBuilder).
     /// GoldenMile > Build Player Prefab; TownSceneBuilder calls it too.
     /// </summary>
@@ -60,11 +61,22 @@ namespace GoldenMile.EditorTools
                 so.FindProperty("animator").objectReferenceValue = animator;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
+                var vitals = root.AddComponent<PlayerVitals>();
+
+                var drunkenness = root.AddComponent<PlayerDrunkenness>();
+                drunkenness.enabled = false;
+                so = new SerializedObject(drunkenness);
+                so.FindProperty("vitals").objectReferenceValue = vitals;
+                so.FindProperty("movement").objectReferenceValue = move;
+                so.FindProperty("animator").objectReferenceValue = animator;
+                so.ApplyModifiedPropertiesWithoutUndo();
+
                 var net = root.AddComponent<PlayerNetwork>();
                 so = new SerializedObject(net);
                 var ownerOnly = so.FindProperty("ownerOnly");
-                ownerOnly.arraySize = 1;
+                ownerOnly.arraySize = 2;
                 ownerOnly.GetArrayElementAtIndex(0).objectReferenceValue = move;
+                ownerOnly.GetArrayElementAtIndex(1).objectReferenceValue = drunkenness;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
                 // Ragdoll and getting knocked down by cars.
@@ -92,13 +104,10 @@ namespace GoldenMile.EditorTools
                 so.FindProperty("networkTransform").objectReferenceValue = nt;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
-                var vitals = root.AddComponent<PlayerVitals>();
-
                 var drinking = root.AddComponent<PlayerDrinking>();
                 so = new SerializedObject(drinking);
                 so.FindProperty("actions").objectReferenceValue = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ActionsPath);
                 so.FindProperty("animator").objectReferenceValue = animator;
-                so.FindProperty("movement").objectReferenceValue = move;
                 so.FindProperty("knockdown").objectReferenceValue = knockdown;
                 so.FindProperty("vitals").objectReferenceValue = vitals;
                 var beer = AssetDatabase.LoadAssetAtPath<DrinkData>(DefaultDrinkPath);
