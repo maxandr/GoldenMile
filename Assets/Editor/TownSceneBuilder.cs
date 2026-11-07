@@ -15,7 +15,7 @@ namespace GoldenMile.EditorTools
     /// <summary>
     /// Builds Assets/Scenes/Town.unity from the Blender export in Assets/Art/Town
     /// (Town.fbx + Town_palette.json): URP materials, lights from the LIGHT_* empties,
-    /// night atmosphere, post-processing and a local third-person capsule player.
+    /// night atmosphere, post-processing and a local third-person player (the Mariner character).
     /// Runs once automatically if the scene is missing; rerun via GoldenMile > Build Town Scene.
     /// </summary>
     [InitializeOnLoad]
@@ -270,30 +270,10 @@ namespace GoldenMile.EditorTools
             }
 
             var cc = player.AddComponent<CharacterController>();
-            cc.height = 2f; cc.radius = 0.4f; cc.center = new Vector3(0f, 1f, 0f);
+            cc.height = 1.7f; cc.radius = 0.3f; cc.center = new Vector3(0f, 0.85f, 0f);
             cc.stepOffset = 0.35f; cc.slopeLimit = 50f; cc.skinWidth = 0.05f;
 
-            // Unity's default capsule as the character body, plus a visor to show where it faces.
-            var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            body.name = "Body";
-            UnityEngine.Object.DestroyImmediate(body.GetComponent<Collider>());
-            body.transform.SetParent(player.transform, false);
-            body.transform.localPosition = new Vector3(0f, 1f, 0f);
-            body.transform.localScale = new Vector3(0.8f, 1f, 0.8f);
-
-            var visor = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            visor.name = "Visor";
-            UnityEngine.Object.DestroyImmediate(visor.GetComponent<Collider>());
-            visor.transform.SetParent(player.transform, false);
-            visor.transform.localPosition = new Vector3(0f, 1.55f, 0.33f);
-            visor.transform.localScale = new Vector3(0.5f, 0.16f, 0.12f);
-            var visorMat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-            visorMat.SetColor("_BaseColor", new Color(0.1f, 0.12f, 0.16f));
-            visorMat.SetFloat("_Smoothness", 0.85f);
-            string visorPath = MaterialDir + "/M_PlayerVisor.mat";
-            AssetDatabase.DeleteAsset(visorPath);
-            AssetDatabase.CreateAsset(visorMat, visorPath);
-            visor.GetComponent<Renderer>().sharedMaterial = visorMat;
+            Animator animator = AddCharacterModel(player.transform);
 
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             var cam = camGo.AddComponent<Camera>();
@@ -310,6 +290,7 @@ namespace GoldenMile.EditorTools
             var so = new SerializedObject(move);
             so.FindProperty("actions").objectReferenceValue = actions;
             so.FindProperty("cameraTransform").objectReferenceValue = camGo.transform;
+            so.FindProperty("animator").objectReferenceValue = animator;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             var orbit = camGo.AddComponent<ThirdPersonCamera>();
@@ -317,6 +298,28 @@ namespace GoldenMile.EditorTools
             so.FindProperty("actions").objectReferenceValue = actions;
             so.FindProperty("target").objectReferenceValue = player.transform;
             so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>The Mariner model (CharacterSetup) as the player's body, facing the player's +Z.</summary>
+        static Animator AddCharacterModel(Transform player)
+        {
+            var controller = CharacterSetup.BuildController();
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(CharacterSetup.ModelPath));
+            model.name = "Mariner";
+            model.transform.SetParent(player, false);
+
+            var animator = model.GetComponent<Animator>();
+            if (animator == null) animator = model.AddComponent<Animator>();
+            animator.runtimeAnimatorController = controller;
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+
+            // The FBX axis conversion decides which way the model faces; turn it so that the
+            // character's left side is on the player's -X (i.e. it looks along +Z).
+            Transform leftArm = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.LeftUpperArm) : null;
+            if (leftArm != null && player.InverseTransformPoint(leftArm.position).x > 0f)
+                model.transform.localRotation = Quaternion.Euler(0f, 180f, 0f) * model.transform.localRotation;
+            return animator;
         }
 
         static Transform FindChild(Transform root, string name)
