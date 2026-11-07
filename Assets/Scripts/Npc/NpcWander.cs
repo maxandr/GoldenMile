@@ -14,14 +14,15 @@ namespace GoldenMile.Npc
     [RequireComponent(typeof(NavMeshAgent))]
     public class NpcWander : NetworkBehaviour
     {
-        // Ground speed of the Mixamo walk clip for a character of humanScale 1; the animation is
-        // sped up or slowed down so that each character's feet match its own walking speed.
-        const float ClipWalkSpeed = 1.4f;
+        // Ground speed of the controller's walk for a character of humanScale 1: the Mixamo clip
+        // (1.4 m/s) times its time scale in the blend tree (CharacterSetup.WalkTimeScale, 1.25).
+        // The animation is sped up or slowed down so each character's feet match its own speed.
+        const float ClipWalkSpeed = 1.4f * 1.25f;
 
         [SerializeField] Animator animator;
         [SerializeField] float walkSpeed = 1.2f;
         [Tooltip("Value of the Speed parameter at which the controller shows the plain walk (CharacterSetup.WalkSpeed).")]
-        [SerializeField] float animatorWalkSpeed = 2f;
+        [SerializeField] float animatorWalkSpeed = 2.5f;
         [Tooltip("How long to stand still between walks, in seconds (min, max).")]
         [SerializeField] Vector2 pause = new(2f, 8f);
         [Tooltip("How far from home the next stop can be, in metres.")]
@@ -48,7 +49,7 @@ namespace GoldenMile.Npc
         void Start()
         {
             if (animator != null && animator.isHuman)
-                animator.speed = Mathf.Clamp(walkSpeed / (ClipWalkSpeed * animator.humanScale), 0.6f, 1.6f);
+                animator.speed = Mathf.Clamp(walkSpeed / (ClipWalkSpeed * animator.humanScale), 0.45f, 1.6f);
         }
 
         public override void OnNetworkSpawn()

@@ -195,9 +195,12 @@ MonoBehaviour:
   actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   cameraTransform: {fileID: 0}
   animator: {fileID: 974042327807397304}
-  walkSpeed: 2
+  walkSpeed: 2.5
   sprintSpeed: 5.5
   acceleration: 30
+  sprintAcceleration: 6
+  sprintDeceleration: 8
+  speedDampTime: 0.15
   fallDelay: 0.15
   turnSpeed: 720
   jumpHeight: 1.1

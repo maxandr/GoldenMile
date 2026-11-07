@@ -211,7 +211,7 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   animator: {fileID: 517600355356061123}
   walkSpeed: 1
-  animatorWalkSpeed: 2
+  animatorWalkSpeed: 2.5
   pause: {x: 2, y: 8}
   wanderRadius: 25
 --- !u!1001 &6216224700534460498

@@ -62,8 +62,12 @@ namespace GoldenMile.EditorTools
         // Get-up clips. They are trimmed to the movement in Mixamo already, so the whole take is used.
         static readonly string[] GetUpClips = { "GetUpBack", "GetUpFront" };
 
-        // Speeds (m/s) at which the blend tree shows each clip; ThirdPersonPlayer feeds real speed.
-        public const float WalkSpeed = 2f, RunSpeed = 5.5f;
+        // Speeds (m/s) at which the blend tree shows each clip; ThirdPersonPlayer feeds real speed,
+        // so these must equal its walkSpeed / sprintSpeed.
+        public const float WalkSpeed = 2.5f, RunSpeed = 5.5f;
+        // Playback rate of the walk clips (sober and drunk) in the blend tree: they were tuned
+        // for 2 m/s, so at WalkSpeed the steps are quickened to keep up with the ground.
+        public const float WalkTimeScale = WalkSpeed / 2f;
 
         // Bump when the import settings below change, so Unity reimports the models.
         public override uint GetVersion() => 5;
@@ -226,9 +230,12 @@ namespace GoldenMile.EditorTools
             AnimationClip drunkIdle = LoadClip("DrunkIdle"), drunkIdle1 = LoadClip("DrunkIdle1");
             var idleTree = DrunkTree(ctrl, "Idle", idle, new[] { (idle, levels[0]), (drunkIdle, levels[1]), (drunkIdle1, levels[2]) });
             var walkTree = DrunkTree(ctrl, "Walk", walk, DrunkWalkClips.Select((n, i) => (LoadClip(n), levels[i])).ToArray());
+            if (walkTree is BlendTree wt) SetTimeScale(wt, WalkTimeScale);
             if (idleTree) tree.AddChild(idleTree, 0f);
             if (walkTree) tree.AddChild(walkTree, WalkSpeed);
             if (run) tree.AddChild(run, RunSpeed);
+            // A lone walk clip (no drunk variants) gets its time scale as a child of Locomotion.
+            if (walkTree is AnimationClip) SetTimeScale(tree, WalkTimeScale, walkTree);
 
             var locomotion = sm.AddState("Locomotion", new Vector3(300, 0));
             locomotion.motion = tree;
@@ -299,6 +306,15 @@ namespace GoldenMile.EditorTools
             if (sober) t.AddChild(sober, 0f);
             foreach (var (clip, level) in present) t.AddChild(clip, level);
             return t;
+        }
+
+        /// <summary>Sets the playback rate of the tree's children (only <paramref name="only"/>, if given).</summary>
+        static void SetTimeScale(BlendTree tree, float timeScale, Motion only = null)
+        {
+            var children = tree.children;
+            for (int i = 0; i < children.Length; i++)
+                if (only == null || children[i].motion == only) children[i].timeScale = timeScale;
+            tree.children = children;
         }
 
         /// <summary>

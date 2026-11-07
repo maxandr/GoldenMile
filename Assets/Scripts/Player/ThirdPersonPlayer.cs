@@ -20,9 +20,18 @@ namespace GoldenMile.Player
         [SerializeField] InputActionAsset actions;
         [SerializeField] Transform cameraTransform;
         [SerializeField] Animator animator;
-        [SerializeField] float walkSpeed = 2f;
+        [Tooltip("Must equal CharacterSetup.WalkSpeed: the blend tree shows the plain walk at this Speed.")]
+        [SerializeField] float walkSpeed = 2.5f;
+        [Tooltip("Must equal CharacterSetup.RunSpeed: the blend tree shows the plain run at this Speed.")]
         [SerializeField] float sprintSpeed = 5.5f;
+        [Tooltip("Starting, stopping and turning (m/s²).")]
         [SerializeField] float acceleration = 30f;
+        [Tooltip("Speeding up from walk to sprint (m/s²): lower means a longer, smoother run-up.")]
+        [SerializeField] float sprintAcceleration = 6f;
+        [Tooltip("Slowing down from sprint to walk (m/s²).")]
+        [SerializeField] float sprintDeceleration = 8f;
+        [Tooltip("Damping time of the animator's Speed parameter (s).")]
+        [SerializeField] float speedDampTime = 0.15f;
         [Tooltip("Airborne time before the Fall animation starts, so steps and slopes don't trigger it.")]
         [SerializeField] float fallDelay = 0.15f;
         [SerializeField] float turnSpeed = 720f;
@@ -51,7 +60,7 @@ namespace GoldenMile.Player
         CharacterController controller;
         InputAction move, jump, sprint;
         Vector3 planarVelocity;
-        float verticalVelocity, airTime, drunk;
+        float verticalVelocity, airTime, drunk, gait;
 
         static readonly int SpeedId = Animator.StringToHash("Speed");
         static readonly int GroundedId = Animator.StringToHash("Grounded");
@@ -82,6 +91,7 @@ namespace GoldenMile.Player
             // Start from rest (e.g. after getting up from a knockdown).
             planarVelocity = Vector3.zero;
             verticalVelocity = airTime = 0f;
+            gait = walkSpeed;
             actions.FindActionMap("Player", true).Enable();
         }
         void OnDisable() => actions.FindActionMap("Player", true).Disable();
@@ -100,7 +110,11 @@ namespace GoldenMile.Player
 
             drunk = Mathf.MoveTowards(drunk, DrunkLevel(Intoxication), dt / drunkBlendTime);
             float speedFactor = Mathf.Lerp(1f, drunkSpeedFactor, drunk);
-            Vector3 wish = (forward * input.y + right * input.x) * ((sprint.IsPressed() ? sprintSpeed : walkSpeed) * speedFactor);
+            // gait: the top speed, ramped between walk and sprint so the switch is gradual
+            // (starting and stopping still use the quick acceleration). Back to walk when idle.
+            float targetGait = sprint.IsPressed() && input.sqrMagnitude > 0.01f ? sprintSpeed : walkSpeed;
+            gait = Mathf.MoveTowards(gait, targetGait, (targetGait > gait ? sprintAcceleration : sprintDeceleration) * dt);
+            Vector3 wish = (forward * input.y + right * input.x) * (gait * speedFactor);
             planarVelocity = Vector3.MoveTowards(planarVelocity, wish, acceleration * dt);
 
             if (FaceCamera && cameraTransform != null)
@@ -129,7 +143,7 @@ namespace GoldenMile.Player
                 Vector3 v = controller.velocity; v.y = 0f;
                 // The blend tree's thresholds are the sober speeds: undo the drunk slow-down so a
                 // drunk walk still plays the walk clip, not a walk / idle mix.
-                animator.SetFloat(SpeedId, v.magnitude / speedFactor, 0.1f, dt);
+                animator.SetFloat(SpeedId, v.magnitude / speedFactor, speedDampTime, dt);
                 animator.SetFloat(DrunkId, drunk);
                 // Rising means a jump; walking off an edge counts only after fallDelay.
                 bool rising = verticalVelocity > 0f;
