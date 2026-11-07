@@ -1,4 +1,5 @@
 using GoldenMile.Drinks;
+using GoldenMile.Items;
 using GoldenMile.Player;
 using Unity.Netcode;
 using Unity.Netcode.Components;
@@ -17,10 +18,13 @@ namespace GoldenMile.EditorTools
     ///         PlayerDrunkenness (disabled, owner only; intoxication -> drunk walk / idle and slower movement),
     ///         PlayerDrinking (drinks a served drink; the mug shows in the left hand),
     ///         PlayerDarts (plays darts at a Dartboard: aim, power, throw),
-    ///         PlayerInteractor (E uses the bartender, a mug, ...)
+    ///         PlayerInteractor (E uses the bartender, a mug, ...),
+    ///         PlayerInventory (5 item slots, keys 1-5; the item in the right hand is swung / thrown),
+    ///         PlayerHits (blows from cues, balls and darts: damage, knockdown)
     ///   child Mariner model with its Animator (CharacterSetup), the ragdoll bodies (RagdollBuilder),
     ///         HeldMug under the LeftHand bone (DrinkPrefabBuilder's mug mesh, gripped by the fingers)
-    ///         and DrinkHandIK on the model (brings the mug to the mouth).
+    ///         and DrinkHandIK on the model (brings the mug to the mouth),
+    ///         RightHandGrip under the RightHand bone (the fist on MeleeIdle's first frame: held items).
     /// GoldenMile > Build Player Prefab; TownSceneBuilder calls it too.
     /// </summary>
     static class PlayerPrefabBuilder
@@ -137,6 +141,26 @@ namespace GoldenMile.EditorTools
                 so.FindProperty("networkTransform").objectReferenceValue = nt;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
+                NpcPrefabBuilder.AddHitReaction(root, animator);
+                var hits = root.AddComponent<PlayerHits>();
+                so = new SerializedObject(hits);
+                so.FindProperty("vitals").objectReferenceValue = vitals;
+                so.FindProperty("knockdown").objectReferenceValue = knockdown;
+                so.ApplyModifiedPropertiesWithoutUndo();
+
+                var inventory = root.AddComponent<PlayerInventory>();
+                so = new SerializedObject(inventory);
+                so.FindProperty("actions").objectReferenceValue = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ActionsPath);
+                var db = AssetDatabase.LoadAssetAtPath<ItemDatabase>(ItemPrefabBuilder.DatabasePath) ?? ItemPrefabBuilder.Build();
+                so.FindProperty("database").objectReferenceValue = db;
+                so.FindProperty("animator").objectReferenceValue = animator;
+                so.FindProperty("grip").objectReferenceValue = AddGrip(animator, true);
+                so.FindProperty("leftGrip").objectReferenceValue = AddGrip(animator, false);
+                so.FindProperty("knockdown").objectReferenceValue = knockdown;
+                so.FindProperty("drinking").objectReferenceValue = drinking;
+                so.FindProperty("darts").objectReferenceValue = darts;
+                so.ApplyModifiedPropertiesWithoutUndo();
+
                 var interactor = root.AddComponent<PlayerInteractor>();
                 so = new SerializedObject(interactor);
                 so.FindProperty("actions").objectReferenceValue = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ActionsPath);
@@ -220,28 +244,141 @@ namespace GoldenMile.EditorTools
         /// <summary>Puts the mug (origin at its bottom centre) into the left fist as it is posed now.</summary>
         static bool FitGrip(Animator animator, Transform mug, float mugHeight)
         {
+            if (!Fist(animator, false, out Vector3 centre, out Vector3 up, out _)) return false;
+            mug.SetPositionAndRotation(centre - up * (mugHeight * GripHeight), Quaternion.FromToRotation(Vector3.up, up));
+            return true;
+        }
+
+        /// <summary>
+        /// The fist as the hand is posed now: <paramref name="centre"/> the middle of the curled fingers
+        /// at the height of the knuckles, <paramref name="up"/> along the knuckles from the little-finger
+        /// side to the index (the way a held handle leaves the fist past the thumb), <paramref name="palm"/>
+        /// from the hand bone towards the fingers.
+        /// </summary>
+        static bool Fist(Animator animator, bool right, out Vector3 centre, out Vector3 up, out Vector3 palm)
+        {
+            centre = up = palm = default;
             Transform B(HumanBodyBones b) => animator.GetBoneTransform(b);
-            Transform index = B(HumanBodyBones.LeftIndexProximal), ring = B(HumanBodyBones.LeftRingProximal) ?? B(HumanBodyBones.LeftMiddleProximal);
-            if (index == null || ring == null) return false;
-            var curled = new[]
-            {
-                HumanBodyBones.LeftIndexIntermediate, HumanBodyBones.LeftIndexDistal,
-                HumanBodyBones.LeftMiddleIntermediate, HumanBodyBones.LeftMiddleDistal,
-                HumanBodyBones.LeftRingIntermediate, HumanBodyBones.LeftRingDistal,
-                HumanBodyBones.LeftThumbIntermediate, HumanBodyBones.LeftThumbDistal,
-            };
-            Vector3 centre = Vector3.zero;
+            HumanBodyBones S(HumanBodyBones left, HumanBodyBones r) => right ? r : left;
+            Transform index = B(S(HumanBodyBones.LeftIndexProximal, HumanBodyBones.RightIndexProximal));
+            Transform ring = B(S(HumanBodyBones.LeftRingProximal, HumanBodyBones.RightRingProximal)) ?? B(S(HumanBodyBones.LeftMiddleProximal, HumanBodyBones.RightMiddleProximal));
+            Transform hand = B(S(HumanBodyBones.LeftHand, HumanBodyBones.RightHand));
+            if (index == null || ring == null || hand == null) return false;
+            var curled = right
+                ? new[]
+                {
+                    HumanBodyBones.RightIndexIntermediate, HumanBodyBones.RightIndexDistal,
+                    HumanBodyBones.RightMiddleIntermediate, HumanBodyBones.RightMiddleDistal,
+                    HumanBodyBones.RightRingIntermediate, HumanBodyBones.RightRingDistal,
+                    HumanBodyBones.RightThumbIntermediate, HumanBodyBones.RightThumbDistal,
+                }
+                : new[]
+                {
+                    HumanBodyBones.LeftIndexIntermediate, HumanBodyBones.LeftIndexDistal,
+                    HumanBodyBones.LeftMiddleIntermediate, HumanBodyBones.LeftMiddleDistal,
+                    HumanBodyBones.LeftRingIntermediate, HumanBodyBones.LeftRingDistal,
+                    HumanBodyBones.LeftThumbIntermediate, HumanBodyBones.LeftThumbDistal,
+                };
             int n = 0;
             foreach (var b in curled)
                 if (B(b) != null) { centre += B(b).position; n++; }
             if (n < 3) return false;
             centre /= n;
 
-            Vector3 up = (index.position - ring.position).normalized;
+            up = (index.position - ring.position).normalized;
             Vector3 knuckles = (index.position + ring.position) * 0.5f;
             centre -= up * Vector3.Dot(centre - knuckles, up); // at the height of the knuckles
-            mug.SetPositionAndRotation(centre - up * (mugHeight * GripHeight), Quaternion.FromToRotation(Vector3.up, up));
+            palm = (knuckles - hand.position).normalized;
             return true;
+        }
+
+        /// <summary>
+        /// Where a handle lies in the hand as it is posed now: <paramref name="centre"/> 70% of the way
+        /// from the wrist to the knuckles, moved towards the side the fingers curl to (the palm) by a
+        /// quarter of the hand's length; <paramref name="up"/> along the knuckles (little finger side →
+        /// index); <paramref name="forward"/> wrist → knuckles.
+        /// </summary>
+        static bool Palm(Animator animator, bool right, out Vector3 centre, out Vector3 up, out Vector3 forward)
+        {
+            centre = up = forward = default;
+            Transform B(HumanBodyBones l, HumanBodyBones r) => animator.GetBoneTransform(right ? r : l);
+            Transform hand = B(HumanBodyBones.LeftHand, HumanBodyBones.RightHand);
+            Transform index = B(HumanBodyBones.LeftIndexProximal, HumanBodyBones.RightIndexProximal);
+            Transform middle = B(HumanBodyBones.LeftMiddleProximal, HumanBodyBones.RightMiddleProximal);
+            Transform ring = B(HumanBodyBones.LeftRingProximal, HumanBodyBones.RightRingProximal) ?? middle;
+            if (hand == null || index == null || ring == null) return false;
+            Vector3 knuckles = middle != null ? (index.position + middle.position + ring.position) / 3f : (index.position + ring.position) * 0.5f;
+            Vector3 along = knuckles - hand.position;
+            float length = along.magnitude;
+            forward = along / length;
+            up = (index.position - ring.position).normalized;
+
+            // The palm side: where the curled finger tips are, off the line of the hand.
+            Vector3 tips = Vector3.zero;
+            int n = 0;
+            foreach (var b in right
+                ? new[] { HumanBodyBones.RightIndexDistal, HumanBodyBones.RightMiddleDistal, HumanBodyBones.RightRingDistal }
+                : new[] { HumanBodyBones.LeftIndexDistal, HumanBodyBones.LeftMiddleDistal, HumanBodyBones.LeftRingDistal })
+            {
+                var t = animator.GetBoneTransform(b);
+                if (t != null) { tips += t.position; n++; }
+            }
+            Vector3 palmSide = Vector3.Cross(forward, up) * (right ? 1f : -1f); // fallback if the fingers are straight
+            if (n > 0)
+            {
+                Vector3 off = Vector3.ProjectOnPlane(tips / n - knuckles, forward);
+                off = Vector3.ProjectOnPlane(off, up);
+                if (off.magnitude > 0.01f) palmSide = off.normalized;
+            }
+            centre = hand.position + along * 0.7f + palmSide * (length * 0.25f);
+            return true;
+        }
+
+        /// <summary>
+        /// "RightHandGrip" / "LeftHandGrip" under the hand bone: where a held item sits (PlayerInventory),
+        /// measured on the first frame of MeleeIdle, where both fists hold the weapon. The origin is
+        /// in the palm just behind the knuckles, a little towards the curled fingers (where a handle
+        /// lies across the hand, not at the fingertips); +Y runs along the knuckles towards the index.
+        /// A two-handed item is aimed from one grip to the other at runtime. Unscaled whatever the
+        /// bone's scale.
+        /// </summary>
+        static Transform AddGrip(Animator animator, bool right)
+        {
+            Transform hand = animator.isHuman ? animator.GetBoneTransform(right ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand) : null;
+            if (hand == null) { Debug.LogWarning("[PlayerPrefabBuilder] No hand bone; items are not shown in the hand."); return null; }
+            var grip = new GameObject(right ? "RightHandGrip" : "LeftHandGrip").transform;
+            grip.SetParent(hand, false);
+            Vector3 s = hand.lossyScale;
+            grip.localScale = new Vector3(1f / s.x, 1f / s.y, 1f / s.z);
+
+            var clip = CharacterSetup.LoadClip(CharacterSetup.MeleeIdleClip);
+            bool fitted = false;
+            AnimationMode.StartAnimationMode();
+            try
+            {
+                if (clip != null)
+                {
+                    AnimationMode.BeginSampling();
+                    AnimationMode.SampleAnimationClip(animator.gameObject, clip, 0f);
+                    AnimationMode.EndSampling();
+                }
+                if (Palm(animator, right, out Vector3 centre, out Vector3 up, out Vector3 forward))
+                {
+                    grip.SetPositionAndRotation(centre, Quaternion.LookRotation(Vector3.ProjectOnPlane(forward, up), up));
+                    fitted = true;
+                }
+            }
+            finally
+            {
+                AnimationMode.StopAnimationMode();
+            }
+            if (!fitted)
+            {
+                Debug.LogWarning("[PlayerPrefabBuilder] No right finger bones; held items sit at the palm without a measured grip.");
+                grip.localPosition = new Vector3(0f, 0.05f, 0f);
+                grip.localRotation = Quaternion.identity;
+            }
+            return grip;
         }
 
         /// <summary>The Mariner model (CharacterSetup) as the player's body, facing the player's +Z.</summary>

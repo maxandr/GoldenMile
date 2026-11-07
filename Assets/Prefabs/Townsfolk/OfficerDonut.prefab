@@ -15,6 +15,8 @@ GameObject:
   - component: {fileID: 4651014955631393820}
   - component: {fileID: 7847151193411961410}
   - component: {fileID: 3118485342040448077}
+  - component: {fileID: 6971878207203156968}
+  - component: {fileID: 2756948352947242960}
   m_Layer: 0
   m_Name: OfficerDonut
   m_TagString: Untagged
@@ -150,6 +152,18 @@ MonoBehaviour:
       NameHash: 963803069
       Synchronize: 1
       ParameterType: 4
+    - name: HoldMelee
+      NameHash: -1644179517
+      Synchronize: 1
+      ParameterType: 4
+    - name: Swinging
+      NameHash: 1474486160
+      Synchronize: 1
+      ParameterType: 4
+    - name: Throwing
+      NameHash: -925255975
+      Synchronize: 1
+      ParameterType: 4
   AnimatorParametersExpanded: 0
 --- !u!136 &4651014955631393820
 CapsuleCollider:
@@ -214,6 +228,43 @@ MonoBehaviour:
   animatorWalkSpeed: 2.5
   pause: {x: 2, y: 8}
   wanderRadius: 25
+  staggerTime: 0.4
+  maxStaggerSpeed: 2.5
+--- !u!114 &6971878207203156968
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5834873886304964051}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5da0427f83a2fe49b7695f927f9cdf3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Gameplay.HitReaction
+  ShowTopMostFoldoutHeaderGroup: 1
+  animator: {fileID: 517600355356061123}
+  strength: 35
+  chainFalloff: 0.65
+  torsoShare: 0.55
+  stiffness: 140
+  damping: 13
+  maxAngle: 50
+--- !u!114 &2756948352947242960
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5834873886304964051}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 83472492b94be0a4a8f696b32b9155f3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Npc.NpcHits
+  ShowTopMostFoldoutHeaderGroup: 1
+  wander: {fileID: 3118485342040448077}
+  pushPerImpulse: 0.15
 --- !u!1001 &6216224700534460498
 PrefabInstance:
   m_ObjectHideFlags: 0

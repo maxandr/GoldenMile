@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e69747226f8554c46a6830de92153309, type: 3}
+  m_Name: PoolCue
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Items.ItemData
+  displayName: Cue
+  hudColor: {r: 0.62, g: 0.42, b: 0.22, a: 1}
+  use: 0
+  worldPrefab: {fileID: 152730412087951434, guid: 76467bab9e8af2341aa9ba6e27ae67ce, type: 3}
+  heldPrefab: {fileID: 567033498769269746, guid: 029b93019ba57fe4e84196c0bc10c07a, type: 3}
+  twoHanded: 0
+  gripFromButt: 0.3
+  buttOverhang: 0.1
+  useDuration: 0.88
+  actionTime: 0.26666668
+  damage: 0.15
+  reach: 1.7
+  sweepRadius: 0.45
+  knockdownSpeed: 4
+  pushSpeed: 4
+  impactSpeed: 14
+  throwSpeed: 16

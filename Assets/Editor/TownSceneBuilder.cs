@@ -77,6 +77,11 @@ namespace GoldenMile.EditorTools
             var spawn = new GameObject("SpawnPoint").transform;
             spawn.SetPositionAndRotation(plan.spawnPoint, Quaternion.Euler(0f, plan.spawnYaw, 0f));
             Transform lookAt = town.spawnBar != null ? FindChild(town.spawnBar.transform, "LIGHT_Bar_awning") : null;
+            // Pool cues and balls become real items (ItemPrefabBuilder); built before the player, whose inventory lists them.
+            ItemPrefabBuilder.Build();
+            int itemSpots = 0;
+            foreach (var bar in town.bars) itemSpots += ItemPrefabBuilder.AddSpawnPoints(bar.transform);
+            Debug.Log($"[GoldenMile] {itemSpots} item spawn points in {town.bars.Count} bars.");
             AddPlayer(town.root.transform, spawn, lookAt, plan);
 
             var mug = DrinkPrefabBuilder.Build();
@@ -237,6 +242,9 @@ namespace GoldenMile.EditorTools
             so.FindProperty("radius").floatValue = Mathf.Max(25f, Mathf.Min(plan.bounds.extents.x, plan.bounds.extents.z) * 0.6f);
             so.ApplyModifiedPropertiesWithoutUndo();
 
+            // Items: the host spawns the pool cues and balls at their spawn points.
+            netGo.AddComponent<GoldenMile.Items.ItemSpawner>();
+
             AddTraffic(netGo, plan);
         }
 
@@ -331,6 +339,7 @@ namespace GoldenMile.EditorTools
             serveSpot.rotation = Quaternion.LookRotation(-fwd);
 
             bartender.AddComponent<NetworkObject>();
+            NpcPrefabBuilder.AddHitReaction(bartender, animator);
             var service = bartender.AddComponent<Bartender>();
             var so = new SerializedObject(service);
             so.FindProperty("drinkPrefab").objectReferenceValue = mugPrefab;

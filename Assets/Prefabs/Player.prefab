@@ -111,6 +111,9 @@ GameObject:
   - component: {fileID: 2506021671726370445}
   - component: {fileID: 4650650986516308497}
   - component: {fileID: 2553331145945948088}
+  - component: {fileID: 8525176913949125006}
+  - component: {fileID: 7829979802694989247}
+  - component: {fileID: 1192898119609887520}
   - component: {fileID: 8221253527217246390}
   m_Layer: 0
   m_Name: Player
@@ -172,16 +175,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 3543725330
+  GlobalObjectIdHash: 0
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 1
+  m_InScenePlaced: 0
   ActiveSceneSynchronization: 0
-  SceneMigrationSynchronization: 0
+  SceneMigrationSynchronization: 1
   SpawnWithObservers: 1
   DontDestroyWithOwner: 0
   AutoObjectParentSync: 1
@@ -270,6 +273,18 @@ MonoBehaviour:
       ParameterType: 1
     - name: Drinking
       NameHash: 963803069
+      Synchronize: 1
+      ParameterType: 4
+    - name: HoldMelee
+      NameHash: -1644179517
+      Synchronize: 1
+      ParameterType: 4
+    - name: Swinging
+      NameHash: 1474486160
+      Synchronize: 1
+      ParameterType: 4
+    - name: Throwing
+      NameHash: -925255975
       Synchronize: 1
       ParameterType: 4
   AnimatorParametersExpanded: 0
@@ -462,6 +477,66 @@ MonoBehaviour:
   heldOffset: {x: 0.12, y: -0.085, z: 0.3}
   pullBack: 0.1
   releaseOffset: {x: 0.14, y: -0.07, z: 0.45}
+--- !u!114 &8525176913949125006
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1042039058564073675}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5da0427f83a2fe49b7695f927f9cdf3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Gameplay.HitReaction
+  ShowTopMostFoldoutHeaderGroup: 1
+  animator: {fileID: 974042327807397304}
+  strength: 35
+  chainFalloff: 0.65
+  torsoShare: 0.55
+  stiffness: 140
+  damping: 13
+  maxAngle: 50
+--- !u!114 &7829979802694989247
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1042039058564073675}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b253fa4763654be43a2354db552266d0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Player.PlayerHits
+  ShowTopMostFoldoutHeaderGroup: 1
+  vitals: {fileID: 2414861828053710753}
+  knockdown: {fileID: 2506021671726370445}
+--- !u!114 &1192898119609887520
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1042039058564073675}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1ff62c5d75ce8424bbf94c88d744fd30, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Player.PlayerInventory
+  ShowTopMostFoldoutHeaderGroup: 1
+  actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  database: {fileID: 11400000, guid: 4bbd93d2d36288840b7775bcacd4a78a, type: 2}
+  animator: {fileID: 974042327807397304}
+  grip: {fileID: 8263984556034714229}
+  leftGrip: {fileID: 5817529958292411375}
+  maxHandsApart: 0.7
+  knockdown: {fileID: 2506021671726370445}
+  drinking: {fileID: 4650650986516308497}
+  darts: {fileID: 2553331145945948088}
+  blendOut: 0.25
+  dropOffset: {x: 0, y: 1.1, z: 0.55}
+  maxActionDistance: 2.5
 --- !u!114 &8221253527217246390
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -512,6 +587,68 @@ Transform:
   m_Children:
   - {fileID: 4105927356202839630}
   m_Father: {fileID: 607077102984451038}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2136652491338546370
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5817529958292411375}
+  m_Layer: 0
+  m_Name: LeftHandGrip
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5817529958292411375
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2136652491338546370}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.051377904, y: -0.72667307, z: -0.6850184, w: -0.007507084}
+  m_LocalPosition: {x: -0.018054634, y: 0.06743687, z: -0.003072788}
+  m_LocalScale: {x: 1.0000006, y: 1.0000001, z: 1.0000004}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 607077102984451038}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2446983546208060638
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8263984556034714229}
+  m_Layer: 0
+  m_Name: RightHandGrip
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8263984556034714229
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2446983546208060638}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.04904278, y: 0.70505285, z: 0.70734507, w: -0.012581264}
+  m_LocalPosition: {x: 0.017799366, y: 0.06698916, z: -0.003614631}
+  m_LocalScale: {x: 1.0000006, y: 1.0000001, z: 1.0000004}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4559481805963284364}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &6696549180068278313
 PrefabInstance:
@@ -587,6 +724,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 6089480874251674615, guid: 0db081deb7f930d4cb07608cfc5c6279, type: 3}
       insertIndex: -1
       addedObject: {fileID: 6715833489617479242}
+    - targetCorrespondingSourceObject: {fileID: 6089480874251674615, guid: 0db081deb7f930d4cb07608cfc5c6279, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5817529958292411375}
+    - targetCorrespondingSourceObject: {fileID: -2042273079959519323, guid: 0db081deb7f930d4cb07608cfc5c6279, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8263984556034714229}
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 0db081deb7f930d4cb07608cfc5c6279, type: 3}
       insertIndex: -1
@@ -1160,6 +1303,11 @@ CapsuleCollider:
   m_Height: 0.48
   m_Direction: 0
   m_Center: {x: 0, y: 0.04999989, z: 0.0000000037252903}
+--- !u!4 &4559481805963284364 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -2042273079959519323, guid: 0db081deb7f930d4cb07608cfc5c6279, type: 3}
+  m_PrefabInstance: {fileID: 6696549180068278313}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &5240669509330011483 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 1464922054367196530, guid: 0db081deb7f930d4cb07608cfc5c6279, type: 3}

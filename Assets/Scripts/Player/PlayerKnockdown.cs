@@ -154,6 +154,18 @@ namespace GoldenMile.Player
             graceUntil = Time.time + recoverGrace;
         }
 
+        /// <summary>
+        /// Owner: knocked down by a blow (a cue swing, <see cref="PlayerHits"/>) at <paramref name="launch"/>.
+        /// Ignored while already down, just after getting up, or with movement disabled (e.g. a teleport).
+        /// </summary>
+        public void KnockDown(Vector3 launch)
+        {
+            if (!IsOwner || phase != Phase.Standing || !controller.enabled || Time.time < graceUntil) return;
+            hitBy = null;
+            EnterDown(true, launch);
+            KnockdownRpc(launch);
+        }
+
         /// <summary>Is a knockdown source (a car) moving towards the player fast enough overlapping them?</summary>
         bool TryGetHit(out Vector3 launch, out IKnockdownSource hitBySource)
         {

@@ -35,9 +35,15 @@ namespace GoldenMile.Npc
 
         public float WanderRadius { get => wanderRadius; set => wanderRadius = value; }
 
+        [Header("Stagger")]
+        [Tooltip("How long a shove lasts (s) and how fast it can be (m/s).")]
+        [SerializeField] float staggerTime = 0.4f;
+        [SerializeField] float maxStaggerSpeed = 2.5f;
+
         NavMeshAgent agent;
         bool waiting = true;
-        float waitUntil;
+        float waitUntil, staggerUntil;
+        Vector3 staggerVelocity;
 
         void Awake()
         {
@@ -72,6 +78,15 @@ namespace GoldenMile.Npc
         {
             if (!IsServer || !agent.enabled || !agent.isOnNavMesh) return;
 
+            if (Time.time < staggerUntil)
+            {
+                // Shoved: slide back on the NavMesh, standing (Speed 0), facing as before.
+                agent.Move(staggerVelocity * Time.deltaTime);
+                staggerVelocity = Vector3.Lerp(staggerVelocity, Vector3.zero, 1f - Mathf.Exp(-7f * Time.deltaTime));
+                if (animator != null) animator.SetFloat(SpeedId, 0f);
+                return;
+            }
+
             if (waiting)
             {
                 if (Time.time >= waitUntil)
@@ -92,6 +107,24 @@ namespace GoldenMile.Npc
 
             if (animator != null)
                 animator.SetFloat(SpeedId, agent.velocity.magnitude / walkSpeed * animatorWalkSpeed, 0.15f, Time.deltaTime);
+        }
+
+        /// <summary>
+        /// Server: knocked back by a blow (<see cref="NpcHits"/>): stops, slides back along
+        /// <paramref name="push"/> (m/s, horizontal, dying away within a few tenths of a second; the
+        /// feet do not walk and the body does not turn, so it reads as a shove, not as running off)
+        /// and stands a moment before wandering on.
+        /// </summary>
+        public void Stagger(Vector3 push)
+        {
+            if (!IsServer || !agent.enabled || !agent.isOnNavMesh) return;
+            push.y = 0f;
+            agent.ResetPath();
+            agent.velocity = Vector3.zero;
+            staggerVelocity = Vector3.ClampMagnitude(push, maxStaggerSpeed);
+            staggerUntil = Time.time + staggerTime;
+            waiting = true;
+            waitUntil = Time.time + staggerTime + Random.Range(1.5f, 3f);
         }
 
         void Wait()

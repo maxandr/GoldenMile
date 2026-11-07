@@ -1,3 +1,4 @@
+using Unity.Netcode;
 using UnityEngine;
 
 namespace GoldenMile.Darts
@@ -6,20 +7,32 @@ namespace GoldenMile.Darts
     /// A dart in flight, on one client: local and not networked. Every client gets the throw from
     /// the <see cref="Dartboard"/> (origin, velocity and the server's result) and flies its own
     /// copy along the same arc (<see cref="DartFlight.Position"/>), then sticks it where the server
-    /// said it landed. The model's tip is at its origin and it points along +Z.
+    /// said it landed. A dart that hit a character (<see cref="StickTo"/>) sticks into the bone the
+    /// server found, at the same spot of the body, follows it from then on and goes after
+    /// <see cref="bodyLifetime"/>. The model's tip is at its origin and it points along +Z.
     /// Prefab: Assets/Prefabs/Darts/Dart.prefab (DartsBuilder); also the dart the thrower holds.
     /// </summary>
     public class ThrownDart : MonoBehaviour
     {
         [Tooltip("How deep the tip goes into what it hits (m).")]
         [SerializeField] float embed = 0.015f;
+        [Tooltip("How deep the tip goes into a body (m).")]
+        [SerializeField] float bodyEmbed = 0.03f;
         [Tooltip("How much a stuck dart's tail droops (the tip points this much up, per unit of its direction).")]
         [SerializeField] float droop = 0.25f;
+        [Tooltip("Seconds a dart stays in a body.")]
+        [SerializeField] float bodyLifetime = 45f;
 
         Vector3 origin, velocity;
         DartHit hit;
         float t;
         bool flying;
+
+        // Stuck into a character.
+        bool toBody;
+        ulong bodyId;
+        HumanBodyBones bone;
+        Vector3 boneLocalPoint, boneLocalDirection;
 
         public void Launch(Vector3 from, Vector3 launchVelocity, DartHit result)
         {
@@ -31,6 +44,16 @@ namespace GoldenMile.Darts
             Place(0f);
         }
 
+        /// <summary>The dart lands in the body of the networked object <paramref name="id"/>, at a spot given in <paramref name="humanBone"/>'s space.</summary>
+        public void StickTo(ulong id, HumanBodyBones humanBone, Vector3 localPoint, Vector3 localDirection)
+        {
+            toBody = true;
+            bodyId = id;
+            bone = humanBone;
+            boneLocalPoint = localPoint;
+            boneLocalDirection = localDirection;
+        }
+
         void Update()
         {
             if (!flying) return;
@@ -38,11 +61,29 @@ namespace GoldenMile.Darts
             if (t < hit.time) { Place(t); return; }
 
             flying = false;
+            if (toBody) { StickIntoBody(); return; }
             if (hit.lost) { Destroy(gameObject); return; }
             Vector3 dir = DartFlight.Velocity(velocity, hit.time).normalized;
             // Stuck darts sag tail down (and are seen from the side, not just their flights edge-on).
             Vector3 rest = (dir + Vector3.up * droop).normalized;
             transform.SetPositionAndRotation(hit.point + dir * embed, Quaternion.LookRotation(rest));
+        }
+
+        void StickIntoBody()
+        {
+            var nm = NetworkManager.Singleton;
+            Transform b = null;
+            if (nm != null && nm.SpawnManager != null && nm.SpawnManager.SpawnedObjects.TryGetValue(bodyId, out var no) && no != null)
+            {
+                var animator = no.GetComponentInChildren<Animator>();
+                if (animator != null && animator.isHuman) b = animator.GetBoneTransform(bone);
+            }
+            if (b == null) { Destroy(gameObject); return; } // gone meanwhile
+
+            Vector3 dir = b.TransformDirection(boneLocalDirection).normalized;
+            transform.SetPositionAndRotation(b.TransformPoint(boneLocalPoint) + dir * bodyEmbed, Quaternion.LookRotation(dir));
+            transform.SetParent(b, true);
+            Destroy(gameObject, bodyLifetime);
         }
 
         void Place(float time)

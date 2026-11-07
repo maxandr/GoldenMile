@@ -64,6 +64,30 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
   ballistic arc, so every client draws the same curve), scores it (`DartboardLayout`), keeps the
   turn and the best turn in NetworkVariables (server-authoritative scoring) and broadcasts the
   throw; each client flies its own local `ThrownDart`. Darts are not networked objects.
+  A dart that enters a character's collider is tested against the character's skinned mesh as
+  posed now (`DartBody`, baked once per throw on the server); it sticks where it meets the
+  surface (or flies on through the hull), and the server sends the nearest humanoid bone and the
+  bone-local point, so every client parents its dart to that bone. A player it sticks into loses
+  a little health (`IHittable`).
+- **Inventory** (`PlayerInventory`, implements `Items.IItemHolder`): 5 slots. Contents are
+  server-authoritative (a NetworkList of `ItemDatabase` ids, changed only by the server: pick up,
+  throw, drop, leaving drops everything); the selected slot is an owner-written NetworkVariable
+  (keys 1-5) so switching is instant. The selected item is shown in the right hand
+  (`RightHandGrip`) on every client from the replicated state. Attack plays the item's clip on
+  the upper-body Item layer (bools, replicated by NetworkAnimator); at the clip's impact/release
+  time the owner sends one RPC and the server decides: Melee sweeps a capsule in front of the
+  chest and strikes `IHittable`s (damage + knockdown) and pushes loose items; Throw takes the
+  item out of the slot and spawns + launches its world prefab. The server rate-limits and checks
+  that the action comes from near the player.
+- **Impact** (`Gameplay.Impact`, `HitReaction`): every blow (cue, thrown item, dart) is one
+  `Impact.Strike` on the server: the target's `IHittable` gets the `Hit` (damage, knockdown, point,
+  impulse) and its `HitReaction` sends the point and impulse to every client (unreliable RPC), which
+  knock the nearest humanoid bone, the bones above it to the hips and the torso away with damped
+  springs added on top of the animation. Players, townsfolk and bartenders all have it. NPCs are
+  `IHittable` through `NpcHits`: the server shoves them back (`NpcWander.Stagger`).
+- **Hits** (`PlayerHits`, implements `Gameplay.IHittable`): blows from cues, balls and darts.
+  The server applies the damage; a knockdown is sent to the owner, who goes ragdoll
+  (`PlayerKnockdown.KnockDown`, the same owner-authoritative path as a car hit).
 - **Drinking** (`PlayerDrinking`, implements `Drinks.IDrinker`): the server hands over a served
   `DrinkData` (`TryStartDrinking`), remembers it and tells the owner, who plays the upper-body
   Drink layer; the mug (`HeldMug`, under the left hand: the Mixamo clip drinks with the left)
@@ -74,6 +98,22 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
   hand stops at his cheek. Its weight follows the animated hand height, so lifting and lowering
   stay the clip's. At the end the owner reports back and the server
   applies the drink it handed over, so a client cannot choose the numbers. A knockdown loses it.
+
+## Items — `Assets/Scripts/Items/`, `GoldenMile.Items`
+- `ItemData` (ScriptableObject in `Assets/Data/Items/`): name, HUD colour, use (Melee / Throw),
+  world prefab, held prefab, damage, reach, throw speed, and the swing/throw timings taken from
+  the Mixamo clips (`CharacterSetup` constants). `ItemDatabase`: all items; the id is the index.
+- `ItemPickup` (Interactable, E "Pick up ..."): an item in the world. Rigidbody + NetworkRigidbody +
+  NetworkTransform with server authority, so only the server simulates it. Items placed at start
+  rest kinematic until something hits them (racked balls stay put). A thrown item sweeps its path
+  every physics step on the server and strikes the first `IHittable` while faster than 5 m/s
+  (a CharacterController reports no rigidbody collisions).
+- `ItemSpawnPoint` (scene marker) + `ItemSpawner` (on the NetworkManager): the server spawns
+  every point's world prefab when it starts. TownSceneBuilder puts a point in place of every pool
+  ball and cue of the bar modules (the static ones are deactivated as prefab overrides).
+- Built by `ItemPrefabBuilder` (GoldenMile > Build Item Prefabs) from the town meshes: the
+  pool cue and the 11 ball colours. A new item is a mesh, an entry in the builder and an
+  `ItemData`; the inventory, HUD and hits need no change.
 
 ## Drinks and the bar — `Assets/Scripts/Drinks/`, `GoldenMile.Drinks`
 - `DrinkData`: a kind of drink (ScriptableObject in `Assets/Data/Drinks/`, `Beer.asset`).
@@ -112,7 +152,9 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
   buildings, bars in amber with `Assets/Art/UI/Icons/Bar_Icon.png`, player arrows (local one
   blue). Works for any built or generated town, because it reads only the plan.
 - `PlayerHud`: temporary IMGUI HUD on the NetworkManager, the local player's three vitals bars
-  (bottom left); reads `PlayerVitals` of `PlayerNetwork.Local` only.
+  (bottom left), the five inventory slots (bottom centre; the one in the hand framed) with a
+  crosshair dot while an item is held, and the darts view; reads `PlayerNetwork.Local`'s
+  components only.
 
 ## Town — `Assets/Scripts/Town/`, `GoldenMile.Town` (ADR 0002)
 - Plan → kit → assembly, so locations can later be generated per game from a seed.

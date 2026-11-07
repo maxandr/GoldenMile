@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace GoldenMile.Darts
@@ -15,6 +17,12 @@ namespace GoldenMile.Darts
         public Vector2 facePoint;
         /// <summary>It hit nothing within <see cref="DartFlight.MaxTime"/>.</summary>
         public bool lost;
+        /// <summary>It stuck into a character (<see cref="DartBody"/>); then the fields below are valid.</summary>
+        public DartBody body;
+        /// <summary>The humanoid bone it sticks to.</summary>
+        public HumanBodyBones bone;
+        /// <summary>Tip and direction of the stuck dart in the bone's space.</summary>
+        public Vector3 boneLocalPoint, boneLocalDirection;
     }
 
     /// <summary>
@@ -38,10 +46,14 @@ namespace GoldenMile.Darts
         /// <summary>
         /// Flies the dart until it crosses the board's face (inside its radius) or hits a collider.
         /// Colliders under <paramref name="ignore"/> (the thrower) and triggers are passed through.
+        /// A character's colliders are only its hull: entering one starts testing the dart against
+        /// the character's real mesh (<see cref="DartBody"/>), and it sticks where it meets the surface.
         /// </summary>
         public static DartHit Simulate(Vector3 origin, Vector3 velocity, Dartboard board, Transform ignore)
         {
             Vector3 prev = origin;
+            List<DartBody> bodies = null;          // characters whose hull the dart has entered
+            HashSet<NetworkObject> notBodies = null; // networked objects that turned out not to be characters
             for (float t = Step; t <= MaxTime; t += Step)
             {
                 Vector3 next = Position(origin, velocity, t);
@@ -60,12 +72,23 @@ namespace GoldenMile.Darts
                     int n = Physics.RaycastNonAlloc(prev, seg / len, hits, len, ~0, QueryTriggerInteraction.Ignore);
                     for (int i = 0; i < n; i++)
                     {
-                        if (ignore != null && hits[i].collider.transform.IsChildOf(ignore)) continue;
+                        var col = hits[i].collider;
+                        if (ignore != null && col.transform.IsChildOf(ignore)) continue;
+                        if (IsBodyHull(col, ref bodies, ref notBodies)) continue;
                         float frac = hits[i].distance / len;
                         if (frac < hitFraction) { hitFraction = frac; hitPoint = hits[i].point; }
                     }
                 }
 
+                float bodyFraction = float.MaxValue;
+                Vector3 bodyPoint = default;
+                DartBody bodyHit = null;
+                if (bodies != null)
+                    foreach (var b in bodies)
+                        if (b.Intersect(prev, next, out float bf, out Vector3 bp) && bf < bodyFraction) { bodyFraction = bf; bodyPoint = bp; bodyHit = b; }
+
+                if (bodyHit != null && bodyFraction <= faceFraction && bodyFraction <= hitFraction)
+                    return StuckInBody(bodyHit, bodyPoint, seg.normalized, t - Step + bodyFraction * Step);
                 if (faceFraction <= hitFraction && faceFraction <= 1f)
                     return new DartHit { time = t - Step + faceFraction * Step, point = Vector3.Lerp(prev, next, faceFraction), onBoard = true, facePoint = facePoint };
                 if (hitFraction <= 1f)
@@ -73,6 +96,32 @@ namespace GoldenMile.Darts
                 prev = next;
             }
             return new DartHit { time = MaxTime, point = prev, lost = true };
+        }
+
+        /// <summary>Whether <paramref name="col"/> belongs to a character; a new one is added to <paramref name="bodies"/> (its mesh baked now).</summary>
+        static bool IsBodyHull(Collider col, ref List<DartBody> bodies, ref HashSet<NetworkObject> notBodies)
+        {
+            var no = col.GetComponentInParent<NetworkObject>();
+            if (no == null || (notBodies != null && notBodies.Contains(no))) return false;
+            if (bodies != null)
+                foreach (var b in bodies)
+                    if (b.NetworkObject == no) return true;
+            var body = DartBody.Of(col);
+            if (body == null) { (notBodies ??= new HashSet<NetworkObject>()).Add(no); return false; }
+            (bodies ??= new List<DartBody>()).Add(body);
+            return true;
+        }
+
+        static DartHit StuckInBody(DartBody body, Vector3 point, Vector3 direction, float time)
+        {
+            var bone = GoldenMile.Gameplay.HumanoidBones.Nearest(body.Animator, point);
+            Transform t = body.Animator.GetBoneTransform(bone);
+            return new DartHit
+            {
+                time = time, point = point, body = body, bone = bone,
+                boneLocalPoint = t.InverseTransformPoint(point),
+                boneLocalDirection = t.InverseTransformDirection(direction),
+            };
         }
 
         /// <summary>

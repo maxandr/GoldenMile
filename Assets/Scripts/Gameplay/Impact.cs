@@ -1,0 +1,31 @@
+using Unity.Netcode;
+using UnityEngine;
+
+namespace GoldenMile.Gameplay
+{
+    /// <summary>
+    /// What every blow does to what it lands on (server): the <see cref="IHittable"/> gets the hit
+    /// (damage, knockdown, stagger) and the body flinches on every client (<see cref="HitReaction"/>).
+    /// The one call hitters make (cue swing, thrown item, dart), so every kind of blow has the same impact.
+    /// </summary>
+    public static class Impact
+    {
+        /// <summary>The networked object a collider belongs to (the thing that is struck), or null.</summary>
+        public static NetworkObject TargetOf(Component collider) => collider.GetComponentInParent<NetworkObject>();
+
+        /// <summary>Whether a collider belongs to something a blow does anything to.</summary>
+        public static bool IsStrikable(Component collider) =>
+            collider.GetComponentInParent<IHittable>() != null || collider.GetComponentInParent<HitReaction>() != null;
+
+        /// <summary>Server: <paramref name="hit"/> lands on what <paramref name="collider"/> belongs to. False if it is nothing strikable.</summary>
+        public static bool Strike(Component collider, in Hit hit)
+        {
+            bool any = false;
+            var target = collider.GetComponentInParent<IHittable>();
+            if (target != null) { target.ServerHit(hit); any = true; }
+            var reaction = collider.GetComponentInParent<HitReaction>();
+            if (reaction != null) { reaction.ServerReact(hit.point, hit.impulse); any = true; }
+            return any;
+        }
+    }
+}

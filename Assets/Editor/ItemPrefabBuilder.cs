@@ -1,0 +1,313 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using GoldenMile.Items;
+using Unity.Netcode;
+using Unity.Netcode.Components;
+using UnityEditor;
+using UnityEngine;
+
+namespace GoldenMile.EditorTools
+{
+    /// <summary>
+    /// Builds the items that can be picked up (the bar's pool cue and pool balls) from the town's
+    /// meshes (Town.fbx: PoolCue, PoolBall_01..11, one mesh and colour per ball):
+    ///   Assets/Data/Items/*.asset            ItemData (name, HUD colour, use, timings from the
+    ///                                        Mixamo clips in CharacterSetup) and ItemDatabase.asset
+    ///   Assets/Prefabs/Items/*.prefab        world prefabs: NetworkObject, Rigidbody + NetworkRigidbody,
+    ///                                        NetworkTransform (server), collider, ItemPickup; root at
+    ///                                        the item's centre, a cue lies along its +Y. In the network
+    ///                                        prefab list.
+    ///   Assets/Prefabs/Items/Held/*.prefab   the model in the hand: grip at the origin, along +Y.
+    /// <see cref="AddSpawnPoints"/> (TownSceneBuilder) swaps a bar's static cues and balls for
+    /// <see cref="ItemSpawnPoint"/>s, so the server spawns the real items there.
+    /// GoldenMile > Build Item Prefabs; TownSceneBuilder calls it too.
+    /// </summary>
+    static class ItemPrefabBuilder
+    {
+        const string TownModelPath = "Assets/Art/Town/Town.fbx";
+        const string TownMaterialDir = "Assets/Art/Town/Materials";
+        const string DataDir = "Assets/Data/Items";
+        const string PrefabDir = "Assets/Prefabs/Items";
+        const string HeldDir = PrefabDir + "/Held";
+        public const string DatabasePath = DataDir + "/ItemDatabase.asset";
+        const string NetworkPrefabsPath = "Assets/DefaultNetworkPrefabs.asset";
+
+        const string CueMesh = "PoolCue";
+        const string BallMeshPrefix = "PoolBall_";
+        // Where the right fist holds the cue, from its butt (m).
+        const float CueGripFromButt = 0.3f;
+        const float HeldBallScale = 1.6f;
+
+        static Dictionary<string, ItemData> byMesh;
+
+        [MenuItem("GoldenMile/Build Item Prefabs")]
+        public static ItemDatabase Build()
+        {
+            var town = AssetDatabase.LoadAssetAtPath<GameObject>(TownModelPath);
+            if (town == null) { Debug.LogError($"[GoldenMile] {TownModelPath} is missing; no items."); return null; }
+            Directory.CreateDirectory(DataDir);
+            Directory.CreateDirectory(HeldDir);
+
+            var sources = new Dictionary<string, (Mesh mesh, Material[] mats)>();
+            foreach (var t in town.GetComponentsInChildren<Transform>(true))
+                if (t.TryGetComponent(out MeshFilter mf) && mf.sharedMesh != null && t.TryGetComponent(out MeshRenderer mr)
+                    && (mf.sharedMesh.name == CueMesh || mf.sharedMesh.name.StartsWith(BallMeshPrefix)) && !sources.ContainsKey(mf.sharedMesh.name))
+                    sources[mf.sharedMesh.name] = (mf.sharedMesh, TownMaterials(mr.sharedMaterials));
+
+            byMesh = new Dictionary<string, ItemData>();
+            var items = new List<ItemData>();
+            if (sources.TryGetValue(CueMesh, out var cue))
+                items.Add(byMesh[CueMesh] = BuildCue(cue.mesh, cue.mats));
+            else Debug.LogWarning($"[GoldenMile] No {CueMesh} mesh in {TownModelPath}.");
+            foreach (var name in sources.Keys.Where(n => n.StartsWith(BallMeshPrefix)).OrderBy(n => n))
+                items.Add(byMesh[name] = BuildBall(name, sources[name].mesh, sources[name].mats));
+
+            var db = AssetDatabase.LoadAssetAtPath<ItemDatabase>(DatabasePath);
+            if (db == null) { db = ScriptableObject.CreateInstance<ItemDatabase>(); AssetDatabase.CreateAsset(db, DatabasePath); }
+            var so = new SerializedObject(db);
+            var list = so.FindProperty("items");
+            list.arraySize = items.Count;
+            for (int i = 0; i < items.Count; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = items[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(db);
+            AssetDatabase.SaveAssets();
+            ReloadPrefabs();
+            Debug.Log($"[GoldenMile] Item prefabs built: {items.Count} items in {DatabasePath}");
+            return db;
+        }
+
+        /// <summary>
+        /// Reimports the built prefabs from disk. TownSceneBuilder recreates the town materials just
+        /// before; prefab assets saved meanwhile keep pointing at the destroyed material objects in
+        /// memory (the cue in the hand showed magenta) although the file names the right material.
+        /// </summary>
+        static void ReloadPrefabs()
+        {
+            foreach (var path in AssetDatabase.FindAssets("t:Prefab", new[] { PrefabDir }).Select(AssetDatabase.GUIDToAssetPath))
+            {
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+                var go = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
+                    if (r.sharedMaterials.Any(m => m == null)) Debug.LogError($"[GoldenMile] {path}: a material is missing.");
+            }
+        }
+
+        // ------------------------------------------------------------------ cue
+
+        /// <summary>The cue's axis (butt → tip), its butt, tip and centre in mesh space: the longest extent, the butt being the thicker end.</summary>
+        static (Vector3 axis, Vector3 butt, Vector3 tip, Vector3 centre, float length) CueAxis(Mesh mesh)
+        {
+            var v = mesh.vertices;
+            Vector3 c = mesh.bounds.center;
+            // The farthest vertex from the centre, then the farthest from that: the two ends.
+            Vector3 a = v.OrderByDescending(p => (p - c).sqrMagnitude).First();
+            Vector3 b = v.OrderByDescending(p => (p - a).sqrMagnitude).First();
+            Vector3 axis = (b - a).normalized;
+            float length = Vector3.Distance(a, b);
+            // Thickness near each end: the spread of the vertices off the axis within 15 cm of it.
+            float Thick(Vector3 end) => v.Where(p => Vector3.Distance(p, end) < 0.15f)
+                .Select(p => Vector3.ProjectOnPlane(p - end, axis).magnitude).DefaultIfEmpty(0f).Max();
+            if (Thick(a) < Thick(b)) { (a, b) = (b, a); axis = -axis; }
+            return (axis, a, b, (a + b) * 0.5f, length);
+        }
+
+        static ItemData BuildCue(Mesh mesh, Material[] mats)
+        {
+            var (axis, butt, _, centre, length) = CueAxis(mesh);
+            Quaternion toUp = Quaternion.FromToRotation(axis, Vector3.up);
+
+            var item = LoadOrCreate("PoolCue");
+            // World prefab: centred, along +Y.
+            var world = BuildWorld("PoolCue", item, mesh, mats, toUp, -(toUp * centre), 0.55f, root =>
+            {
+                var col = root.AddComponent<CapsuleCollider>();
+                col.direction = 1;
+                col.height = length;
+                col.radius = 0.018f;
+            }, range: 1.7f);
+            // In the hand: the grip at the origin.
+            var held = BuildHeld("PoolCue_Held", mesh, mats, toUp, -(toUp * butt) - Vector3.up * CueGripFromButt);
+
+            SetItem(item, "Cue", new Color(0.62f, 0.42f, 0.22f), ItemUse.Melee, world, held,
+                CharacterSetup.SwingDuration, CharacterSetup.SwingImpactTime, damage: 0.15f);
+            var so = new SerializedObject(item);
+            so.FindProperty("twoHanded").boolValue = false; // the one-handed axe clips
+            so.FindProperty("gripFromButt").floatValue = CueGripFromButt;
+            so.FindProperty("buttOverhang").floatValue = 0.1f;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return item;
+        }
+
+        // ------------------------------------------------------------------ balls
+
+        static ItemData BuildBall(string meshName, Mesh mesh, Material[] mats)
+        {
+            Vector3 centre = mesh.bounds.center;
+            float radius = (mesh.bounds.extents.x + mesh.bounds.extents.y + mesh.bounds.extents.z) / 3f;
+            var item = LoadOrCreate(meshName);
+            var world = BuildWorld(meshName, item, mesh, mats, Quaternion.identity, -centre, 0.17f, root =>
+            {
+                var col = root.AddComponent<SphereCollider>();
+                col.radius = radius;
+            }, range: 1.6f);
+            // In the hand a little bigger than on the table: a real ball vanishes in the cartoon fist.
+            var held = BuildHeld(meshName + "_Held", mesh, mats, Quaternion.identity, -centre, HeldBallScale);
+            Color colour = mats.Length > 0 && mats[0] != null && mats[0].HasProperty("_BaseColor") ? mats[0].GetColor("_BaseColor") : Color.white;
+            SetItem(item, "Ball", colour, ItemUse.Throw, world, held,
+                CharacterSetup.ThrowDuration, CharacterSetup.ThrowReleaseTime, damage: 0.1f);
+            return item;
+        }
+
+        // ------------------------------------------------------------------ shared
+
+        static ItemData LoadOrCreate(string name)
+        {
+            string path = $"{DataDir}/{name}.asset";
+            var item = AssetDatabase.LoadAssetAtPath<ItemData>(path);
+            if (item == null) { item = ScriptableObject.CreateInstance<ItemData>(); AssetDatabase.CreateAsset(item, path); }
+            return item;
+        }
+
+        static void SetItem(ItemData item, string displayName, Color colour, ItemUse use, ItemPickup world, GameObject held,
+            float duration, float actionTime, float damage)
+        {
+            var so = new SerializedObject(item);
+            so.FindProperty("displayName").stringValue = displayName;
+            so.FindProperty("hudColor").colorValue = colour;
+            so.FindProperty("use").enumValueIndex = (int)use;
+            so.FindProperty("worldPrefab").objectReferenceValue = world;
+            so.FindProperty("heldPrefab").objectReferenceValue = held;
+            so.FindProperty("useDuration").floatValue = duration;
+            so.FindProperty("actionTime").floatValue = actionTime;
+            so.FindProperty("damage").floatValue = damage;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(item);
+        }
+
+        static ItemPickup BuildWorld(string name, ItemData item, Mesh mesh, Material[] mats, Quaternion modelRotation, Vector3 modelPosition,
+            float mass, System.Action<GameObject> addCollider, float range)
+        {
+            var root = new GameObject(name);
+            try
+            {
+                AddModel(root.transform, mesh, mats, modelRotation, modelPosition, shadows: true);
+                addCollider(root);
+
+                var rb = root.AddComponent<Rigidbody>();
+                rb.mass = mass;
+                rb.linearDamping = 0.15f;
+                rb.angularDamping = 0.4f;
+                rb.interpolation = RigidbodyInterpolation.Interpolate;
+                rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+
+                root.AddComponent<NetworkObject>();
+                var nt = root.AddComponent<NetworkTransform>();
+                nt.AuthorityMode = NetworkTransform.AuthorityModes.Server;
+                nt.SyncScaleX = nt.SyncScaleY = nt.SyncScaleZ = false;
+                nt.Interpolate = true;
+                root.AddComponent<NetworkRigidbody>();
+
+                var pickup = root.AddComponent<ItemPickup>();
+                var so = new SerializedObject(pickup);
+                so.FindProperty("item").objectReferenceValue = item;
+                so.FindProperty("range").floatValue = range;
+                so.ApplyModifiedPropertiesWithoutUndo();
+
+                string path = $"{PrefabDir}/{name}.prefab";
+                var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
+                var list = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>(NetworkPrefabsPath);
+                if (list != null && !list.Contains(prefab))
+                {
+                    list.Add(new NetworkPrefab { Prefab = prefab });
+                    EditorUtility.SetDirty(list);
+                }
+                return prefab.GetComponent<ItemPickup>();
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        static GameObject BuildHeld(string name, Mesh mesh, Material[] mats, Quaternion modelRotation, Vector3 modelPosition, float scale = 1f)
+        {
+            var root = new GameObject(name);
+            try
+            {
+                AddModel(root.transform, mesh, mats, modelRotation, modelPosition, shadows: true);
+                root.transform.GetChild(0).localPosition *= scale;
+                root.transform.GetChild(0).localScale = Vector3.one * scale;
+                return PrefabUtility.SaveAsPrefabAsset(root, $"{HeldDir}/{name}.prefab");
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        static void AddModel(Transform parent, Mesh mesh, Material[] mats, Quaternion rotation, Vector3 position, bool shadows)
+        {
+            var go = new GameObject("Model");
+            go.transform.SetParent(parent, false);
+            go.transform.SetLocalPositionAndRotation(position, rotation);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterials = mats;
+            r.shadowCastingMode = shadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        /// <summary>The town's materials by their asset (TownKitBuilder makes them; the model may still hand out its own).</summary>
+        static Material[] TownMaterials(Material[] mats)
+        {
+            mats = (Material[])mats.Clone();
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null) continue;
+                var asset = AssetDatabase.LoadAssetAtPath<Material>($"{TownMaterialDir}/{mats[i].name}.mat");
+                if (asset != null) mats[i] = asset;
+            }
+            return mats;
+        }
+
+        // ------------------------------------------------------------------ scene
+
+        /// <summary>
+        /// Replaces the static cues and balls of a bar module instance with item spawn points (the
+        /// static ones are deactivated: a prefab override), so the server spawns real items there.
+        /// Call <see cref="Build"/> first.
+        /// </summary>
+        public static int AddSpawnPoints(Transform bar)
+        {
+            if (byMesh == null) Build();
+            Transform holder = null;
+            int count = 0;
+            foreach (var t in bar.GetComponentsInChildren<Transform>(true))
+            {
+                if (!t.TryGetComponent(out MeshFilter mf) || mf.sharedMesh == null) continue;
+                if (!byMesh.TryGetValue(mf.sharedMesh.name, out var item) || item == null) continue;
+
+                Vector3 position;
+                Quaternion rotation;
+                if (mf.sharedMesh.name == CueMesh)
+                {
+                    var (axis, _, _, centre, _) = CueAxis(mf.sharedMesh);
+                    position = t.TransformPoint(centre);
+                    rotation = t.rotation * Quaternion.FromToRotation(Vector3.up, axis);
+                }
+                else
+                {
+                    position = t.TransformPoint(mf.sharedMesh.bounds.center);
+                    rotation = t.rotation;
+                }
+
+                if (holder == null)
+                {
+                    holder = new GameObject("ItemSpawnPoints").transform;
+                    holder.SetParent(bar, false);
+                }
+                var point = new GameObject("Spawn_" + t.name).AddComponent<ItemSpawnPoint>();
+                point.transform.SetParent(holder, true);
+                point.transform.SetPositionAndRotation(position, rotation);
+                point.Set(item);
+                t.gameObject.SetActive(false);
+                count++;
+            }
+            return count;
+        }
+    }
+}

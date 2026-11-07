@@ -17,6 +17,8 @@ namespace GoldenMile.EditorTools
     ///   each file is imported as Humanoid with its own avatar and the clip is renamed after the file.
     ///   Idle, Walk, Run and Fall loop; locomotion is expected to be "In Place".
     ///   GetUpBack / GetUpFront ("Getting Up" from back / stomach) are played by PlayerKnockdown.
+    ///   MeleeHorizontal / MeleeIdle (Mixamo axe set, one-handed) and Throw ("Throwing An Object From A
+    ///   Standard Pose") are the items' animations (PlayerInventory, upper-body Item layer).
     ///
     /// Assets/Art/Characters/Bartender/Bartender.fbx: the bar NPC, rigged the same way
     ///   (Art/Blender/Bartender.blend, export_bartender_fbx.py); Bartender.controller only plays Idle.
@@ -49,7 +51,7 @@ namespace GoldenMile.EditorTools
             (BartenderModelPath, "M_Bartender", BartenderDir + "/Bartender_Albedo.png"),
         }.Concat(Townsfolk.Select(n => (TownsfolkModelPath(n), "M_" + n, $"Assets/Art/Characters/{n}/{n}_Albedo.png"))).ToArray();
         const string AnimDir = "Assets/Art/Characters/Animations";
-        static readonly string[] LoopingClips = { "Idle", "Walk", "Run", "Fall", "DrunkIdle", "DrunkIdle1", "WalkDrunk0", "WalkDrunk1", "WalkDrunk2", "WalkDrunk3" };
+        static readonly string[] LoopingClips = { "Idle", "Walk", "Run", "Fall", "DrunkIdle", "DrunkIdle1", "WalkDrunk0", "WalkDrunk1", "WalkDrunk2", "WalkDrunk3", MeleeIdleClip };
 
         // Drunk walks, from slightly tipsy to barely standing (Mixamo "Drunk Walking" variants, In Place);
         // index i plays at PlayerDrunkenness.DrunkLevels[i]. Standing: Idle up to level 0, DrunkIdle at
@@ -58,6 +60,21 @@ namespace GoldenMile.EditorTools
         // Upper-body layer that plays Drink (Mixamo "Drinking") over the locomotion; PlayerDrinking.
         public const string UpperBodyMaskPath = CharacterDir + "/UpperBody.mask";
         const float JumpFirstFrame = 12f; // bottom of the crouch; the feet leave the ground at ~16
+
+        // Item clips (frames of the 30 fps Mixamo takes, Unity counts from 0). Melee: Mixamo "Standing Melee
+        // Attack Horizontal" (right to left, one-handed axe), cut to start with the arm already raised, so the
+        // blow lands almost at once (SwingImpact, the fastest hand), then the follow-through; MeleeIdle
+        // ("Standing Idle" with the axe) is the stance while a melee item is in the hand. Throw: the ball
+        // leaves the hand at ThrowRelease. Played faster (state speed). ItemPrefabBuilder turns these into
+        // ItemData.UseDuration / ActionTime.
+        public const string MeleeClip = "MeleeHorizontal", MeleeIdleClip = "MeleeIdle";
+        public const float SwingFirst = 19f, SwingLast = 52f, SwingImpact = 29f, SwingSpeed = 1.25f;
+        public const float ThrowFirst = 0f, ThrowLast = 52f, ThrowRelease = 26f, ThrowSpeed = 1.3f;
+        public const float ClipFrameRate = 30f;
+        public static float SwingDuration => (SwingLast - SwingFirst) / ClipFrameRate / SwingSpeed;
+        public static float SwingImpactTime => (SwingImpact - SwingFirst) / ClipFrameRate / SwingSpeed;
+        public static float ThrowDuration => (ThrowLast - ThrowFirst) / ClipFrameRate / ThrowSpeed;
+        public static float ThrowReleaseTime => (ThrowRelease - ThrowFirst) / ClipFrameRate / ThrowSpeed;
 
         // Get-up clips. They are trimmed to the movement in Mixamo already, so the whole take is used.
         static readonly string[] GetUpClips = { "GetUpBack", "GetUpFront" };
@@ -70,7 +87,7 @@ namespace GoldenMile.EditorTools
         public const float WalkTimeScale = WalkSpeed / 2f;
 
         // Bump when the import settings below change, so Unity reimports the models.
-        public override uint GetVersion() => 7;
+        public override uint GetVersion() => 9;
 
         /// <summary>
         /// Mixamo X Bot in T-pose (Mixamo Characters > X Bot, "FBX for Unity", T-pose, with skin).
@@ -216,6 +233,8 @@ namespace GoldenMile.EditorTools
                 clip.keepOriginalOrientation = true;
                 clip.keepOriginalPositionY = true;
                 clip.keepOriginalPositionXZ = true;
+                if (name == "Throw") { clip.firstFrame = ThrowFirst; clip.lastFrame = ThrowLast; }
+                if (name == MeleeClip) { clip.firstFrame = SwingFirst; clip.lastFrame = SwingLast; }
             }
             importer.clipAnimations = clips;
         }
@@ -280,7 +299,18 @@ namespace GoldenMile.EditorTools
         {
             return AssetDatabase.LoadAllAssetsAtPath($"{AnimDir}/{name}.fbx")
                 .OfType<AnimationClip>()
+                .FirstOrDefault(c => c.name == name)
+                ?? AssetDatabase.LoadAllAssetsAtPath($"{AnimDir}/{name}.fbx")
+                .OfType<AnimationClip>()
                 .FirstOrDefault(c => !c.name.StartsWith("__preview__"));
+        }
+
+        /// <summary>The clip <paramref name="clip"/> of the file <paramref name="file"/>.fbx (a file with several clips).</summary>
+        public static AnimationClip LoadClip(string file, string clip)
+        {
+            return AssetDatabase.LoadAllAssetsAtPath($"{AnimDir}/{file}.fbx")
+                .OfType<AnimationClip>()
+                .FirstOrDefault(c => c.name == clip);
         }
 
         /// <summary>
@@ -304,6 +334,9 @@ namespace GoldenMile.EditorTools
             ctrl.AddParameter("VerticalSpeed", AnimatorControllerParameterType.Float);
             ctrl.AddParameter("Drunk", AnimatorControllerParameterType.Float);
             ctrl.AddParameter("Drinking", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("HoldMelee", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("Swinging", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("Throwing", AnimatorControllerParameterType.Bool);
             ctrl.parameters = ctrl.parameters.Select(p => { if (p.name == "Grounded") p.defaultBool = true; return p; }).ToArray();
 
             var sm = ctrl.layers[0].stateMachine;
@@ -368,6 +401,8 @@ namespace GoldenMile.EditorTools
                 t.hasExitTime = true; t.exitTime = 0.85f; t.hasFixedDuration = true; t.duration = 0.4f;
             }
 
+            // Item before Drink: drinking overrides a held stance.
+            BuildItemLayer(ctrl);
             BuildDrinkLayer(ctrl);
 
             EditorUtility.SetDirty(ctrl);
@@ -435,6 +470,58 @@ namespace GoldenMile.EditorTools
             t = drink.AddTransition(empty);
             t.hasExitTime = false; t.hasFixedDuration = true; t.duration = 0.3f;
             t.AddCondition(AnimatorConditionMode.IfNot, 0, "Drinking");
+        }
+
+        /// <summary>
+        /// Layer "Item" (PlayerInventory): override, upper body only, so the legs keep walking.
+        /// Empty -> Ready (MeleeIdle, the stance with a cue) while HoldMelee; Swing while Swinging,
+        /// Throw while Throwing (PlayerInventory clears them just before the clip ends). Bools only, so
+        /// NetworkAnimator replicates them.
+        /// </summary>
+        static void BuildItemLayer(AnimatorController ctrl)
+        {
+            AnimationClip swing = LoadClip(MeleeClip), ready = LoadClip(MeleeIdleClip), throwClip = LoadClip("Throw");
+            if (swing == null || throwClip == null) { Debug.LogWarning($"[CharacterSetup] {AnimDir}/{MeleeClip}.fbx, {MeleeIdleClip}.fbx or Throw.fbx is missing; no Item layer."); return; }
+
+            ctrl.AddLayer("Item");
+            var layers = ctrl.layers;
+            var layer = layers[layers.Length - 1];
+            layer.defaultWeight = 1f;
+            layer.blendingMode = AnimatorLayerBlendingMode.Override;
+            layer.avatarMask = UpperBodyMask();
+            ctrl.layers = layers;
+
+            var sm = layer.stateMachine;
+            var empty = sm.AddState("Empty", new Vector3(300, 0));
+            sm.defaultState = empty;
+            var readyState = sm.AddState("Ready", new Vector3(560, 0));
+            readyState.motion = ready;
+            var swingState = sm.AddState("Swing", new Vector3(560, 120));
+            swingState.motion = swing;
+            swingState.speed = SwingSpeed;
+            var throwState = sm.AddState("Throw", new Vector3(300, 120));
+            throwState.motion = throwClip;
+            throwState.speed = ThrowSpeed;
+
+            AnimatorStateTransition T(AnimatorState from, AnimatorState to, float duration)
+            {
+                var t = from.AddTransition(to);
+                t.hasExitTime = false; t.hasFixedDuration = true; t.duration = duration;
+                return t;
+            }
+            T(empty, swingState, 0.08f).AddCondition(AnimatorConditionMode.If, 0, "Swinging");
+            T(readyState, swingState, 0.06f).AddCondition(AnimatorConditionMode.If, 0, "Swinging");
+            T(empty, throwState, 0.15f).AddCondition(AnimatorConditionMode.If, 0, "Throwing");
+            T(readyState, throwState, 0.15f).AddCondition(AnimatorConditionMode.If, 0, "Throwing");
+            T(empty, readyState, 0.25f).AddCondition(AnimatorConditionMode.If, 0, "HoldMelee");
+            T(readyState, empty, 0.25f).AddCondition(AnimatorConditionMode.IfNot, 0, "HoldMelee");
+            var s2r = T(swingState, readyState, 0.3f);
+            s2r.AddCondition(AnimatorConditionMode.IfNot, 0, "Swinging");
+            s2r.AddCondition(AnimatorConditionMode.If, 0, "HoldMelee");
+            var s2e = T(swingState, empty, 0.3f);
+            s2e.AddCondition(AnimatorConditionMode.IfNot, 0, "Swinging");
+            s2e.AddCondition(AnimatorConditionMode.IfNot, 0, "HoldMelee");
+            T(throwState, empty, 0.25f).AddCondition(AnimatorConditionMode.IfNot, 0, "Throwing");
         }
 
         /// <summary>Humanoid mask: body, head, arms and hands; no root, legs or foot IK.</summary>

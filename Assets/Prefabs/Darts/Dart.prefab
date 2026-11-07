@@ -410,7 +410,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Darts.ThrownDart
   embed: 0.015
+  bodyEmbed: 0.03
   droop: 0.25
+  bodyLifetime: 45
 --- !u!1 &9188163812299474950
 GameObject:
   m_ObjectHideFlags: 0

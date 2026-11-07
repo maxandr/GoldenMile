@@ -34,6 +34,8 @@ namespace GoldenMile.Darts
         [SerializeField] float minThrowInterval = 0.3f;
         [Tooltip("The server refuses throws from farther than this from the oche (m).")]
         [SerializeField] float maxThrowDistance = 2.5f;
+        [Tooltip("Health a dart takes from a player it sticks into.")]
+        [SerializeField] float bodyDamage = 0.04f;
 
         readonly NetworkVariable<ulong> thrower = new(Nobody);
         // The darts of the current turn: count in bits 0-1, then a 7-bit DartboardLayout code per dart.
@@ -112,7 +114,16 @@ namespace GoldenMile.Darts
             int code = hit.onBoard ? DartboardLayout.Code(hit.facePoint) : 0;
             int count = DartsThrown;
             turn.Value = (turn.Value & ~3) | (code << (2 + 7 * count)) | (count + 1);
-            ThrownRpc(origin, velocity, hit.time, hit.point, hit.lost);
+            if (hit.body != null)
+            {
+                Impact.Strike(hit.body.NetworkObject, new Hit
+                {
+                    damage = bodyDamage, attacker = clientId,
+                    point = hit.point, impulse = DartFlight.Velocity(velocity, hit.time) * 0.4f,
+                });
+                StuckRpc(origin, velocity, hit.time, hit.point, hit.body.NetworkObject.NetworkObjectId, (int)hit.bone, hit.boneLocalPoint, hit.boneLocalDirection);
+            }
+            else ThrownRpc(origin, velocity, hit.time, hit.point, hit.lost);
 
             if (count + 1 >= dartsPerTurn)
             {
@@ -152,6 +163,16 @@ namespace GoldenMile.Darts
             var dart = Instantiate(dartPrefab);
             dart.Launch(origin, velocity, new DartHit { time = time, point = point, lost = lost });
             darts.Add(dart);
+        }
+
+        /// <summary>A dart that sticks into a character: it stays in the body (not in this turn's darts) and goes on its own.</summary>
+        [Rpc(SendTo.ClientsAndHost)]
+        void StuckRpc(Vector3 origin, Vector3 velocity, float time, Vector3 point, ulong bodyId, int bone, Vector3 localPoint, Vector3 localDirection)
+        {
+            if (dartPrefab == null) return;
+            var dart = Instantiate(dartPrefab);
+            dart.Launch(origin, velocity, new DartHit { time = time, point = point });
+            dart.StickTo(bodyId, (HumanBodyBones)bone, localPoint, localDirection);
         }
 
         [Rpc(SendTo.ClientsAndHost)]

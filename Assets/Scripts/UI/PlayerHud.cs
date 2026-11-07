@@ -1,4 +1,5 @@
 using GoldenMile.Darts;
+using GoldenMile.Items;
 using GoldenMile.Player;
 using UnityEngine;
 
@@ -8,7 +9,8 @@ namespace GoldenMile.UI
     /// Temporary HUD (IMGUI, like <see cref="SessionMenu"/>): the local player's health,
     /// intoxication and bladder bars in the bottom-left corner, and the prompt of what E would use
     /// (<see cref="PlayerInteractor.Focus"/>) and, while playing darts, the swaying crosshair, the power
-    /// meter and the turn (<see cref="PlayerDarts"/>, <see cref="Dartboard"/>). Only reads <see cref="PlayerVitals"/> and
+    /// meter and the turn (<see cref="PlayerDarts"/>, <see cref="Dartboard"/>), and the inventory's five
+    /// slots at the bottom centre with a crosshair while an item is in the hand (<see cref="PlayerInventory"/>). Only reads <see cref="PlayerVitals"/> and
     /// <see cref="PlayerInteractor"/> of <see cref="PlayerNetwork.Local"/>; draws nothing until
     /// the local player has spawned.
     /// </summary>
@@ -25,7 +27,8 @@ namespace GoldenMile.UI
         PlayerVitals vitals;
         PlayerInteractor interactor;
         PlayerDarts darts;
-        GUIStyle label, prompt;
+        PlayerInventory inventory;
+        GUIStyle label, prompt, slotStyle;
 
         void OnGUI()
         {
@@ -37,6 +40,7 @@ namespace GoldenMile.UI
                 vitals = local.GetComponent<PlayerVitals>();
                 interactor = local.GetComponent<PlayerInteractor>();
                 darts = local.GetComponent<PlayerDarts>();
+                inventory = local.GetComponent<PlayerInventory>();
             }
             if (vitals == null || !vitals.IsSpawned) return;
 
@@ -52,6 +56,7 @@ namespace GoldenMile.UI
             Bar(ref y, "Bladder", vitals.Bladder, BladderColor);
 
             if (darts != null && darts.IsPlaying) DrawDarts(scale, height);
+            else if (inventory != null && inventory.IsSpawned) DrawInventory(scale, height);
 
             // What E would do, under the centre of the screen.
             var focus = interactor != null ? interactor.Focus : null;
@@ -117,6 +122,48 @@ namespace GoldenMile.UI
             var help = new Rect(width / 2f - 230f, height - Margin - 26f, 460f, 26f);
             Fill(help, BackColor);
             GUI.Label(help, "Hold LMB: power, release: throw     [E] Stop playing", prompt);
+        }
+
+        static readonly Color SlotColor = new(0f, 0f, 0f, 0.5f);
+        static readonly Color SelectedColor = new(1f, 0.85f, 0.35f, 0.95f);
+
+        /// <summary>The five slots (number, item name and colour; the one in the hand framed) and, with an item in the hand, a crosshair and how to use it.</summary>
+        void DrawInventory(float scale, float height)
+        {
+            float width = Screen.width / scale;
+            slotStyle ??= new GUIStyle(label) { fontSize = 11, alignment = TextAnchor.LowerCenter, wordWrap = true };
+            prompt ??= new GUIStyle(label) { fontSize = 16, alignment = TextAnchor.MiddleCenter };
+            const float size = 54f, gap = 6f;
+            float total = PlayerInventory.Size * size + (PlayerInventory.Size - 1) * gap;
+            float x0 = width / 2f - total / 2f, y = height - Margin - size;
+            var db = inventory.Database;
+            for (int i = 0; i < PlayerInventory.Size; i++)
+            {
+                var r = new Rect(x0 + i * (size + gap), y, size, size);
+                bool sel = inventory.Selected == i;
+                if (sel) Fill(new Rect(r.x - 2f, r.y - 2f, r.width + 4f, r.height + 4f), SelectedColor);
+                Fill(r, SlotColor);
+                var item = db != null ? db.Get(inventory.SlotItem(i)) : null;
+                if (item != null)
+                {
+                    Fill(new Rect(r.x + size / 2f - 9f, r.y + 8f, 18f, 18f), OutlineColor);
+                    Fill(new Rect(r.x + size / 2f - 8f, r.y + 9f, 16f, 16f), item.HudColor);
+                    GUI.Label(new Rect(r.x + 1f, r.y, r.width - 2f, r.height - 2f), item.DisplayName, slotStyle);
+                }
+                GUI.Label(new Rect(r.x + 4f, r.y + 1f, 14f, 14f), (i + 1).ToString(), label);
+            }
+
+            var current = inventory.Current;
+            if (current == null) return;
+            // Crosshair: a dot in the centre (throws and swings go where the view points).
+            float cx = width / 2f, cy = height / 2f;
+            Fill(new Rect(cx - 3f, cy - 3f, 6f, 6f), OutlineColor);
+            Fill(new Rect(cx - 2f, cy - 2f, 4f, 4f), Color.white);
+
+            string use = current.Use == ItemUse.Melee ? "LMB: swing" : "LMB: throw";
+            var help = new Rect(width / 2f - 160f, y - 32f, 320f, 24f);
+            Fill(help, BackColor);
+            GUI.Label(help, use + "     [Q] drop     [1-5] switch", prompt);
         }
 
         void Bar(ref float y, string title, float value, Color color)

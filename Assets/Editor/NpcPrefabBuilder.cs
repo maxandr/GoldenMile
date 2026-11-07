@@ -57,6 +57,15 @@ namespace GoldenMile.EditorTools
             return result.ToArray();
         }
 
+        /// <summary>A HitReaction (the impact of blows on the body) driving <paramref name="animator"/>; used for every character.</summary>
+        public static void AddHitReaction(GameObject root, Animator animator)
+        {
+            var reaction = root.AddComponent<GoldenMile.Gameplay.HitReaction>();
+            var so = new SerializedObject(reaction);
+            so.FindProperty("animator").objectReferenceValue = animator;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         static GameObject BuildOne(string name, GameObject model, RuntimeAnimatorController controller)
         {
             var root = new GameObject(name);
@@ -115,6 +124,13 @@ namespace GoldenMile.EditorTools
                 so.FindProperty("animator").objectReferenceValue = animator;
                 so.FindProperty("walkSpeed").floatValue = agent.speed;
                 so.FindProperty("animatorWalkSpeed").floatValue = CharacterSetup.WalkSpeed;
+                so.ApplyModifiedPropertiesWithoutUndo();
+
+                // Blows: the body flinches on every client, the server shoves the NPC back.
+                AddHitReaction(root, animator);
+                var hits = root.AddComponent<GoldenMile.Npc.NpcHits>();
+                so = new SerializedObject(hits);
+                so.FindProperty("wander").objectReferenceValue = wander;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
                 return PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabDir}/{name}.prefab");
