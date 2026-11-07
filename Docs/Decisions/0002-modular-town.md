@@ -47,7 +47,8 @@ through markers inside modules (`NPC_Bartender`, `BarCounter`, `LIGHT_*`); keep 
 and `TownAssembler` free of `UnityEditor` and of `UnityEngine.Random`.
 
 ## Consequences
-- The town is 274 × 237 m: 4 avenues, 2 cross streets, 132 plots (8 bars), 20 end blocks.
+- The town is 274 × 237 m: 4 avenues, 2 cross streets, 148 plots (8 bars, a hospital and a prison,
+  each of those two covering 3 plots), 20 end blocks.
 - ~490 realtime point lights (each bar has 29). Fine with Forward+ on PC; mobile or a bigger
   town will need light culling by distance or baked lighting.
 - Bars are identical inside; variety comes from position only until there are more bar modules.

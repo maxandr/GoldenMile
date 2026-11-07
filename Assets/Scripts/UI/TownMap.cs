@@ -7,15 +7,17 @@ namespace GoldenMile.UI
 {
     /// <summary>
     /// Temporary map (IMGUI, like <see cref="PlayerHud"/>): M (Hud/ToggleMap) opens and closes a
-    /// top-down plan of the town, north up, with an icon on every bar and arrows for the players
+    /// top-down plan of the town, north up, with an icon on every bar, the hospital and the prison, and arrows for the players
     /// (the local one highlighted). Drawn from <see cref="TownLayout.Current"/>'s plan
     /// (<see cref="TownMapTexture"/>), so it follows whatever town is built, baked or generated.
-    /// Sits on the NetworkManager (TownSceneBuilder adds it with the bar icon).
+    /// Sits on the NetworkManager (TownSceneBuilder adds it with the icons).
     /// </summary>
     public class TownMap : MonoBehaviour
     {
         [SerializeField] Texture2D barIcon;
-        [Tooltip("Size of the bar icons on the map, in HUD pixels (720p).")]
+        [SerializeField] Texture2D hospitalIcon;
+        [SerializeField] Texture2D prisonIcon;
+        [Tooltip("Size of the bar icons on the map, in HUD pixels (720p); the hospital and prison ones are larger.")]
         [SerializeField] float iconSize = 34f;
 
         static readonly Color LocalColor = new(0.3f, 0.85f, 1f);
@@ -95,14 +97,21 @@ namespace GoldenMile.UI
                 return new Vector2(rect.x + uv.x * rect.width, rect.yMax - uv.y * rect.height);
             }
 
-            // Bars: the icon over the middle of the building.
-            if (barIcon != null)
-                foreach (var lot in plan.lots)
+            // Bars, the hospital and the prison: the icon over the middle of the building.
+            foreach (var lot in plan.lots)
+            {
+                Texture2D icon = lot.kind switch
                 {
-                    if (lot.kind != LotKind.Bar) continue;
-                    Vector2 p = ToScreen(lot.position - lot.Facing * 10f);
-                    GUI.DrawTexture(new Rect(p.x - iconSize / 2f, p.y - iconSize / 2f, iconSize, iconSize), barIcon, ScaleMode.ScaleToFit);
-                }
+                    LotKind.Bar => barIcon,
+                    LotKind.Hospital => hospitalIcon,
+                    LotKind.Prison => prisonIcon,
+                    _ => null,
+                };
+                if (icon == null) continue;
+                float size = lot.IsCivic ? iconSize * 1.3f : iconSize;
+                Vector2 p = ToScreen(lot.position - lot.Facing * 10f);
+                GUI.DrawTexture(new Rect(p.x - size / 2f, p.y - size / 2f, size, size), icon, ScaleMode.ScaleToFit);
+            }
 
             // Players: arrows pointing where they face; the local one bigger and coloured.
             var local = PlayerNetwork.Local;

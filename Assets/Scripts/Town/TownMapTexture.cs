@@ -4,7 +4,7 @@ namespace GoldenMile.Town
 {
     /// <summary>
     /// Draws a <see cref="TownPlan"/> into a top-down texture (north = +Z up): ground, sidewalks,
-    /// roads, building footprints, bars highlighted. Pixel (0,0) is <c>plan.bounds.min</c>;
+    /// roads, building footprints, bars, the hospital and the prison highlighted. Pixel (0,0) is <c>plan.bounds.min</c>;
     /// use <see cref="Uv"/> to place markers. Pure function of the plan, so a generated town
     /// gets its map for free.
     /// </summary>
@@ -14,6 +14,8 @@ namespace GoldenMile.Town
         static readonly Vector2 HouseSize = new(11.5f, 11.2f);
         static readonly Vector2 BarSize = new(11.5f, 20.6f);
         static readonly Vector2 EndBlockSize = new(44f, 10.1f);
+        static readonly Vector2 HospitalSize = new(35.5f, 20f);
+        static readonly Vector2 PrisonSize = new(35.5f, 22f);
 
         public static readonly Color Ground = new(0.16f, 0.22f, 0.16f);
         public static readonly Color Sidewalk = new(0.55f, 0.53f, 0.5f);
@@ -21,6 +23,8 @@ namespace GoldenMile.Town
         public static readonly Color Building = new(0.42f, 0.27f, 0.22f);
         public static readonly Color EndBlock = new(0.33f, 0.22f, 0.2f);
         public static readonly Color Bar = new(0.85f, 0.55f, 0.15f);
+        public static readonly Color Hospital = new(0.8f, 0.82f, 0.86f);
+        public static readonly Color Prison = new(0.38f, 0.4f, 0.44f);
         public static readonly Color Wall = new(0.1f, 0.08f, 0.08f);
 
         public static Texture2D Render(TownPlan plan, float pixelsPerMetre = 3f)
@@ -67,12 +71,16 @@ namespace GoldenMile.Town
                 {
                     LotKind.Bar => BarSize,
                     LotKind.EndBlock => EndBlockSize,
+                    LotKind.Hospital => HospitalSize,
+                    LotKind.Prison => PrisonSize,
                     _ => HouseSize,
                 };
                 Color color = lot.kind switch
                 {
                     LotKind.Bar => Bar,
                     LotKind.EndBlock => EndBlock,
+                    LotKind.Hospital => Hospital,
+                    LotKind.Prison => Prison,
                     _ => Building,
                 };
                 // Footprint in the module frame: front on z = 0, depth behind it (-Z), centred on x.

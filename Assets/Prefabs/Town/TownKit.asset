@@ -26,6 +26,8 @@ MonoBehaviour:
   endBlocks:
   - {fileID: 4302622728353834023, guid: d4b91e3c76a4e3b4ebe5f23dde6da515, type: 3}
   - {fileID: 8108923698952912137, guid: d48edab971bb16240b5788ef8efd34ff, type: 3}
+  hospital: {fileID: 1323541289747478363, guid: 094f32405164f5c458af04f6783f13da, type: 3}
+  prison: {fileID: 8890732431696223127, guid: 3e2f471226fcbfc47afbffb739add2c9, type: 3}
   streetLamp: {fileID: 2279812666703511121, guid: 5790cbf6287d3924487fd1457522e290, type: 3}
   tree: {fileID: 6946624537270366113, guid: 9faa1d047069c5d4b8fbc85f45afb7a6, type: 3}
   hydrant: {fileID: 8549465693202988517, guid: 8cd5876a093f7114c95917ee187d9f47, type: 3}

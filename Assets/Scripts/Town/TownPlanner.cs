@@ -16,6 +16,9 @@ namespace GoldenMile.Town
         [Tooltip("Plots per row between a cross street and the next cross street or dead end.")]
         public int lotsPerRow = 5;
         public int bars = 5;
+        [Tooltip("Hospitals and prisons; each takes CivicLots plots side by side in one row.")]
+        public int hospitals = 1;
+        public int prisons = 1;
         [Tooltip("Number of house / end block modules in the kit (variants are picked from these).")]
         public int houseVariants = 9;
         public int endBlockVariants = 2;
@@ -24,6 +27,8 @@ namespace GoldenMile.Town
         public float hydrantChance = 0.15f;
 
         public const float LotWidth = 12f;
+        /// <summary>Plots a hospital or prison module covers (it is 35.5 m wide, at most 22 m deep).</summary>
+        public const int CivicLots = 3;
         /// <summary>End block module: 44 m long (fills a block between two avenues' sidewalks), 10.1 m deep.</summary>
         public const float EndBlockLength = 44f;
         public const float EndBlockDepth = 10.1f;
@@ -34,8 +39,9 @@ namespace GoldenMile.Town
     /// Computes a <see cref="TownPlan"/>: a grid of avenues (along X) with dead ends closed by end
     /// blocks, cut by cross streets (along Z). Between two avenues is a block: two rows of plots
     /// back to back, closed at the cross streets by end blocks; outside the outer avenues is one
-    /// row facing in. The seed picks which plots are bars (spread apart), the house variants, the
-    /// hydrants and the start bar, so the same seed always gives the same town.
+    /// row facing in. The seed picks where the hospital and prison go (three plots each, apart),
+    /// which plots are bars (spread apart, away from those), the house variants, the hydrants and
+    /// the start bar, so the same seed always gives the same town.
     /// </summary>
     public static class TownPlanner
     {
@@ -142,6 +148,7 @@ namespace GoldenMile.Town
                     EndBlock(new Vector3(cx + S, 0f, zc), -90f);
                 }
 
+            PickCivic(plan, settings, rng);
             PickBars(plan, settings, rng);
             PickHouses(plan, settings, rng);
 
@@ -168,11 +175,76 @@ namespace GoldenMile.Town
             return plan;
         }
 
-        /// <summary>Bars go on plots far from each other: farthest-point sampling from a random first plot.</summary>
+        /// <summary>
+        /// Hospitals and prisons: each replaces <see cref="TownPlanSettings.CivicLots"/> neighbouring
+        /// house plots of one row (one lot in their middle, the others removed). The first goes on a
+        /// random run of plots, the next ones as far as possible from those already placed.
+        /// </summary>
+        static void PickCivic(TownPlan plan, TownPlanSettings settings, Random rng)
+        {
+            const int n = TownPlanSettings.CivicLots;
+            var kinds = new List<LotKind>();
+            for (int i = 0; i < settings.hospitals; i++) kinds.Add(LotKind.Hospital);
+            for (int i = 0; i < settings.prisons; i++) kinds.Add(LotKind.Prison);
+
+            // Plots i..i+n-1 are houses next to each other in one row (same facing, one plot apart).
+            bool Run(int i)
+            {
+                if (i + n > plan.lots.Count) return false;
+                for (int j = i; j < i + n; j++)
+                {
+                    Lot lot = plan.lots[j];
+                    if (lot.kind != LotKind.House) return false;
+                    if (j == i) continue;
+                    Lot prev = plan.lots[j - 1];
+                    if (!Mathf.Approximately(lot.yaw, prev.yaw)) return false;
+                    if (Mathf.Abs(Vector3.Distance(lot.position, prev.position) - TownPlanSettings.LotWidth) > 0.01f) return false;
+                }
+                return true;
+            }
+
+            var placed = new List<Vector3>();
+            foreach (LotKind kind in kinds)
+            {
+                var runs = new List<int>();
+                for (int i = 0; i < plan.lots.Count; i++) if (Run(i)) runs.Add(i);
+                if (runs.Count == 0) break;
+                int best = runs[rng.Next(runs.Count)];
+                if (placed.Count > 0)
+                {
+                    float bestScore = -1f;
+                    foreach (int i in runs)
+                    {
+                        Vector3 mid = plan.lots[i + n / 2].position;
+                        float d = float.MaxValue;
+                        foreach (var p in placed) d = Mathf.Min(d, Vector3.Distance(mid, p));
+                        float score = d * (0.85f + 0.15f * (float)rng.NextDouble());
+                        if (score > bestScore) { bestScore = score; best = i; }
+                    }
+                }
+                Lot civic = plan.lots[best + n / 2];
+                civic.kind = kind;
+                civic.position = (plan.lots[best].position + plan.lots[best + n - 1].position) / 2f;
+                plan.lots[best + n / 2] = civic;
+                for (int j = best + n - 1; j >= best; j--)
+                    if (j != best + n / 2) plan.lots.RemoveAt(j);
+                placed.Add(civic.position);
+            }
+        }
+
+        /// <summary>
+        /// Bars go on plots far from each other and from the civic buildings: farthest-point
+        /// sampling from a random first plot.
+        /// </summary>
         static void PickBars(TownPlan plan, TownPlanSettings settings, Random rng)
         {
             var houses = new List<int>();
-            for (int i = 0; i < plan.lots.Count; i++) if (plan.lots[i].kind == LotKind.House) houses.Add(i);
+            var civic = new List<Vector3>();
+            for (int i = 0; i < plan.lots.Count; i++)
+            {
+                if (plan.lots[i].kind == LotKind.House) houses.Add(i);
+                else if (plan.lots[i].IsCivic) civic.Add(plan.lots[i].position);
+            }
             var chosen = new List<int>();
             if (houses.Count == 0) return;
             chosen.Add(houses[rng.Next(houses.Count)]);
@@ -184,6 +256,7 @@ namespace GoldenMile.Town
                     if (chosen.Contains(i)) continue;
                     float d = float.MaxValue;
                     foreach (int c in chosen) d = Mathf.Min(d, Vector3.Distance(plan.lots[i].position, plan.lots[c].position));
+                    foreach (var c in civic) d = Mathf.Min(d, Vector3.Distance(plan.lots[i].position, c));
                     // A little noise so equally good plots are picked by the seed, not by list order.
                     float score = d * (0.85f + 0.15f * (float)rng.NextDouble());
                     if (score > bestScore) { bestScore = score; best = i; }
@@ -218,7 +291,12 @@ namespace GoldenMile.Town
         static void AddStreetFurniture(TownPlan plan, TownPlanSettings settings, Random rng)
         {
             var bars = new List<Vector3>();
-            foreach (var lot in plan.lots) if (lot.kind == LotKind.Bar) bars.Add(lot.position);
+            var civic = new List<Lot>();
+            foreach (var lot in plan.lots)
+            {
+                if (lot.kind == LotKind.Bar) bars.Add(lot.position);
+                else if (lot.IsCivic) civic.Add(lot);
+            }
 
             bool NearJunction(Vector3 p)
             {
@@ -229,6 +307,12 @@ namespace GoldenMile.Town
             bool NearBar(Vector3 p)
             {
                 foreach (var b in bars) if (Vector3.Distance(p, b) < 7.5f) return true;
+                // Keep the hospital's canopy and the prison's gate clear.
+                foreach (var c in civic)
+                {
+                    Vector3 local = Quaternion.Inverse(c.Rotation) * (p - c.position);
+                    if (Mathf.Abs(local.x) < 6.5f && local.z > -1f && local.z < 4f) return true;
+                }
                 return false;
             }
 

@@ -10,7 +10,7 @@ namespace GoldenMile.EditorTools
     /// <summary>
     /// Builds the town kit from the Blender export (Assets/Art/Town: Town.fbx + Town_palette.json):
     /// the URP materials from the palette, then one prefab per module in Assets/Prefabs/Town/
-    /// (Bar, House_N0..S4, EndBlock_E/W, StreetLamp, Tree, Hydrant) and TownKit.asset listing them.
+    /// (Bar, House_N0..S4, EndBlock_E/W, Hospital, Prison, StreetLamp, Tree, Hydrant) and TownKit.asset listing them.
     /// Each module is a copy of its subtree of Town.fbx, re-rooted so it faces +Z (its street) with
     /// the pivot in the middle of its front on the building line; the point lights are added on
     /// its LIGHT_* empties from the palette (Art/Blender/split_town_props.py puts every light
@@ -61,6 +61,9 @@ namespace GoldenMile.EditorTools
                 foreach (var e in EndBlocks)
                     if (EndBlock(town.transform, e) is { } p) ends.Add(p);
                 kit.endBlocks = ends.ToArray();
+                // Three plots wide, modelled by Art/Blender/add_civic_buildings.py.
+                kit.hospital = Building(town.transform, "Hospital", "Hospital");
+                kit.prison = Building(town.transform, "Prison", "Prison");
                 kit.streetLamp = Prop(town.transform, "StreetLamp_01", "StreetLamp");
                 kit.tree = Prop(town.transform, "Tree_01", "Tree");
                 kit.hydrant = Prop(town.transform, "Hydrant", "Hydrant");
@@ -79,7 +82,7 @@ namespace GoldenMile.EditorTools
             kit.wall = M("M_BrickDark");
             EditorUtility.SetDirty(kit);
             AssetDatabase.SaveAssets();
-            Debug.Log($"[GoldenMile] Town kit built: {kit.houses.Length} houses, {kit.endBlocks.Length} end blocks, bar {(kit.bar != null)}");
+            Debug.Log($"[GoldenMile] Town kit built: {kit.houses.Length} houses, {kit.endBlocks.Length} end blocks, bar {kit.bar != null}, hospital {kit.hospital != null}, prison {kit.prison != null}");
             return kit;
         }
 

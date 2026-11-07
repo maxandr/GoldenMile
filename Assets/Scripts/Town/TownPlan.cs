@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace GoldenMile.Town
 {
-    public enum LotKind { House, Bar, EndBlock }
+    public enum LotKind { House, Bar, EndBlock, Hospital, Prison }
 
     public enum PropKind { StreetLamp, Tree, Hydrant }
 
@@ -12,6 +12,7 @@ namespace GoldenMile.Town
     /// A building plot. <see cref="position"/> is the middle of the building's front on the
     /// building line (ground level); <see cref="yaw"/> turns the module (which faces +Z, towards
     /// its street) to face the street. <see cref="variant"/> picks the module from the kit's list.
+    /// A hospital or prison lot stands for <see cref="TownPlanSettings.CivicLots"/> plots side by side.
     /// </summary>
     [Serializable]
     public struct Lot
@@ -23,6 +24,7 @@ namespace GoldenMile.Town
 
         public Quaternion Rotation => Quaternion.Euler(0f, yaw, 0f);
         public Vector3 Facing => Rotation * Vector3.forward;
+        public bool IsCivic => kind is LotKind.Hospital or LotKind.Prison;
     }
 
     [Serializable]

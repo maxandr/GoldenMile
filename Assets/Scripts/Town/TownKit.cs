@@ -15,6 +15,9 @@ namespace GoldenMile.Town
         public GameObject bar;
         public GameObject[] houses;
         public GameObject[] endBlocks;
+        [Tooltip("Three plots wide (TownPlanSettings.CivicLots).")]
+        public GameObject hospital;
+        public GameObject prison;
 
         [Header("Street props")]
         public GameObject streetLamp;

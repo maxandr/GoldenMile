@@ -22,7 +22,7 @@ namespace GoldenMile.EditorTools
     /// Builds Assets/Scenes/Town.unity: plans the town (<see cref="TownPlanner"/>, fixed
     /// <see cref="Seed"/> and <see cref="Settings"/>), assembles it from the town kit
     /// (<see cref="TownKitBuilder"/>, modules from Town.fbx) with <see cref="TownAssembler"/>, and adds
-    /// a bartender to every bar, night atmosphere, post-processing, the camera and the NetworkManager
+    /// a bartender and a playable dartboard to every bar, night atmosphere, post-processing, the camera and the NetworkManager
     /// that spawns the networked players, the townsfolk and the traffic.
     /// Runs once automatically if the scene is missing; rerun via GoldenMile > Build Town Scene.
     /// The generated meshes (streets, ground, walls) are saved to Assets/Art/Town/Generated/.
@@ -35,6 +35,8 @@ namespace GoldenMile.EditorTools
         const string ActionsPath = "Assets/InputSystem_Actions.inputactions";
         const string NetworkPrefabsPath = "Assets/DefaultNetworkPrefabs.asset";
         const string BarIconPath = "Assets/Art/UI/Icons/Bar_Icon.png";
+        const string HospitalIconPath = "Assets/Art/UI/Icons/Hospital_Icon.png";
+        const string PrisonIconPath = "Assets/Art/UI/Icons/Jail_Icon.png";
 
         /// <summary>The town's seed. Fixed for now; a runtime generator will pick a new one per game (Docs/Decisions/0002-modular-town.md).</summary>
         public const int Seed = 1;
@@ -79,12 +81,15 @@ namespace GoldenMile.EditorTools
 
             var mug = DrinkPrefabBuilder.Build();
             foreach (var bar in town.bars) AddBartender(bar.transform, mug);
+            // Darts: a playable board on every bar's Dartboard (DartsBuilder).
+            var dart = DartsBuilder.Build();
+            foreach (var bar in town.bars) DartsBuilder.AddBoard(bar.transform, dart);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             HashInSceneNetworkObjects(scene);
             AddToBuildSettings();
             Debug.Log($"[GoldenMile] Town scene built: {ScenePath} — {town.bars.Count} bars, {plan.lots.Count} plots, " +
-                      $"{plan.bounds.size.x:0} x {plan.bounds.size.z:0} m. Press Play.");
+                      $"{town.civic.Count} civic buildings, {plan.bounds.size.x:0} x {plan.bounds.size.z:0} m. Press Play.");
         }
 
         static void SaveMeshes(List<Mesh> meshes)
@@ -216,6 +221,8 @@ namespace GoldenMile.EditorTools
             var map = netGo.AddComponent<TownMap>();
             so = new SerializedObject(map);
             so.FindProperty("barIcon").objectReferenceValue = LoadIcon(BarIconPath);
+            so.FindProperty("hospitalIcon").objectReferenceValue = LoadIcon(HospitalIconPath);
+            so.FindProperty("prisonIcon").objectReferenceValue = LoadIcon(PrisonIconPath);
             so.ApplyModifiedPropertiesWithoutUndo();
 
             // Townsfolk: the host builds the NavMesh and spawns the wandering NPCs over the whole town.
@@ -370,7 +377,7 @@ namespace GoldenMile.EditorTools
                 ti.SaveAndReimport();
             }
             var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-            if (icon == null) Debug.LogWarning($"[GoldenMile] {path} is missing; the map shows no bar icons.");
+            if (icon == null) Debug.LogWarning($"[GoldenMile] {path} is missing; the map shows no icon for it.");
             return icon;
         }
 

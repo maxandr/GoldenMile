@@ -20,6 +20,8 @@ namespace GoldenMile.Town
             /// <summary>The bar instances, in plan order; <see cref="spawnBar"/> is the one the players start at.</summary>
             public readonly List<GameObject> bars = new();
             public GameObject spawnBar;
+            /// <summary>The hospital and prison instances, in plan order.</summary>
+            public readonly List<GameObject> civic = new();
             /// <summary>Meshes created here (the editor saves them as assets).</summary>
             public readonly List<Mesh> meshes = new();
         }
@@ -40,6 +42,7 @@ namespace GoldenMile.Town
             }
             Transform buildings = Folder("Buildings", root);
             Transform barsFolder = Folder("Bars", buildings), housesFolder = Folder("Houses", buildings), endsFolder = Folder("EndBlocks", buildings);
+            Transform civicFolder = Folder("Civic", buildings);
             Transform propsFolder = Folder("StreetProps", root);
 
             GameObject Place(GameObject prefab, Transform under, Vector3 pos, float yaw)
@@ -67,6 +70,11 @@ namespace GoldenMile.Town
                         break;
                     case LotKind.EndBlock:
                         Place(Pick(kit.endBlocks, lot.variant), endsFolder, lot.position, lot.yaw);
+                        break;
+                    case LotKind.Hospital:
+                    case LotKind.Prison:
+                        var civic = Place(lot.kind == LotKind.Hospital ? kit.hospital : kit.prison, civicFolder, lot.position, lot.yaw);
+                        if (civic != null) result.civic.Add(civic);
                         break;
                 }
             }

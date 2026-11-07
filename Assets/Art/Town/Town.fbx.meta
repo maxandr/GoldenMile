@@ -82,6 +82,21 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: M_Concrete
+    second: {fileID: 2100000, guid: 702b60e2b7eb59d4a9a17517019dd2e7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_ConcreteDark
+    second: {fileID: 2100000, guid: 0710694da83fdbf43ac67869dbc715ff, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_CrossRed
+    second: {fileID: 2100000, guid: c71293ef857346d41b20b960b01984ae, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: M_Curb
     second: {fileID: 2100000, guid: 30c2fa036ae25fc4893326d977d60dbc, type: 2}
   - first:
@@ -147,6 +162,21 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: M_PlasterBlue
+    second: {fileID: 2100000, guid: c69125b1fda83a24e969037ec2669b7f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_PlasterWhite
+    second: {fileID: 2100000, guid: b67fae8b5bf9d694fb965aeb4a40a8aa, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_PrisonStripe
+    second: {fileID: 2100000, guid: df1799b431bc06e43a6f69a479a209de, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: M_Purple
     second: {fileID: 2100000, guid: b6fa0516297ff084ea8b7d14f343849b, type: 2}
   - first:
@@ -154,6 +184,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: M_RedFabric
     second: {fileID: 2100000, guid: c890c0d571d4ae145a555094551e563f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_RoofSlate
+    second: {fileID: 2100000, guid: 83be51568949e6f4991ac6c133d33394, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -199,6 +234,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: M_Window
     second: {fileID: 2100000, guid: 772a34ca32e75ed4986a4897e830d26d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_WindowCold
+    second: {fileID: 2100000, guid: f4cdcd9f9b8873443828de1d9a829721, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

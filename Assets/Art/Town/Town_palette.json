@@ -256,6 +256,57 @@
    "tile": 1.0
   },
   {
+   "name": "M_Concrete",
+   "color": [
+    0.56,
+    0.56,
+    0.54
+   ],
+   "smoothness": 0.1,
+   "emission": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "emissionStrength": 0.0,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
+   "name": "M_ConcreteDark",
+   "color": [
+    0.36,
+    0.37,
+    0.38
+   ],
+   "smoothness": 0.1,
+   "emission": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "emissionStrength": 0.0,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
+   "name": "M_CrossRed",
+   "color": [
+    0.95,
+    0.08,
+    0.1
+   ],
+   "smoothness": 0.6,
+   "emission": [
+    0.95,
+    0.08,
+    0.1
+   ],
+   "emissionStrength": 4.0,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
    "name": "M_Curb",
    "color": [
     0.49019607794098646,
@@ -477,6 +528,57 @@
    "tile": 1.0
   },
   {
+   "name": "M_PlasterBlue",
+   "color": [
+    0.36,
+    0.52,
+    0.66
+   ],
+   "smoothness": 0.25,
+   "emission": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "emissionStrength": 0.0,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
+   "name": "M_PlasterWhite",
+   "color": [
+    0.86,
+    0.85,
+    0.81
+   ],
+   "smoothness": 0.2,
+   "emission": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "emissionStrength": 0.0,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
+   "name": "M_PrisonStripe",
+   "color": [
+    0.85,
+    0.45,
+    0.1
+   ],
+   "smoothness": 0.3,
+   "emission": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "emissionStrength": 0.0,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
    "name": "M_Purple",
    "color": [
     0.3529411749610793,
@@ -505,6 +607,23 @@
     0.9999999999999999,
     0.9999999999999999,
     0.9999999999999999
+   ],
+   "emissionStrength": 0.0,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
+   "name": "M_RoofSlate",
+   "color": [
+    0.2,
+    0.21,
+    0.25
+   ],
+   "smoothness": 0.3,
+   "emission": [
+    1.0,
+    1.0,
+    1.0
    ],
    "emissionStrength": 0.0,
    "texture": "",
@@ -660,6 +779,23 @@
     0.2901960725767895
    ],
    "emissionStrength": 3.0,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
+   "name": "M_WindowCold",
+   "color": [
+    0.78,
+    0.9,
+    1.0
+   ],
+   "smoothness": 0.8,
+   "emission": [
+    0.78,
+    0.9,
+    1.0
+   ],
+   "emissionStrength": 2.0,
    "texture": "",
    "tile": 1.0
   },
@@ -1252,6 +1388,76 @@
    ],
    "range": 4,
    "intensity": 1.5
+  },
+  {
+   "name": "LIGHT_Hospital_canopy",
+   "color": [
+    0.86,
+    0.94,
+    1.0
+   ],
+   "range": 9,
+   "intensity": 2.5
+  },
+  {
+   "name": "LIGHT_Hospital_cross",
+   "color": [
+    1.0,
+    0.2,
+    0.2
+   ],
+   "range": 8,
+   "intensity": 2.0
+  },
+  {
+   "name": "LIGHT_Hospital_emergency",
+   "color": [
+    1.0,
+    0.35,
+    0.3
+   ],
+   "range": 6,
+   "intensity": 1.6
+  },
+  {
+   "name": "LIGHT_Prison_gate",
+   "color": [
+    1.0,
+    0.85,
+    0.62
+   ],
+   "range": 8,
+   "intensity": 2.2
+  },
+  {
+   "name": "LIGHT_Prison_towerW",
+   "color": [
+    0.85,
+    0.92,
+    1.0
+   ],
+   "range": 14,
+   "intensity": 3.0
+  },
+  {
+   "name": "LIGHT_Prison_towerE",
+   "color": [
+    0.85,
+    0.92,
+    1.0
+   ],
+   "range": 14,
+   "intensity": 3.0
+  },
+  {
+   "name": "LIGHT_Prison_yard",
+   "color": [
+    0.85,
+    0.92,
+    1.0
+   ],
+   "range": 12,
+   "intensity": 2.0
   }
  ]
 }
