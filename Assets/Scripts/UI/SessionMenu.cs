@@ -1,0 +1,76 @@
+using System;
+using System.Threading.Tasks;
+using GoldenMile.Networking;
+using UnityEngine;
+
+namespace GoldenMile.UI
+{
+    /// <summary>
+    /// Temporary main menu (IMGUI) until the game has a real one. Play joins any open game or
+    /// hosts a new one (no join code). Talks only to <see cref="Connection.Service"/>: no game
+    /// logic and no backend calls here. While in a game it shows a Leave button
+    /// (press Esc to free the cursor).
+    /// </summary>
+    public class SessionMenu : MonoBehaviour
+    {
+        IConnectionService service;
+        string status = "";
+        bool busy;
+
+        void OnEnable()
+        {
+            service = Connection.Service;
+            service.Disconnected += OnDisconnected;
+        }
+
+        void OnDisable() => service.Disconnected -= OnDisconnected;
+
+        void OnDisconnected() => status = "Disconnected from the game.";
+
+        void OnGUI()
+        {
+            float scale = Mathf.Max(1f, Screen.height / 720f);
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+
+            if (service.IsConnected)
+            {
+                GUILayout.BeginArea(new Rect(10, 10, 260, 100), GUI.skin.box);
+                GUILayout.Label(service.IsHost ? "Hosting an open game" : "In a game");
+                GUI.enabled = !busy;
+                if (GUILayout.Button("Leave")) Run(service.LeaveAsync(), "");
+                GUI.enabled = true;
+                GUILayout.EndArea();
+                return;
+            }
+
+            float w = 300, h = 120;
+            GUILayout.BeginArea(new Rect((Screen.width / scale - w) / 2, (Screen.height / scale - h) / 2, w, h), GUI.skin.box);
+            GUILayout.Label("GoldenMile");
+            GUI.enabled = !busy;
+            if (GUILayout.Button("Play", GUILayout.Height(40))) Run(service.PlayAsync(), "Looking for a game...");
+            GUI.enabled = true;
+            GUILayout.Label(status);
+            GUILayout.EndArea();
+        }
+
+        async void Run(Task task, string progress)
+        {
+            busy = true;
+            status = progress;
+            try
+            {
+                await task;
+                status = "";
+            }
+            catch (Exception e)
+            {
+                status = e is ConnectionException ? e.Message : "Error: " + e.Message;
+                Debug.LogException(e);
+            }
+            finally
+            {
+                busy = false;
+            }
+        }
+    }
+}

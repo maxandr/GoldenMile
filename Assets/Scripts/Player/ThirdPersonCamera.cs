@@ -6,7 +6,7 @@ namespace GoldenMile.Player
     /// <summary>
     /// Orbit camera that follows a target and pulls in when walls are in the way
     /// (needed inside the bar). Mouse / right stick to look, Esc frees the cursor,
-    /// a click locks it again.
+    /// a click locks it again. Without a target (not in a game yet) the cursor stays free.
     /// </summary>
     public class ThirdPersonCamera : MonoBehaviour
     {
@@ -26,6 +26,15 @@ namespace GoldenMile.Player
 
         public void SetYaw(float value) => yaw = value;
 
+        /// <summary>Starts following <paramref name="newTarget"/> from behind; null stops and frees the cursor.</summary>
+        public void SetTarget(Transform newTarget)
+        {
+            target = newTarget;
+            currentDistance = distance;
+            if (target != null) yaw = target.eulerAngles.y;
+            LockCursor(target != null);
+        }
+
         void Awake()
         {
             look = actions.FindActionMap("Player", true).FindAction("Look", true);
@@ -33,7 +42,7 @@ namespace GoldenMile.Player
             if (target != null) yaw = target.eulerAngles.y;
         }
 
-        void OnEnable() => LockCursor(true);
+        void OnEnable() => LockCursor(target != null);
 
         static void LockCursor(bool locked)
         {

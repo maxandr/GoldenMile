@@ -1,7 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using GoldenMile.Networking;
 using GoldenMile.Player;
+using GoldenMile.UI;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
 using UnityEditor;
 using UnityEditor.AssetImporters;
 using UnityEditor.SceneManagement;
@@ -15,7 +19,7 @@ namespace GoldenMile.EditorTools
     /// <summary>
     /// Builds Assets/Scenes/Town.unity from the Blender export in Assets/Art/Town
     /// (Town.fbx + Town_palette.json): URP materials, lights from the LIGHT_* empties,
-    /// night atmosphere, post-processing and a local third-person player (the Mariner character).
+    /// night atmosphere, post-processing, the camera and the NetworkManager that spawns the networked players.
     /// Runs once automatically if the scene is missing; rerun via GoldenMile > Build Town Scene.
     /// </summary>
     [InitializeOnLoad]
@@ -27,6 +31,7 @@ namespace GoldenMile.EditorTools
         const string MaterialDir = Root + "/Materials";
         const string ScenePath = "Assets/Scenes/Town.unity";
         const string ActionsPath = "Assets/InputSystem_Actions.inputactions";
+        const string NetworkPrefabsPath = "Assets/DefaultNetworkPrefabs.asset";
         const float LightIntensityScale = 4f;
 
         [Serializable] class MatDef { public string name; public float[] color; public float smoothness; public float[] emission; public float emissionStrength; public string texture; public float tile; }
@@ -255,25 +260,25 @@ namespace GoldenMile.EditorTools
             Wall("West", ctr - Vector3.right * (b.extents.x + t / 2), new Vector3(t, h, b.size.z));
         }
 
+        /// <summary>
+        /// Players are networked: the NetworkManager spawns Assets/Prefabs/Player.prefab for each
+        /// client once a game is hosted or joined (SessionMenu). The scene has the camera, which
+        /// follows the local player, and the NetworkManager with the spawn rules.
+        /// </summary>
         static void AddPlayer(Transform town)
         {
             var actions = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ActionsPath);
             Transform spawn = FindChild(town, "SpawnPoint");
             Transform bar = FindChild(town, "LIGHT_Bar_awning");
+            GameObject playerPrefab = PlayerPrefabBuilder.Build();
 
-            var player = new GameObject("Player");
-            player.transform.position = spawn != null ? spawn.position + Vector3.up * 0.1f : Vector3.up;
+            Vector3 viewFrom = spawn != null ? spawn.position : Vector3.zero;
+            Quaternion facing = Quaternion.identity;
             if (bar != null)
             {
-                Vector3 look = bar.position - player.transform.position; look.y = 0f;
-                if (look.sqrMagnitude > 0.01f) player.transform.rotation = Quaternion.LookRotation(look);
+                Vector3 look = bar.position - viewFrom; look.y = 0f;
+                if (look.sqrMagnitude > 0.01f) facing = Quaternion.LookRotation(look);
             }
-
-            var cc = player.AddComponent<CharacterController>();
-            cc.height = 1.7f; cc.radius = 0.3f; cc.center = new Vector3(0f, 0.85f, 0f);
-            cc.stepOffset = 0.35f; cc.slopeLimit = 50f; cc.skinWidth = 0.05f;
-
-            Animator animator = AddCharacterModel(player.transform);
 
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             var cam = camGo.AddComponent<Camera>();
@@ -283,43 +288,35 @@ namespace GoldenMile.EditorTools
             cam.backgroundColor = new Color(0.1f, 0.07f, 0.2f);
             camGo.AddComponent<AudioListener>();
             camGo.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
-            camGo.transform.position = player.transform.position + player.transform.rotation * new Vector3(0f, 2.5f, -4.5f);
-            camGo.transform.LookAt(player.transform.position + Vector3.up * 1.6f);
-
-            var move = player.AddComponent<ThirdPersonPlayer>();
-            var so = new SerializedObject(move);
-            so.FindProperty("actions").objectReferenceValue = actions;
-            so.FindProperty("cameraTransform").objectReferenceValue = camGo.transform;
-            so.FindProperty("animator").objectReferenceValue = animator;
-            so.ApplyModifiedPropertiesWithoutUndo();
+            // Until the local player spawns, the camera shows the street from the spawn point.
+            camGo.transform.position = viewFrom + facing * new Vector3(0f, 2.5f, -4.5f);
+            camGo.transform.LookAt(viewFrom + Vector3.up * 1.6f);
 
             var orbit = camGo.AddComponent<ThirdPersonCamera>();
-            so = new SerializedObject(orbit);
+            var so = new SerializedObject(orbit);
             so.FindProperty("actions").objectReferenceValue = actions;
-            so.FindProperty("target").objectReferenceValue = player.transform;
             so.ApplyModifiedPropertiesWithoutUndo();
-        }
+            camGo.AddComponent<LocalPlayerCamera>();
 
-        /// <summary>The Mariner model (CharacterSetup) as the player's body, facing the player's +Z.</summary>
-        static Animator AddCharacterModel(Transform player)
-        {
-            var controller = CharacterSetup.BuildController();
-            var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(CharacterSetup.ModelPath));
-            model.name = "Mariner";
-            model.transform.SetParent(player, false);
+            var netGo = new GameObject("NetworkManager");
+            var transport = netGo.AddComponent<UnityTransport>();
+            var network = netGo.AddComponent<NetworkManager>();
+            network.NetworkConfig ??= new NetworkConfig();
+            network.NetworkConfig.NetworkTransport = transport;
+            network.NetworkConfig.NetworkTopology = NetworkTopologyTypes.ClientServer;
+            network.NetworkConfig.PlayerPrefab = playerPrefab;
+            network.NetworkConfig.ConnectionApproval = true;
+            var prefabList = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>(NetworkPrefabsPath);
+            if (prefabList != null && !network.NetworkConfig.Prefabs.NetworkPrefabsLists.Contains(prefabList))
+                network.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(prefabList);
 
-            var animator = model.GetComponent<Animator>();
-            if (animator == null) animator = model.AddComponent<Animator>();
-            animator.runtimeAnimatorController = controller;
-            animator.applyRootMotion = false;
-            animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            var spawner = netGo.AddComponent<PlayerSpawner>();
+            so = new SerializedObject(spawner);
+            so.FindProperty("spawnPoint").objectReferenceValue = spawn;
+            so.FindProperty("lookAt").objectReferenceValue = bar;
+            so.ApplyModifiedPropertiesWithoutUndo();
 
-            // The FBX axis conversion decides which way the model faces; turn it so that the
-            // character's left side is on the player's -X (i.e. it looks along +Z).
-            Transform leftArm = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.LeftUpperArm) : null;
-            if (leftArm != null && player.InverseTransformPoint(leftArm.position).x > 0f)
-                model.transform.localRotation = Quaternion.Euler(0f, 180f, 0f) * model.transform.localRotation;
-            return animator;
+            netGo.AddComponent<SessionMenu>();
         }
 
         static Transform FindChild(Transform root, string name)

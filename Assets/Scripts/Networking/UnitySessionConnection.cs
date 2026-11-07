@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
+using Unity.Netcode;
 using Unity.Services.Multiplayer;
 using UnityEngine;
 
@@ -31,15 +32,31 @@ namespace GoldenMile.Networking
             MaxPlayers = maxPlayers;
         }
 
+        public async Task PlayAsync()
+        {
+            EnsureNotConnected();
+            await EnsureSignedInAsync();
+
+            // Timeout zero: try one quick join, and if no open game has room, create one at once.
+            var quickJoin = new QuickJoinOptions { CreateSession = true };
+            try
+            {
+                Attach(await MultiplayerService.Instance.MatchmakeSessionAsync(quickJoin, NewSessionOptions()));
+            }
+            catch (Exception e)
+            {
+                throw new ConnectionException($"Could not find or create a game: {e.Message}", e);
+            }
+        }
+
         public async Task<string> HostAsync()
         {
             EnsureNotConnected();
             await EnsureSignedInAsync();
 
-            var options = new SessionOptions { MaxPlayers = MaxPlayers }.WithRelayNetwork();
             try
             {
-                Attach(await MultiplayerService.Instance.CreateSessionAsync(options));
+                Attach(await MultiplayerService.Instance.CreateSessionAsync(NewSessionOptions()));
             }
             catch (Exception e)
             {
@@ -83,7 +100,23 @@ namespace GoldenMile.Networking
                 // We are already detached locally; failing to notify the backend is not fatal.
                 Debug.LogWarning($"[Connection] Error while leaving session: {e.Message}");
             }
+            StopNetwork();
         }
+
+        /// <summary>
+        /// The session's network handler normally stops the NetworkManager itself; make sure it
+        /// is stopped anyway, so a new game can be hosted or joined right after.
+        /// </summary>
+        private static void StopNetwork()
+        {
+            var network = NetworkManager.Singleton;
+            if (network != null && network.IsListening && !network.ShutdownInProgress)
+                network.Shutdown();
+        }
+
+        /// <summary>Open (public) game for <see cref="MaxPlayers"/>, networked through Relay.</summary>
+        private SessionOptions NewSessionOptions() =>
+            new SessionOptions { MaxPlayers = MaxPlayers, IsPrivate = false }.WithRelayNetwork();
 
         private void EnsureNotConnected()
         {
@@ -147,6 +180,7 @@ namespace GoldenMile.Networking
         private void OnLost()
         {
             Detach();
+            StopNetwork();
             Disconnected?.Invoke();
         }
     }

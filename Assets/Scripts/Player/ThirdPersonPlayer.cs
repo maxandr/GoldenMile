@@ -4,9 +4,12 @@ using UnityEngine.InputSystem;
 namespace GoldenMile.Player
 {
     /// <summary>
-    /// Local (not networked) third-person movement: walk, sprint, jump.
+    /// Third-person movement of the local player: walk, sprint, jump.
     /// Reads the Player map of InputSystem_Actions; moves relative to the camera.
-    /// Drives the character Animator (Speed, Grounded, Jump; see CharacterSetup) if one is set.
+    /// Drives the character Animator (Speed, Grounded, VerticalSpeed; see CharacterSetup) if one is set.
+    /// Knows nothing about networking: on a networked player only the owner enables it
+    /// (PlayerNetwork), and NetworkTransform / NetworkAnimator replicate the result.
+    /// Only plain parameters are used (no triggers) so NetworkAnimator can sync them.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public class ThirdPersonPlayer : MonoBehaviour
@@ -30,7 +33,7 @@ namespace GoldenMile.Player
 
         static readonly int SpeedId = Animator.StringToHash("Speed");
         static readonly int GroundedId = Animator.StringToHash("Grounded");
-        static readonly int JumpId = Animator.StringToHash("Jump");
+        static readonly int VerticalSpeedId = Animator.StringToHash("VerticalSpeed");
 
         void Awake()
         {
@@ -67,15 +70,10 @@ namespace GoldenMile.Player
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, target, turnSpeed * dt);
             }
 
-            bool jumped = false;
             if (controller.isGrounded)
             {
                 verticalVelocity = -2f;
-                if (jump.WasPressedThisFrame())
-                {
-                    verticalVelocity = Mathf.Sqrt(2f * jumpHeight * -gravity);
-                    jumped = true;
-                }
+                if (jump.WasPressedThisFrame()) verticalVelocity = Mathf.Sqrt(2f * jumpHeight * -gravity);
             }
             verticalVelocity += gravity * dt;
 
@@ -86,8 +84,10 @@ namespace GoldenMile.Player
             {
                 Vector3 v = controller.velocity; v.y = 0f;
                 animator.SetFloat(SpeedId, v.magnitude, 0.1f, dt);
-                animator.SetBool(GroundedId, airTime < fallDelay && !jumped);
-                if (jumped) animator.SetTrigger(JumpId);
+                // Rising means a jump; walking off an edge counts only after fallDelay.
+                bool rising = verticalVelocity > 0f;
+                animator.SetBool(GroundedId, !rising && airTime < fallDelay);
+                animator.SetFloat(VerticalSpeedId, verticalVelocity);
             }
         }
     }

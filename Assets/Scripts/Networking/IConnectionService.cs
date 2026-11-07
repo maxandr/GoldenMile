@@ -28,6 +28,13 @@ namespace GoldenMile.Networking
         /// <summary>Raised when this client loses the game (kicked, host closed it, connection dropped).</summary>
         event Action Disconnected;
 
+        /// <summary>
+        /// Joins any open game that has room; if there is none, hosts a new open game
+        /// that the next player to call this will join. No join code needed.
+        /// </summary>
+        /// <exception cref="ConnectionException">No game could be joined or created.</exception>
+        Task PlayAsync();
+
         /// <summary>Creates a game with this client as host and returns its join code.</summary>
         /// <exception cref="ConnectionException">The game could not be created.</exception>
         Task<string> HostAsync();

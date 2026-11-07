@@ -128,8 +128,10 @@ namespace GoldenMile.EditorTools
         }
 
         /// <summary>
-        /// Locomotion blend tree on Speed (Idle / Walk / Run), Jump on the Jump trigger,
-        /// Fall while not Grounded. Missing clips are skipped with a warning.
+        /// Locomotion blend tree on Speed (Idle / Walk / Run); leaving the ground goes to Jump
+        /// when VerticalSpeed is positive and to Fall otherwise. Only bools and floats, no
+        /// triggers, so NetworkAnimator replicates everything (also to late joiners).
+        /// Missing clips are skipped with a warning.
         /// </summary>
         [MenuItem("GoldenMile/Build Character Animator")]
         public static AnimatorController BuildController()
@@ -144,7 +146,7 @@ namespace GoldenMile.EditorTools
             var ctrl = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
             ctrl.AddParameter("Speed", AnimatorControllerParameterType.Float);
             ctrl.AddParameter("Grounded", AnimatorControllerParameterType.Bool);
-            ctrl.AddParameter("Jump", AnimatorControllerParameterType.Trigger);
+            ctrl.AddParameter("VerticalSpeed", AnimatorControllerParameterType.Float);
             ctrl.parameters = ctrl.parameters.Select(p => { if (p.name == "Grounded") p.defaultBool = true; return p; }).ToArray();
 
             var sm = ctrl.layers[0].stateMachine;
@@ -164,11 +166,13 @@ namespace GoldenMile.EditorTools
 
             var t = locomotion.AddTransition(jumpState);
             t.hasExitTime = false; t.duration = 0.1f;
-            t.AddCondition(AnimatorConditionMode.If, 0, "Jump");
+            t.AddCondition(AnimatorConditionMode.IfNot, 0, "Grounded");
+            t.AddCondition(AnimatorConditionMode.Greater, 0.1f, "VerticalSpeed");
 
             t = locomotion.AddTransition(fallState);
             t.hasExitTime = false; t.duration = 0.2f;
             t.AddCondition(AnimatorConditionMode.IfNot, 0, "Grounded");
+            t.AddCondition(AnimatorConditionMode.Less, 0.1f, "VerticalSpeed");
 
             t = jumpState.AddTransition(fallState);
             t.hasExitTime = true; t.exitTime = 0.85f; t.duration = 0.2f;
