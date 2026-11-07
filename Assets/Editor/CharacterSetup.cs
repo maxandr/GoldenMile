@@ -16,15 +16,27 @@ namespace GoldenMile.EditorTools
     ///   each file is imported as Humanoid with its own avatar and the clip is renamed after the file.
     ///   Idle, Walk, Run and Fall loop; locomotion is expected to be "In Place".
     ///
-    /// GoldenMile > Build Character Animator rebuilds Mariner.controller (TownSceneBuilder calls it too).
+    /// Assets/Art/Characters/Bartender/Bartender.fbx: the bar NPC, rigged the same way
+    ///   (Art/Blender/Bartender.blend, export_bartender_fbx.py); Bartender.controller only plays Idle.
+    ///
+    /// GoldenMile > Build Character Animator rebuilds Mariner.controller and Bartender.controller
+    /// (TownSceneBuilder calls it too).
     /// </summary>
     class CharacterSetup : AssetPostprocessor
     {
         public const string CharacterDir = "Assets/Art/Characters/Mariner";
         public const string ModelPath = CharacterDir + "/Mariner.fbx";
         public const string ControllerPath = CharacterDir + "/Mariner.controller";
-        const string MaterialPath = CharacterDir + "/M_Mariner.mat";
-        const string AlbedoPath = CharacterDir + "/Mariner_Albedo.png";
+        public const string BartenderDir = "Assets/Art/Characters/Bartender";
+        public const string BartenderModelPath = BartenderDir + "/Bartender.fbx";
+        public const string BartenderControllerPath = BartenderDir + "/Bartender.controller";
+
+        // Character models: the FBX, its material name (also the .mat asset next to it) and the albedo.
+        static readonly (string model, string material, string albedo)[] Characters =
+        {
+            (ModelPath, "M_Mariner", CharacterDir + "/Mariner_Albedo.png"),
+            (BartenderModelPath, "M_Bartender", BartenderDir + "/Bartender_Albedo.png"),
+        };
         const string AnimDir = "Assets/Art/Characters/Animations";
         static readonly string[] LoopingClips = { "Idle", "Walk", "Run", "Fall" };
         const float JumpFirstFrame = 12f; // bottom of the crouch; the feet leave the ground at ~16
@@ -33,17 +45,18 @@ namespace GoldenMile.EditorTools
         public const float WalkSpeed = 2f, RunSpeed = 5.5f;
 
         // Bump when the import settings below change, so Unity reimports the models.
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 2;
 
+        static bool IsCharacter(string path) => Characters.Any(c => c.model == path);
         static bool IsAnimation(string path) => path.StartsWith(AnimDir + "/") && path.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase);
 
         void OnPreprocessModel()
         {
-            if (assetPath != ModelPath && !IsAnimation(assetPath)) return;
+            if (!IsCharacter(assetPath) && !IsAnimation(assetPath)) return;
             var importer = (ModelImporter)assetImporter;
             importer.animationType = ModelImporterAnimationType.Human;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-            if (assetPath == ModelPath)
+            if (IsCharacter(assetPath))
             {
                 importer.importAnimation = false;
                 importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
@@ -90,22 +103,28 @@ namespace GoldenMile.EditorTools
 
         static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
         {
-            if (imported.Any(p => p == AlbedoPath))
+            if (imported.Any(p => Characters.Any(c => c.albedo == p)))
                 EditorApplication.delayCall += SetupMaterial;
         }
 
-        /// <summary>URP Lit material with the Meshy albedo, remapped onto the model.</summary>
+        /// <summary>URP Lit materials with the Meshy albedo, remapped onto each character model.</summary>
         [MenuItem("GoldenMile/Setup Character Material")]
         public static void SetupMaterial()
         {
-            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(AlbedoPath);
-            if (tex == null || !File.Exists(ModelPath)) return;
+            foreach (var (model, material, albedo) in Characters) SetupMaterial(model, material, albedo);
+        }
 
-            var mat = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
+        static void SetupMaterial(string modelPath, string materialName, string albedoPath)
+        {
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath);
+            if (tex == null || !File.Exists(modelPath)) return;
+
+            string materialPath = Path.GetDirectoryName(modelPath).Replace('\\', '/') + "/" + materialName + ".mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
             if (mat == null)
             {
                 mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-                AssetDatabase.CreateAsset(mat, MaterialPath);
+                AssetDatabase.CreateAsset(mat, materialPath);
             }
             mat.SetTexture("_BaseMap", tex);
             mat.SetColor("_BaseColor", Color.white);
@@ -113,11 +132,29 @@ namespace GoldenMile.EditorTools
             EditorUtility.SetDirty(mat);
             AssetDatabase.SaveAssets();
 
-            var importer = (ModelImporter)AssetImporter.GetAtPath(ModelPath);
-            var id = new AssetImporter.SourceAssetIdentifier(typeof(Material), "M_Mariner");
+            var importer = (ModelImporter)AssetImporter.GetAtPath(modelPath);
+            var id = new AssetImporter.SourceAssetIdentifier(typeof(Material), materialName);
             if (importer.GetExternalObjectMap().TryGetValue(id, out var current) && current == mat) return;
             importer.AddRemap(id, mat);
             importer.SaveAndReimport();
+        }
+
+        /// <summary>
+        /// An empty controller at the path (one empty Base Layer). An existing asset is emptied
+        /// in place, not deleted and recreated: deleting it destroys the object that loaded
+        /// prefabs and scenes point at, and their Animators are left without a controller
+        /// until the editor reloads them.
+        /// </summary>
+        static AnimatorController ResetController(string path)
+        {
+            var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(path);
+            if (ctrl == null) return AnimatorController.CreateAnimatorControllerAtPath(path);
+            foreach (var sub in AssetDatabase.LoadAllAssetsAtPath(path))
+                if (sub != null && sub != ctrl) Object.DestroyImmediate(sub, true);
+            ctrl.parameters = new AnimatorControllerParameter[0];
+            ctrl.layers = new AnimatorControllerLayer[0];
+            ctrl.AddLayer("Base Layer");
+            return ctrl;
         }
 
         static AnimationClip LoadClip(string name)
@@ -142,8 +179,7 @@ namespace GoldenMile.EditorTools
             foreach (var (n, c) in new[] { ("Idle", idle), ("Walk", walk), ("Run", run), ("Jump", jump), ("Fall", fall) })
                 if (c == null) Debug.LogWarning($"[CharacterSetup] {AnimDir}/{n}.fbx is missing; the {n} state will be empty.");
 
-            AssetDatabase.DeleteAsset(ControllerPath);
-            var ctrl = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
+            var ctrl = ResetController(ControllerPath);
             ctrl.AddParameter("Speed", AnimatorControllerParameterType.Float);
             ctrl.AddParameter("Grounded", AnimatorControllerParameterType.Bool);
             ctrl.AddParameter("VerticalSpeed", AnimatorControllerParameterType.Float);
@@ -186,6 +222,19 @@ namespace GoldenMile.EditorTools
             t.hasExitTime = false; t.duration = 0.15f;
             t.AddCondition(AnimatorConditionMode.If, 0, "Grounded");
 
+            EditorUtility.SetDirty(ctrl);
+            AssetDatabase.SaveAssets();
+            BuildBartenderController();
+            return ctrl;
+        }
+
+        /// <summary>The bartender just stands behind the bar: a single looping Idle state.</summary>
+        [MenuItem("GoldenMile/Build Bartender Animator")]
+        public static AnimatorController BuildBartenderController()
+        {
+            var ctrl = ResetController(BartenderControllerPath);
+            var idle = ctrl.layers[0].stateMachine.AddState("Idle", new Vector3(300, 0));
+            idle.motion = LoadClip("Idle");
             EditorUtility.SetDirty(ctrl);
             AssetDatabase.SaveAssets();
             return ctrl;

@@ -70,6 +70,7 @@ namespace GoldenMile.EditorTools
             SetupAtmosphere();
             AddBounds(town);
             AddPlayer(town.transform);
+            AddBartender(town.transform);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddToBuildSettings();
@@ -317,6 +318,50 @@ namespace GoldenMile.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
 
             netGo.AddComponent<SessionMenu>();
+        }
+
+        /// <summary>
+        /// The bartender NPC stands at the NPC_Bartender empty (behind the bar counter) and faces
+        /// the BarCounter, playing Idle. It is a plain scene object, not networked: every client
+        /// has the same copy in its scene. Like the lights, it is a separate object, not a child
+        /// of the FBX instance.
+        /// </summary>
+        static void AddBartender(Transform town)
+        {
+            Transform spot = FindChild(town, "NPC_Bartender");
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterSetup.BartenderModelPath);
+            if (spot == null || model == null)
+            {
+                Debug.LogWarning("[GoldenMile] No bartender: NPC_Bartender empty in Town.fbx or Bartender.fbx is missing");
+                return;
+            }
+
+            var bartender = (GameObject)PrefabUtility.InstantiatePrefab(model);
+            bartender.name = "Bartender";
+            bartender.transform.position = spot.position;
+
+            var animator = bartender.GetComponent<Animator>();
+            if (animator == null) animator = bartender.AddComponent<Animator>();
+            // Built together with the player's controller (PlayerPrefabBuilder, CharacterSetup.BuildController).
+            animator.runtimeAnimatorController =
+                AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(CharacterSetup.BartenderControllerPath)
+                ?? CharacterSetup.BuildBartenderController();
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+
+            // Players can walk round the ends of the counter; don't let them pass through him.
+            var body = bartender.AddComponent<CapsuleCollider>();
+            body.height = 1.7f; body.radius = 0.25f; body.center = new Vector3(0f, 0.85f, 0f);
+
+            // Face the counter: the character looks along +Z when its left arm is on -X.
+            Transform counter = FindChild(town, "BarCounter");
+            Vector3 look = counter != null ? counter.position - spot.position : Vector3.back;
+            look.y = 0f;
+            if (look.sqrMagnitude < 0.0001f) look = Vector3.back;
+            bartender.transform.rotation = Quaternion.LookRotation(look);
+            Transform leftArm = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.LeftUpperArm) : null;
+            if (leftArm != null && bartender.transform.InverseTransformPoint(leftArm.position).x > 0f)
+                bartender.transform.rotation *= Quaternion.Euler(0f, 180f, 0f);
         }
 
         static Transform FindChild(Transform root, string name)
