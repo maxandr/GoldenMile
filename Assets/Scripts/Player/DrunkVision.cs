@@ -8,10 +8,11 @@ namespace GoldenMile.Player
     /// <summary>
     /// How a drunk person sees: a global post-processing Volume over the scene's own one, whose
     /// weight follows the local player's intoxication (0 = sober, nothing changes; 1 = fully drunk,
-    /// every effect at full strength). The image sways and swims (animated lens distortion),
-    /// colours split at the edges (chromatic aberration), the distance goes blurry (Gaussian depth
-    /// of field), lights glare (bloom), the edges darken and the hue drifts. Very drunk, the eyes
-    /// see double (<see cref="DoubleVisionPass"/>, a full-screen pass enqueued on game cameras).
+    /// every effect at full strength). Colours split at the edges (chromatic aberration), the
+    /// distance goes blurry (Gaussian depth of field), lights glare (bloom), the edges darken and the
+    /// hue drifts. The image swims and, very drunk, splits in two in <see cref="DrunkScreenPass"/>,
+    /// a full-screen pass enqueued on game cameras: it never samples outside the frame, unlike URP's
+    /// Lens Distortion and Motion Blur, which smeared the screen edges and are not used.
     /// Purely local: each client only sees its own player's state. G (cheat) turns it off and on.
     /// Creates itself on start, so no scene needs to contain it.
     /// </summary>
@@ -30,13 +31,11 @@ namespace GoldenMile.Player
 
         Volume volume;
         VolumeProfile profile;
-        LensDistortion lens;
         ChromaticAberration chroma;
         DepthOfField dof;
         Bloom bloom;
         Vignette vignette;
         ColorAdjustments color;
-        MotionBlur motion;
 
         PlayerVitals vitals;
         float drunk;
@@ -46,19 +45,20 @@ namespace GoldenMile.Player
         /// <summary>Current strength of the effect, 0..1 (shown as 0..100%).</summary>
         public float Strength => drunk;
 
+        const float MaxWarp = 0.025f;          // UV the swimming image moves at full strength
         // Double vision: only when very drunk, from DoubleFrom to DoubleFull of the smoothed intoxication.
         const float DoubleFrom = 0.55f, DoubleFull = 0.9f;
         const float DoubleMaxShift = 0.022f;   // UV each copy moves from the centre at full strength
 
-        Material doubleMaterial;
-        DoubleVisionPass doublePass;
-        float doubleAmount;
+        Material screenMaterial;
+        DrunkScreenPass screenPass;
+        float swimTime;                        // animation clock, runs faster the drunker
 
         InputAction toggleAction;   // Cheats/ToggleDrunkVision (G) of the project-wide actions
 
         void OnEnable()
         {
-            RenderPipelineManager.beginCameraRendering += EnqueueDoubleVision;
+            RenderPipelineManager.beginCameraRendering += EnqueueScreenPass;
             toggleAction = InputSystem.actions?.FindAction("Cheats/ToggleDrunkVision");
             if (toggleAction == null) return;
             toggleAction.performed += OnToggle;
@@ -67,7 +67,7 @@ namespace GoldenMile.Player
 
         void OnDisable()
         {
-            RenderPipelineManager.beginCameraRendering -= EnqueueDoubleVision;
+            RenderPipelineManager.beginCameraRendering -= EnqueueScreenPass;
             if (toggleAction != null) toggleAction.performed -= OnToggle;
         }
 
@@ -77,28 +77,25 @@ namespace GoldenMile.Player
             cheatLabelUntil = Time.unscaledTime + 2f;
         }
 
-        void EnqueueDoubleVision(ScriptableRenderContext context, Camera cam)
+        void EnqueueScreenPass(ScriptableRenderContext context, Camera cam)
         {
-            if (doublePass == null || doubleAmount <= 0.001f || cam.cameraType != CameraType.Game) return;
+            if (screenPass == null || drunk <= 0.001f || cam.cameraType != CameraType.Game) return;
             if (!cam.TryGetComponent(out UniversalAdditionalCameraData data) || data.scriptableRenderer == null) return;
-            data.scriptableRenderer.EnqueuePass(doublePass);
+            data.scriptableRenderer.EnqueuePass(screenPass);
         }
 
         void Awake()
         {
-            var shader = Resources.Load<Shader>("DrunkDoubleVision");
+            var shader = Resources.Load<Shader>("DrunkScreen");
             if (shader != null && shader.isSupported)
             {
-                doubleMaterial = CoreUtils.CreateEngineMaterial(shader);
-                doublePass = new DoubleVisionPass(doubleMaterial);
+                screenMaterial = CoreUtils.CreateEngineMaterial(shader);
+                screenPass = new DrunkScreenPass(screenMaterial);
             }
-            else Debug.LogWarning("DrunkVision: shader Resources/DrunkDoubleVision is missing, no double vision.");
+            else Debug.LogWarning("DrunkVision: shader Resources/DrunkScreen is missing, no swimming or double vision.");
 
             profile = ScriptableObject.CreateInstance<VolumeProfile>();
             profile.name = "DrunkVision";
-
-            lens = profile.Add<LensDistortion>(true);
-            lens.scale.Override(0.88f);   // crops a little so the warped edges never show the border
 
             chroma = profile.Add<ChromaticAberration>(true);
 
@@ -120,9 +117,6 @@ namespace GoldenMile.Player
             color = profile.Add<ColorAdjustments>(true);
             color.saturation.Override(30f);
 
-            motion = profile.Add<MotionBlur>(true);
-            motion.intensity.Override(0.6f);
-
             volume = gameObject.AddComponent<Volume>();
             volume.isGlobal = true;
             volume.priority = Priority;
@@ -133,7 +127,7 @@ namespace GoldenMile.Player
         void OnDestroy()
         {
             if (profile != null) Destroy(profile);
-            CoreUtils.Destroy(doubleMaterial);
+            CoreUtils.Destroy(screenMaterial);
         }
 
         void Update()
@@ -144,24 +138,26 @@ namespace GoldenMile.Player
 
             volume.weight = drunk;
             volume.enabled = drunk > 0.001f;
-            if (volume.enabled) Animate(Time.time);
-            AnimateDoubleVision(Time.time);
+            if (!volume.enabled) return;
+            swimTime += Time.deltaTime * Mathf.Lerp(0.7f, 1.5f, drunk);
+            Animate(swimTime);
+            AnimateScreen(swimTime);
         }
 
         /// <summary>
         /// The two images drift apart and now and then almost come together, as if the eyes keep
         /// trying to focus; a little vertical slip makes it look less like a clean stereo split.
         /// </summary>
-        void AnimateDoubleVision(float t)
+        void AnimateScreen(float t)
         {
+            if (screenPass == null) return;
             float x = Mathf.Clamp01((drunk - DoubleFrom) / (DoubleFull - DoubleFrom));
-            doubleAmount = x * x * (3f - 2f * x);
-            if (doublePass == null || doubleAmount <= 0.001f) return;
+            float doubleAmount = x * x * (3f - 2f * x);
 
             float apart = Mathf.Clamp01(0.6f + 0.35f * Mathf.Sin(t * 0.8f) + 0.2f * Mathf.Sin(t * 2.3f + 0.5f));
             float shift = DoubleMaxShift * doubleAmount * apart;
             var offset = new Vector2(shift, shift * 0.25f * Mathf.Sin(t * 0.57f));
-            doublePass.Set(offset, doubleAmount);
+            screenPass.Set(MaxWarp * drunk, t, offset, doubleAmount);
         }
 
         bool FindVitals()
@@ -172,20 +168,9 @@ namespace GoldenMile.Player
             return vitals != null;
         }
 
-        /// <summary>
-        /// The sway: a few slow sines at unrelated frequencies, so it never repeats visibly.
-        /// It gets faster as well as stronger the drunker the player is.
-        /// </summary>
-        void Animate(float t)
+        /// <summary>Slow sines at unrelated frequencies for the Volume effects, so nothing repeats visibly.</summary>
+        void Animate(float a)
         {
-            float speed = Mathf.Lerp(0.7f, 1.5f, drunk);
-            float a = t * speed;
-
-            lens.intensity.Override(0.3f + 0.35f * Mathf.Sin(a * 0.9f));
-            lens.xMultiplier.Override(0.6f + 0.4f * Mathf.Sin(a * 0.53f));
-            lens.yMultiplier.Override(0.6f + 0.4f * Mathf.Cos(a * 0.71f));
-            lens.center.Override(new Vector2(0.5f + 0.09f * Mathf.Sin(a * 0.37f), 0.5f + 0.06f * Mathf.Sin(a * 0.61f + 1f)));
-
             chroma.intensity.Override(0.6f + 0.4f * Mathf.Sin(a * 1.7f));
             color.hueShift.Override(10f * Mathf.Sin(a * 0.23f));
             vignette.center.Override(new Vector2(0.5f + 0.03f * Mathf.Sin(a * 0.41f), 0.5f));
