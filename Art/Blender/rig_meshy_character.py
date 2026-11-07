@@ -4,7 +4,8 @@
 
 Builds the same rig as the Mariner and the Bartender: <Name>Rig with 21 bones named after Unity's
 humanoid bones (Hips, Spine, Chest, Neck, Head, Left/Right Shoulder, UpperArm, LowerArm, Hand,
-UpperLeg, LowerLeg, Foot, Toes), roll 0, and automatic weights. Joint positions are measured
+UpperLeg, LowerLeg, Foot, Toes), roll 0, and automatic weights. The mesh is cleaned first
+(mesh_cleanup.py: duplicate and hanging vertices removed, holes filled). Joint positions are measured
 from the mesh (arm line, armpit, legs, feet); check them in the saved .blend and move bones by
 hand where the guess is off, then re-export with export_character_fbx.py.
 
@@ -26,6 +27,8 @@ HEIGHT = float(args[1]) if len(args) > 1 and args[1] != "-" else None
 HIPS_RATIO = float(args[2]) if len(args) > 2 else None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import mesh_cleanup  # noqa: E402
 PROJECT = os.path.normpath(os.path.join(HERE, "..", ".."))
 OUT_DIR = os.path.join(PROJECT, "Assets", "Art", "Characters", NAME)
 os.makedirs(OUT_DIR, exist_ok=True)
@@ -45,6 +48,9 @@ if HEIGHT:
     h = max((mesh.matrix_world @ v.co).z for v in mesh.data.vertices)
     mesh.scale *= HEIGHT / h
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+
+# --- cleanup (always, before measuring): loose verts, duplicates, holes ------------------------
+mesh_cleanup.clean(mesh)
 
 V = [v.co.copy() for v in mesh.data.vertices]
 H = max(v.z for v in V)

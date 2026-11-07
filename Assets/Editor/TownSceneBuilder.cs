@@ -5,6 +5,7 @@ using GoldenMile.Networking;
 using GoldenMile.Npc;
 using GoldenMile.Player;
 using GoldenMile.UI;
+using GoldenMile.Vehicles;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEditor;
@@ -331,6 +332,28 @@ namespace GoldenMile.EditorTools
             for (int i = 0; i < npcPrefabs.Length; i++) prefabsProp.GetArrayElementAtIndex(i).objectReferenceValue = npcPrefabs[i];
             so.FindProperty("town").objectReferenceValue = town;
             so.FindProperty("center").objectReferenceValue = spawn;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            AddTraffic(town, netGo);
+        }
+
+        /// <summary>
+        /// Cars: a CarRoute loop on the main street (the road surface is 2 cm above the town's
+        /// origin; its default points are the street's lanes with a U-turn at each end) and a
+        /// TrafficSpawner on the NetworkManager that spawns the car prefabs on it when a game is hosted.
+        /// </summary>
+        static void AddTraffic(Transform town, GameObject netGo)
+        {
+            var route = new GameObject("CarRoute").AddComponent<CarRoute>();
+            route.transform.position = town.position + Vector3.up * 0.02f;
+
+            var traffic = netGo.AddComponent<TrafficSpawner>();
+            var so = new SerializedObject(traffic);
+            GameObject[] cars = VehiclePrefabBuilder.Build();
+            var prefabsProp = so.FindProperty("prefabs");
+            prefabsProp.arraySize = cars.Length;
+            for (int i = 0; i < cars.Length; i++) prefabsProp.GetArrayElementAtIndex(i).objectReferenceValue = cars[i];
+            so.FindProperty("route").objectReferenceValue = route;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 

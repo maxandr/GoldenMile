@@ -146,3 +146,6 @@ steam_appid.txt
 
 # Claude Code
 /.claude/
+
+# Blender scripts import each other (mesh_cleanup.py)
+__pycache__/
