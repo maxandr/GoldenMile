@@ -45,15 +45,31 @@ namespace GoldenMile.Gameplay
             renderers = GetComponentsInChildren<SkinnedMeshRenderer>();
         }
 
-        /// <summary>Server: a blow of <paramref name="impulse"/> landed at <paramref name="point"/>; every client flinches.</summary>
-        public void ServerReact(Vector3 point, Vector3 impulse)
+        /// <summary>
+        /// Server: a blow of <paramref name="impulse"/> landed at <paramref name="point"/>; every client
+        /// flinches. <paramref name="clientDelay"/>: how much later than the server the clients see what
+        /// struck (a thrown item they show interpolated a little behind); the host has no such lag.
+        /// </summary>
+        public void ServerReact(Vector3 point, Vector3 impulse, float clientDelay = 0f)
         {
             if (!IsServer || !IsSpawned || impulse.sqrMagnitude < 1e-4f) return;
-            ReactRpc(point, impulse);
+            ReactRpc(point, impulse, clientDelay);
         }
 
         [Rpc(SendTo.ClientsAndHost, Delivery = RpcDelivery.Unreliable)]
-        void ReactRpc(Vector3 point, Vector3 impulse) => React(point, impulse);
+        void ReactRpc(Vector3 point, Vector3 impulse, float clientDelay)
+        {
+            if (IsServer || clientDelay <= 0f) React(point, impulse);
+            else pending.Add((Time.time + clientDelay, point, impulse));
+        }
+
+        readonly List<(float at, Vector3 point, Vector3 impulse)> pending = new();
+
+        void Update()
+        {
+            for (int i = pending.Count - 1; i >= 0; i--)
+                if (Time.time >= pending[i].at) { React(pending[i].point, pending[i].impulse); pending.RemoveAt(i); }
+        }
 
         /// <summary>This client: knock the bones near <paramref name="point"/> away along <paramref name="impulse"/>.</summary>
         public void React(Vector3 point, Vector3 impulse)

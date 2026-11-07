@@ -154,11 +154,13 @@ namespace GoldenMile.Player
 
         void OnCheatDrink(InputAction.CallbackContext _) => CheatDrinkRpc();
 
-        /// <summary>Cheat (T): applies <see cref="cheatDrink"/> at once, with no animation and no rate limit.</summary>
+        /// <summary>Cheat (T): applies <see cref="cheatDrink"/> at once, with no animation and no rate limit.
+        /// It loops: pressed at full intoxication it sobers up to 0 instead.</summary>
         [Rpc(SendTo.Server)]
         void CheatDrinkRpc(RpcParams rpcParams = default)
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
+            if (vitals.Intoxication >= 1f) { vitals.SoberUp(); return; }
             if (cheatDrink == null) { Debug.LogWarning("[PlayerDrinking] No cheat drink set.", this); return; }
             vitals.Drink(cheatDrink.Alcohol, cheatDrink.Volume);
         }

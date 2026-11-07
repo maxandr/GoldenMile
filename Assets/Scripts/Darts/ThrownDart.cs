@@ -12,6 +12,7 @@ namespace GoldenMile.Darts
     /// <see cref="bodyLifetime"/>. The model's tip is at its origin and it points along +Z.
     /// Prefab: Assets/Prefabs/Darts/Dart.prefab (DartsBuilder); also the dart the thrower holds.
     /// </summary>
+    [DefaultExecutionOrder(100)] // after the body's animation and HitReaction have posed the bone
     public class ThrownDart : MonoBehaviour
     {
         [Tooltip("How deep the tip goes into what it hits (m).")]
@@ -33,6 +34,8 @@ namespace GoldenMile.Darts
         ulong bodyId;
         HumanBodyBones bone;
         Vector3 boneLocalPoint, boneLocalDirection;
+        Transform stuckBone;   // followed every frame once stuck
+        Renderer[] renderers;
 
         public void Launch(Vector3 from, Vector3 launchVelocity, DartHit result)
         {
@@ -80,10 +83,27 @@ namespace GoldenMile.Darts
             }
             if (b == null) { Destroy(gameObject); return; } // gone meanwhile
 
-            Vector3 dir = b.TransformDirection(boneLocalDirection).normalized;
-            transform.SetPositionAndRotation(b.TransformPoint(boneLocalPoint) + dir * bodyEmbed, Quaternion.LookRotation(dir));
-            transform.SetParent(b, true);
+            // Not parented: a first-person view shrinks the head bone, and a child would shrink and
+            // later grow with it. The dart follows the bone's position and rotation instead.
+            stuckBone = b;
+            renderers = GetComponentsInChildren<Renderer>();
+            FollowBone();
             Destroy(gameObject, bodyLifetime);
+        }
+
+        void LateUpdate()
+        {
+            if (stuckBone == null) { if (toBody && !flying && renderers != null) Destroy(gameObject); return; }
+            FollowBone();
+        }
+
+        void FollowBone()
+        {
+            Vector3 dir = (stuckBone.rotation * boneLocalDirection).normalized;
+            transform.SetPositionAndRotation(stuckBone.position + stuckBone.rotation * boneLocalPoint + dir * bodyEmbed, Quaternion.LookRotation(dir));
+            // In one's own head seen from inside (first person): not shown.
+            bool show = stuckBone.lossyScale.x > 0.05f;
+            foreach (var r in renderers) if (r != null && r.enabled != show) r.enabled = show;
         }
 
         void Place(float time)

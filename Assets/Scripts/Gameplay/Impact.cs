@@ -17,14 +17,18 @@ namespace GoldenMile.Gameplay
         public static bool IsStrikable(Component collider) =>
             collider.GetComponentInParent<IHittable>() != null || collider.GetComponentInParent<HitReaction>() != null;
 
-        /// <summary>Server: <paramref name="hit"/> lands on what <paramref name="collider"/> belongs to. False if it is nothing strikable.</summary>
-        public static bool Strike(Component collider, in Hit hit)
+        /// <summary>
+        /// Server: <paramref name="hit"/> lands on what <paramref name="collider"/> belongs to; false if it is
+        /// nothing strikable. Call it when the blow lands as the players see it. <paramref name="clientDelay"/>:
+        /// how far behind the server the clients show the striking thing (see <see cref="HitReaction.ServerReact"/>).
+        /// </summary>
+        public static bool Strike(Component collider, in Hit hit, float clientDelay = 0f)
         {
             bool any = false;
             var target = collider.GetComponentInParent<IHittable>();
             if (target != null) { target.ServerHit(hit); any = true; }
             var reaction = collider.GetComponentInParent<HitReaction>();
-            if (reaction != null) { reaction.ServerReact(hit.point, hit.impulse); any = true; }
+            if (reaction != null) { reaction.ServerReact(hit.point, hit.impulse, clientDelay); any = true; }
             return any;
         }
     }

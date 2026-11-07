@@ -25,6 +25,10 @@ namespace GoldenMile.Items
         [Tooltip("The thrower's own colliders are ignored this long after the throw (s).")]
         [SerializeField] float throwerGrace = 0.35f;
 
+        // Clients show the flying item this far behind the server (NetworkTransform interpolation), so
+        // the body they see it hit flinches this much later.
+        const float InterpolationLag = 0.12f;
+
         Rigidbody body;
         NetworkRigidbody networkBody;
         Collider[] own;
@@ -125,7 +129,7 @@ namespace GoldenMile.Items
                 {
                     damage = item != null ? item.Damage : 0f, attacker = thrower,
                     point = point, impulse = body.linearVelocity,
-                });
+                }, InterpolationLag);
                 // It bounces off the body; the blow is spent.
                 body.linearVelocity *= -0.25f;
                 flying = false;

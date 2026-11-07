@@ -21,7 +21,7 @@ MonoBehaviour:
   gripFromButt: 0.3
   buttOverhang: 0.1
   useDuration: 0.88
-  actionTime: 0.26666668
+  actionTime: 0.32666668
   damage: 0.15
   reach: 1.7
   sweepRadius: 0.45

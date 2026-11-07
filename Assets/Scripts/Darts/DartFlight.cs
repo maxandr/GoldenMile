@@ -21,7 +21,7 @@ namespace GoldenMile.Darts
         public DartBody body;
         /// <summary>The humanoid bone it sticks to.</summary>
         public HumanBodyBones bone;
-        /// <summary>Tip and direction of the stuck dart in the bone's space.</summary>
+        /// <summary>Tip and direction of the stuck dart relative to the bone's position and rotation (unscaled).</summary>
         public Vector3 boneLocalPoint, boneLocalDirection;
     }
 
@@ -119,8 +119,9 @@ namespace GoldenMile.Darts
             return new DartHit
             {
                 time = time, point = point, body = body, bone = bone,
-                boneLocalPoint = t.InverseTransformPoint(point),
-                boneLocalDirection = t.InverseTransformDirection(direction),
+                // In the bone's position and rotation only (not its scale, which a first-person view shrinks).
+                boneLocalPoint = Quaternion.Inverse(t.rotation) * (point - t.position),
+                boneLocalDirection = Quaternion.Inverse(t.rotation) * direction,
             };
         }
 

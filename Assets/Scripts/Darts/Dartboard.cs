@@ -44,6 +44,7 @@ namespace GoldenMile.Darts
         readonly NetworkVariable<ulong> bestBy = new(Nobody);
 
         readonly List<ThrownDart> darts = new(); // this client's copies, in flight or stuck
+        readonly List<(float at, NetworkObject target, Hit hit)> strikes = new(); // server: darts on their way into bodies
         float nextTurnAt = -1f, lastThrowAt = -10f; // server
 
         public Transform Oche => oche;
@@ -116,11 +117,12 @@ namespace GoldenMile.Darts
             turn.Value = (turn.Value & ~3) | (code << (2 + 7 * count)) | (count + 1);
             if (hit.body != null)
             {
-                Impact.Strike(hit.body.NetworkObject, new Hit
+                // The blow lands when the dart arrives, not when it is thrown.
+                strikes.Add((Time.time + hit.time, hit.body.NetworkObject, new Hit
                 {
                     damage = bodyDamage, attacker = clientId,
                     point = hit.point, impulse = DartFlight.Velocity(velocity, hit.time) * 0.4f,
-                });
+                }));
                 StuckRpc(origin, velocity, hit.time, hit.point, hit.body.NetworkObject.NetworkObjectId, (int)hit.bone, hit.boneLocalPoint, hit.boneLocalDirection);
             }
             else ThrownRpc(origin, velocity, hit.time, hit.point, hit.lost);
@@ -151,6 +153,12 @@ namespace GoldenMile.Darts
         void Update()
         {
             if (!IsSpawned || !IsServer) return;
+            for (int i = strikes.Count - 1; i >= 0; i--)
+            {
+                if (Time.time < strikes[i].at) continue;
+                if (strikes[i].target != null && strikes[i].target.IsSpawned) Impact.Strike(strikes[i].target, strikes[i].hit);
+                strikes.RemoveAt(i);
+            }
             if (thrower.Value != Nobody && !NetworkManager.ConnectedClients.ContainsKey(thrower.Value))
                 ServerStop(thrower.Value);
             if (nextTurnAt > 0f && Time.time >= nextTurnAt) NewTurn();

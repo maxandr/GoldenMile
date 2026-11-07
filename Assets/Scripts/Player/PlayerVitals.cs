@@ -98,6 +98,14 @@ namespace GoldenMile.Player
             Push();
         }
 
+        /// <summary>Server: sobers up completely (intoxication back to 0).</summary>
+        public void SoberUp()
+        {
+            if (!IsServer) throw new InvalidOperationException("PlayerVitals.SoberUp runs on the server.");
+            serverIntoxication = 0f;
+            Push();
+        }
+
         /// <summary>Server: empties the bladder.</summary>
         public void Relieve()
         {

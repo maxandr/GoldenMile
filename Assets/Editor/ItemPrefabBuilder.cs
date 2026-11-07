@@ -38,6 +38,9 @@ namespace GoldenMile.EditorTools
         // Where the right fist holds the cue, from its butt (m).
         const float CueGripFromButt = 0.3f;
         const float HeldBallScale = 1.6f;
+        // The blow lands this much after the clip's impact frame: the Item layer blends into the swing
+        // first (CharacterSetup: 0.06-0.08 s), which holds the arm back.
+        const float SwingBlendIn = 0.06f;
 
         static Dictionary<string, ItemData> byMesh;
 
@@ -130,7 +133,7 @@ namespace GoldenMile.EditorTools
             var held = BuildHeld("PoolCue_Held", mesh, mats, toUp, -(toUp * butt) - Vector3.up * CueGripFromButt);
 
             SetItem(item, "Cue", new Color(0.62f, 0.42f, 0.22f), ItemUse.Melee, world, held,
-                CharacterSetup.SwingDuration, CharacterSetup.SwingImpactTime, damage: 0.15f);
+                CharacterSetup.SwingDuration, CharacterSetup.SwingImpactTime + SwingBlendIn, damage: 0.15f);
             var so = new SerializedObject(item);
             so.FindProperty("twoHanded").boolValue = false; // the one-handed axe clips
             so.FindProperty("gripFromButt").floatValue = CueGripFromButt;
