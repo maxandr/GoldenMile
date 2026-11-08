@@ -170,8 +170,8 @@ namespace GoldenMile.EditorTools
         // ------------------------------------------------------------------ empty can
 
         /// <summary>
-        /// The empty (crushed) beer can: left in the inventory by a drunk beer (DrinkData.Empty), worth
-        /// $1 at a CanRecycler, and throwable like a ball (it barely hurts).
+        /// The empty (crushed) beer can: found in trash bins and as litter, worth $1 at a CanRecycler,
+        /// and throwable like a ball (it barely hurts).
         /// </summary>
         static ItemData BuildEmptyCan(Mesh mesh, Material[] mats)
         {

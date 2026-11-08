@@ -1,5 +1,4 @@
 using GoldenMile.Drinks;
-using GoldenMile.Items;
 using Unity.Netcode;
 using UnityEditor;
 using UnityEngine;
@@ -7,59 +6,48 @@ using UnityEngine;
 namespace GoldenMile.EditorTools
 {
     /// <summary>
-    /// Builds the networked can of beer the bartender serves, Assets/Prefabs/Drinks/BeerCan.prefab,
+    /// Builds the networked mug of beer the bartender serves, Assets/Prefabs/Drinks/BeerMug.prefab,
     /// and adds it to the network prefab list:
     ///   root  NetworkObject, DrinkPickup (Beer.asset); no NetworkTransform: it stands still and
     ///         its spawn position is sent with the spawn
-    ///   child the mesh of the town's BeerCan (Town.fbx, Art/Blender/add_cans_recycler.py; pivot at
+    ///   child the mesh of the town's BeerMug_01, the mugs on the bar tables (Town.fbx; pivot at
     ///         the bottom centre).
-    /// Beer.asset leaves an empty can (ItemPrefabBuilder's EmptyCan item) in the drinker's inventory.
-    /// GoldenMile > Build Drink Prefabs; TownSceneBuilder calls it too (after the town materials and the items exist).
+    /// GoldenMile > Build Drink Prefabs; TownSceneBuilder calls it too (after the town materials exist).
     /// </summary>
     static class DrinkPrefabBuilder
     {
-        public const string CanPrefabPath = "Assets/Prefabs/Drinks/BeerCan.prefab";
-        const string OldMugPrefabPath = "Assets/Prefabs/Drinks/BeerMug.prefab";
+        public const string MugPrefabPath = "Assets/Prefabs/Drinks/BeerMug.prefab";
+        const string OldCanPrefabPath = "Assets/Prefabs/Drinks/BeerCan.prefab";
         const string TownModelPath = "Assets/Art/Town/Town.fbx";
         const string TownMaterialDir = "Assets/Art/Town/Materials";
-        const string CanModelName = "BeerCan";
+        const string MugModelName = "BeerMug_01";
         const string BeerPath = "Assets/Data/Drinks/Beer.asset";
         const string NetworkPrefabsPath = "Assets/DefaultNetworkPrefabs.asset";
 
         [MenuItem("GoldenMile/Build Drink Prefabs")]
         public static DrinkPickup Build()
         {
-            if (!AddCanModel(null, out _))
+            if (!AddMugModel(null, out _))
             {
-                Debug.LogError($"[GoldenMile] No {CanModelName} in {TownModelPath} (run Art/Blender/add_cans_recycler.py and export); no beer can prefab.");
+                Debug.LogError($"[GoldenMile] No {MugModelName} in {TownModelPath}; no beer mug prefab.");
                 return null;
             }
 
             var beer = AssetDatabase.LoadAssetAtPath<DrinkData>(BeerPath);
-            if (beer == null) Debug.LogWarning($"[GoldenMile] {BeerPath} is missing; the can holds nothing.");
-            else
+            if (beer == null) Debug.LogWarning($"[GoldenMile] {BeerPath} is missing; the mug holds nothing.");
+
+            // The bartender used to serve a can: the prefab is renamed, so it keeps its GUID and
+            // whatever already points at it (the network prefab list, the scene's bartenders).
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(OldCanPrefabPath) != null)
             {
-                var beerSo = new SerializedObject(beer);
-                var empty = AssetDatabase.LoadAssetAtPath<ItemData>(ItemPrefabBuilder.EmptyCanPath);
-                if (empty == null) Debug.LogWarning($"[GoldenMile] {ItemPrefabBuilder.EmptyCanPath} is missing (Build Item Prefabs); beer leaves no empty can.");
-                beerSo.FindProperty("empty").objectReferenceValue = empty;
-                beerSo.ApplyModifiedPropertiesWithoutUndo();
-                EditorUtility.SetDirty(beer);
+                string error = AssetDatabase.MoveAsset(OldCanPrefabPath, MugPrefabPath);
+                if (!string.IsNullOrEmpty(error)) Debug.LogWarning($"[GoldenMile] Could not rename {OldCanPrefabPath}: {error}");
             }
 
-            var list = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>(NetworkPrefabsPath);
-            // The bartender used to serve a mug.
-            var oldMug = AssetDatabase.LoadAssetAtPath<GameObject>(OldMugPrefabPath);
-            if (oldMug != null)
-            {
-                if (list != null && list.Contains(oldMug)) { list.Remove(new NetworkPrefab { Prefab = oldMug }); EditorUtility.SetDirty(list); }
-                AssetDatabase.DeleteAsset(OldMugPrefabPath);
-            }
-
-            var root = new GameObject("BeerCan");
+            var root = new GameObject("BeerMug");
             try
             {
-                AddCanModel(root.transform, out _);
+                AddMugModel(root.transform, out _);
                 root.AddComponent<NetworkObject>();
                 var pickup = root.AddComponent<DrinkPickup>();
                 var so = new SerializedObject(pickup);
@@ -67,16 +55,17 @@ namespace GoldenMile.EditorTools
                 so.FindProperty("range").floatValue = 1.4f;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
-                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(CanPrefabPath));
-                var prefab = PrefabUtility.SaveAsPrefabAsset(root, CanPrefabPath);
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(MugPrefabPath));
+                var prefab = PrefabUtility.SaveAsPrefabAsset(root, MugPrefabPath);
 
+                var list = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>(NetworkPrefabsPath);
                 if (list != null && !list.Contains(prefab))
                 {
                     list.Add(new NetworkPrefab { Prefab = prefab });
                     EditorUtility.SetDirty(list);
                 }
                 AssetDatabase.SaveAssets();
-                Debug.Log("[GoldenMile] Drink prefab built: " + CanPrefabPath);
+                Debug.Log("[GoldenMile] Drink prefab built: " + MugPrefabPath);
                 return prefab.GetComponent<DrinkPickup>();
             }
             finally
@@ -86,18 +75,18 @@ namespace GoldenMile.EditorTools
         }
 
         /// <summary>
-        /// Adds the can's mesh (from the town model) as a child <paramref name="name"/> of <paramref name="parent"/>,
+        /// Adds the mug's mesh (from the town model) as a child <paramref name="name"/> of <paramref name="parent"/>,
         /// with its bottom centre at the parent's origin. With a null parent it only checks that the
-        /// mesh exists. <paramref name="height"/> is the can's height in metres.
+        /// mesh exists. <paramref name="height"/> is the mug's height in metres.
         /// </summary>
-        public static bool AddCanModel(Transform parent, out float height, string name = "Can")
+        public static bool AddMugModel(Transform parent, out float height, string name = "Mug")
         {
             height = 0f;
             var town = AssetDatabase.LoadAssetAtPath<GameObject>(TownModelPath);
             if (town == null) return false;
             Transform source = null;
             foreach (var t in town.GetComponentsInChildren<Transform>(true))
-                if (t.name == CanModelName) { source = t; break; }
+                if (t.name == MugModelName) { source = t; break; }
             if (source == null || !source.TryGetComponent(out MeshFilter mf) || mf.sharedMesh == null
                 || !source.TryGetComponent(out MeshRenderer mr)) return false;
 

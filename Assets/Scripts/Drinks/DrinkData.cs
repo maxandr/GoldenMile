@@ -16,7 +16,7 @@ namespace GoldenMile.Drinks
         [Range(0f, 1f)] [SerializeField] float alcohol = 0.15f;
         [Tooltip("Bladder filled by one drink (fraction of the bar).")]
         [Range(0f, 1f)] [SerializeField] float volume = 0.12f;
-        [Tooltip("What is left once it is drunk (the empty can), given to the drinker's inventory; none: nothing.")]
+        [Tooltip("What is left once it is drunk (e.g. an empty bottle), given to the drinker's inventory; none: nothing.")]
         [SerializeField] ItemData empty;
 
         public string DisplayName => displayName;

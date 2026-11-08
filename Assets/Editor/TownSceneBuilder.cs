@@ -374,7 +374,7 @@ namespace GoldenMile.EditorTools
 
         /// <summary>
         /// Reimports every prefab from disk. TownKitBuilder recreates the town materials at the start;
-        /// prefabs saved afterwards from meshes of Town.fbx (the beer can on the counter and in the
+        /// prefabs saved afterwards from meshes of Town.fbx (the beer mug on the counter and in the
         /// player's hand) can keep pointing at the destroyed material objects in memory, so they render
         /// magenta until the editor restarts, although their files name the right materials.
         /// </summary>

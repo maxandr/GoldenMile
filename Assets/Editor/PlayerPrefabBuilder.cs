@@ -16,14 +16,14 @@ namespace GoldenMile.EditorTools
     ///         Ragdoll, PlayerKnockdown (cars knock the player down),
     ///         PlayerVitals (health, intoxication, bladder; server-authoritative),
     ///         PlayerDrunkenness (disabled, owner only; intoxication -> drunk walk / idle and slower movement),
-    ///         PlayerDrinking (drinks a served drink; the can shows in the left hand, the empty one goes to the inventory),
+    ///         PlayerDrinking (drinks a served drink; the mug shows in the left hand; what a drink leaves goes to the inventory),
     ///         PlayerWallet (money, server-authoritative; starts at $100),
     ///         PlayerDarts (plays darts at a Dartboard: aim, power, throw),
     ///         PlayerInteractor (E uses the bartender, a mug, ...),
     ///         PlayerInventory (5 item slots, keys 1-5; the item in the right hand is swung / thrown),
     ///         PlayerHits (blows from cues, balls and darts: damage, knockdown)
     ///   child Mariner model with its Animator (CharacterSetup), the ragdoll bodies (RagdollBuilder),
-    ///         HeldMug under the LeftHand bone (DrinkPrefabBuilder's beer can, gripped by the fingers)
+    ///         HeldMug under the LeftHand bone (DrinkPrefabBuilder's beer mug, gripped by the fingers)
     ///         and DrinkHandIK on the model (brings the mug to the mouth),
     ///         RightHandGrip under the RightHand bone (the fist on MeleeIdle's first frame: held items).
     /// GoldenMile > Build Player Prefab; TownSceneBuilder calls it too.
@@ -161,7 +161,7 @@ namespace GoldenMile.EditorTools
                 so.FindProperty("drinking").objectReferenceValue = drinking;
                 so.FindProperty("darts").objectReferenceValue = darts;
                 so.ApplyModifiedPropertiesWithoutUndo();
-                // The empty can of a drunk beer goes into the inventory.
+                // What a drink leaves behind (DrinkData.Empty) goes into the inventory.
                 so = new SerializedObject(drinking);
                 so.FindProperty("inventory").objectReferenceValue = inventory;
                 so.ApplyModifiedPropertiesWithoutUndo();
@@ -188,7 +188,7 @@ namespace GoldenMile.EditorTools
         }
 
         /// <summary>
-        /// The beer can shown in the left hand while drinking (the Mixamo "Drinking" clip drinks with the
+        /// The beer mug shown in the left hand while drinking (the Mixamo "Drinking" clip drinks with the
         /// left hand; hidden, PlayerDrinking shows it), plus DrinkHandIK, which brings it to the mouth.
         /// The grip is measured on the Drink clip's first frame, where the fingers are curled round a
         /// cup: the mug's axis runs along the knuckles (ring to index, so the thumb side is up) and
@@ -203,8 +203,8 @@ namespace GoldenMile.EditorTools
             // The bone may be scaled (FBX units); keep the mug at its real size.
             Vector3 s = hand.lossyScale;
             holder.localScale = new Vector3(1f / s.x, 1f / s.y, 1f / s.z);
-            if (!DrinkPrefabBuilder.AddCanModel(holder, out float mugHeight, "Can"))
-                Debug.LogWarning("[PlayerPrefabBuilder] No beer can mesh in Town.fbx; the hand is empty.");
+            if (!DrinkPrefabBuilder.AddMugModel(holder, out float mugHeight, "Mug"))
+                Debug.LogWarning("[PlayerPrefabBuilder] No beer mug mesh in Town.fbx; the hand is empty.");
             if (mugHeight <= 0f) mugHeight = 0.18f;
 
             Transform head = animator.GetBoneTransform(HumanBodyBones.Head);
