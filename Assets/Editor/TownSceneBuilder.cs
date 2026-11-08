@@ -94,6 +94,7 @@ namespace GoldenMile.EditorTools
             // A can recycler (empty cans -> $1 each) and some litter in front of every bar.
             var recyclers = new List<GoldenMile.Items.CanRecycler>();
             for (int i = 0; i < town.bars.Count; i++) recyclers.Add(RecyclerBuilder.AddRecycler(town.bars[i].transform, Seed * 1000 + i));
+            PlaceLitterByHand(town.bars);
             // Trash bins to search for empty cans: along the streets and next to every recycler.
             int bins = TrashBinBuilder.AddBins(plan, recyclers);
             Debug.Log($"[GoldenMile] {bins} trash bins.");
@@ -107,6 +108,18 @@ namespace GoldenMile.EditorTools
             AddToBuildSettings();
             Debug.Log($"[GoldenMile] Town scene built: {ScenePath} — {town.bars.Count} bars, {plan.lots.Count} plots, " +
                       $"{town.civic.Count} civic buildings, {plan.bounds.size.x:0} x {plan.bounds.size.z:0} m. Press Play.");
+        }
+
+        /// <summary>Litter moved by hand: world X/Z (the height stays on the ground), valid only for this <see cref="Seed"/>'s town.</summary>
+        static void PlaceLitterByHand(List<GameObject> bars)
+        {
+            foreach (var bar in bars)
+            {
+                if (bar.name != "Bar_3") continue;
+                Transform can = FindChild(bar.transform, "Spawn_EmptyCan_2");
+                if (can != null) can.position = new Vector3(-3.296f, can.position.y, -23.822f);
+                else Debug.LogWarning("[GoldenMile] No Spawn_EmptyCan_2 in Bar_3 to place by hand.");
+            }
         }
 
         static void SaveMeshes(List<Mesh> meshes)

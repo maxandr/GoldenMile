@@ -38,6 +38,14 @@ namespace GoldenMile.EditorTools
             "Chair_", "BarStool_", "Rug", "Jukebox", "NeonSign_", "BarLamp_02",
             "LIGHT_BarIn_jukebox", "LIGHT_BarIn_neon",
         };
+        // Placed by hand in the Irish pub only: offsets from the shared bar layout, in each object's local axes.
+        static readonly (string name, Vector3 offset)[] IrishBarOffsets =
+        {
+            ("IrishPub_Carpets", new Vector3(0f, 0.01f, 0f)),
+            ("BarChalkboard", new Vector3(0f, 0f, -0.991f)),
+            ("BarPlanter", new Vector3(0f, 0f, 0.108f)),
+            ("BarBenchPlanters", new Vector3(0f, 0f, 0.162f)),
+        };
         const float IrishLightScale = 0.55f;
         static readonly Color IrishLightTint = new(1f, 0.86f, 0.7f);
 
@@ -111,6 +119,12 @@ namespace GoldenMile.EditorTools
         static void DressIrishBar(Transform irish)
         {
             RemoveNamed(irish, ReplacedInIrishBar);
+            foreach (var (name, offset) in IrishBarOffsets)
+            {
+                Transform t = Find(irish, name);
+                if (t != null) t.localPosition += offset;
+                else Debug.LogWarning($"[GoldenMile] Town kit: no {name} in the Irish bar");
+            }
             foreach (var collider in irish.GetComponentsInChildren<MeshCollider>(true))
                 if (collider.name.StartsWith("IrishPub_Garland")) UnityEngine.Object.DestroyImmediate(collider);
             foreach (var light in irish.GetComponentsInChildren<Light>(true))
