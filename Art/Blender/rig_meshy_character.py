@@ -228,6 +228,10 @@ for v in mesh.data.vertices:
     fixed += 1
 print(f"[rig] groups={len(mesh.vertex_groups)} verts given to the nearest bone={fixed}")
 
+# Eyes, glasses, brows: loose head parts move with the head alone (bone heat gives them to the neck).
+import rigid_head  # noqa: E402
+rigid_head.fix(rig, mesh)
+
 # Feet: turn the Foot/Toes chain to the feet's real direction and re-split their weights.
 import align_feet  # noqa: E402
 align_feet.align(rig, mesh)

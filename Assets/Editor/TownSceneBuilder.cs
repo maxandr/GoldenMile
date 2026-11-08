@@ -42,6 +42,8 @@ namespace GoldenMile.EditorTools
         public const int Seed = 1;
         /// <summary>Wandering townsfolk and cars the host spawns over the whole town.</summary>
         public const int NpcCount = 60;
+        /// <summary>Anti-alcohol patrol squads (GrandmaPatrol) and grannies in each.</summary>
+        public const int PatrolSquads = 3, PatrolSquadSize = 4;
         public const int CarCount = 14;
         public static TownPlanSettings Settings => new() { avenues = 4, segments = 3, lotsPerRow = 5, bars = 8 };
 
@@ -252,6 +254,10 @@ namespace GoldenMile.EditorTools
             // Over the whole town, not just around the spawn.
             so.FindProperty("radius").floatValue = Mathf.Max(25f, Mathf.Max(plan.bounds.extents.x, plan.bounds.extents.z) * 0.95f);
             so.FindProperty("count").intValue = NpcCount;
+            // The anti-alcohol patrol: squads of grannies who beat up drunks.
+            so.FindProperty("patrolPrefab").objectReferenceValue = GrandmaPatrolBuilder.Build();
+            so.FindProperty("squadCount").intValue = PatrolSquads;
+            so.FindProperty("squadSize").intValue = PatrolSquadSize;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             // Items: the host spawns the pool cues and balls at their spawn points.

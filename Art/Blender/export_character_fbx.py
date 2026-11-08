@@ -29,6 +29,10 @@ for pb in rig.pose.bones:
 bpy.ops.object.select_all(action="DESELECT")
 rig.select_set(True)
 bpy.data.objects[NAME].select_set(True)
+# Extra skinned parts on the same rig (e.g. Grandma_Bag, which a prefab can hide).
+for o in rig.children:
+    if o.type == "MESH":
+        o.select_set(True)
 bpy.context.view_layer.objects.active = rig
 bpy.ops.export_scene.fbx(
     filepath=os.path.normpath(out),

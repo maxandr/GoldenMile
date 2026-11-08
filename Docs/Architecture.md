@@ -139,6 +139,24 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
 - Models: Meshy T-pose models rigged by `Art/Blender/rig_meshy_character.py` (measures the
   joints from the mesh, automatic weights), re-exported with `export_character_fbx.py`.
 
+### Anti-alcohol patrol ("Grannies Against Booze")
+- `PatrolGrandma.prefab` (`GrandmaPatrolBuilder`, GoldenMile > Build Patrol Grandma): the Grandma
+  model without her bag, with a cane (`CaneGrip`), a "no alcohol" badge and armband. `NpcSpawner`
+  spawns `squadCount` squads of `squadSize` (3 × 4) after the townsfolk.
+- **Server-authoritative**: `PatrolSquad` (plain server data) is shared by its members
+  (`GrandmaPatrol`); the first member leads and ticks it. Patrol: the leader walks to far random
+  points, the others keep a column behind her. Every 0.25 s each granny looks for an
+  `IIntoxicated` (the player's `PlayerVitals`, via the `Intoxicated.All` registry, so Npc does not
+  reference Player) at ≥ 40% within 14 m and in sight; the squad then shakes fists
+  (`Alerted`), runs (`chaseSpeed`), surrounds and beats them (`Swinging`, the blow lands through
+  `Impact.Strike` at the clip's impact time; every 4th blow of the squad knocks down; nobody is hit
+  while lying down). They let go below 30%, beyond 32 m or after 70 s. Hitting a granny
+  (`IHittable`, `Hit.attacker`) sets the squad on you whatever your intoxication. The target gets
+  `GameMessages` lines over an RPC.
+- Animator `PatrolGrandma.controller` (`CharacterSetup.BuildPatrolController`): Speed in m/s over
+  GrandmaIdle / GrandmaWalk (shuffle) / Walk / Run, each retimed for her `humanScale`; upper-body
+  layer `Cane` with ShakeFist and CaneStrike.
+
 ## Input
 - Event-driven only (ADR 0002): every key is an action in `Assets/InputSystem_Actions.inputactions`
   (maps `Player`, `Camera`, `Cheats`, `UI`); scripts subscribe to `performed`/`started` and

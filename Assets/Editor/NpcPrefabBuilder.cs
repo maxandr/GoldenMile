@@ -71,53 +71,7 @@ namespace GoldenMile.EditorTools
             var root = new GameObject(name);
             try
             {
-                var body = (GameObject)PrefabUtility.InstantiatePrefab(model);
-                body.name = name + "Model";
-                body.transform.SetParent(root.transform, false);
-                var animator = body.GetComponent<Animator>();
-                if (animator == null) animator = body.AddComponent<Animator>();
-                animator.runtimeAnimatorController = controller;
-                animator.applyRootMotion = false;
-                animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
-                // Face the root's +Z: the character's left arm on -X (as in PlayerPrefabBuilder).
-                Transform leftArm = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.LeftUpperArm) : null;
-                if (leftArm != null && root.transform.InverseTransformPoint(leftArm.position).x > 0f)
-                    body.transform.localRotation = Quaternion.Euler(0f, 180f, 0f) * body.transform.localRotation;
-
-                var bounds = new Bounds(root.transform.position, Vector3.zero);
-                foreach (var r in body.GetComponentsInChildren<Renderer>()) bounds.Encapsulate(r.bounds);
-                float height = Mathf.Max(1f, bounds.size.y);
-                float radius = Mathf.Clamp(Mathf.Min(bounds.size.z, 0.6f) * 0.5f + 0.05f, 0.22f, 0.4f);
-
-                root.AddComponent<NetworkObject>();
-                var nt = root.AddComponent<NetworkTransform>();
-                nt.AuthorityMode = NetworkTransform.AuthorityModes.Server;
-                nt.SyncPositionX = nt.SyncPositionY = nt.SyncPositionZ = true;
-                nt.SyncRotAngleX = nt.SyncRotAngleZ = false;
-                nt.SyncRotAngleY = true;
-                nt.SyncScaleX = nt.SyncScaleY = nt.SyncScaleZ = false;
-                nt.Interpolate = true;
-
-                var na = root.AddComponent<NetworkAnimator>();
-                na.AuthorityMode = NetworkAnimator.AuthorityModes.Server;
-                na.Animator = animator;
-
-                // Players can't walk through them (the NavMesh is built from the town only).
-                var capsule = root.AddComponent<CapsuleCollider>();
-                capsule.height = height;
-                capsule.radius = radius;
-                capsule.center = new Vector3(0f, height / 2f, 0f);
-
-                var agent = root.AddComponent<NavMeshAgent>();
-                agent.radius = radius;
-                agent.height = height;
-                agent.speed = WalkSpeeds.TryGetValue(name, out float s) ? s : 1.1f;
-                agent.angularSpeed = 300f;
-                agent.acceleration = 4f;
-                agent.stoppingDistance = 0.3f;
-                agent.autoBraking = true;
-                agent.obstacleAvoidanceType = ObstacleAvoidanceType.MedQualityObstacleAvoidance;
-                agent.enabled = false;
+                var agent = AddNetworkedBody(root, name, model, controller, WalkSpeeds.TryGetValue(name, out float s) ? s : 1.1f, out var animator);
 
                 var wander = root.AddComponent<NpcWander>();
                 var so = new SerializedObject(wander);
@@ -139,6 +93,79 @@ namespace GoldenMile.EditorTools
             {
                 Object.DestroyImmediate(root);
             }
+        }
+
+        /// <summary>Saves <paramref name="root"/> as Assets/Prefabs/Townsfolk/<paramref name="name"/>.prefab and adds it to the network prefab list.</summary>
+        internal static GameObject SavePrefab(GameObject root, string name)
+        {
+            System.IO.Directory.CreateDirectory(PrefabDir);
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabDir}/{name}.prefab");
+            var list = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>(NetworkPrefabsPath);
+            if (list != null && !list.Contains(prefab))
+            {
+                list.Add(new NetworkPrefab { Prefab = prefab });
+                EditorUtility.SetDirty(list);
+                AssetDatabase.SaveAssets();
+            }
+            return prefab;
+        }
+
+        /// <summary>
+        /// The networked body every server-driven NPC shares, on <paramref name="root"/>: the model (facing +Z)
+        /// with its Animator, NetworkObject, NetworkTransform and NetworkAnimator (Server), a capsule and a
+        /// disabled NavMeshAgent walking at <paramref name="speed"/>.
+        /// </summary>
+        internal static NavMeshAgent AddNetworkedBody(GameObject root, string name, GameObject model, RuntimeAnimatorController controller,
+            float speed, out Animator animator)
+        {
+            var body = (GameObject)PrefabUtility.InstantiatePrefab(model);
+            body.name = name + "Model";
+            body.transform.SetParent(root.transform, false);
+            animator = body.GetComponent<Animator>();
+            if (animator == null) animator = body.AddComponent<Animator>();
+            animator.runtimeAnimatorController = controller;
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            // Face the root's +Z: the character's left arm on -X (as in PlayerPrefabBuilder).
+            Transform leftArm = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.LeftUpperArm) : null;
+            if (leftArm != null && root.transform.InverseTransformPoint(leftArm.position).x > 0f)
+                body.transform.localRotation = Quaternion.Euler(0f, 180f, 0f) * body.transform.localRotation;
+
+            var bounds = new Bounds(root.transform.position, Vector3.zero);
+            foreach (var r in body.GetComponentsInChildren<Renderer>()) bounds.Encapsulate(r.bounds);
+            float height = Mathf.Max(1f, bounds.size.y);
+            float radius = Mathf.Clamp(Mathf.Min(bounds.size.z, 0.6f) * 0.5f + 0.05f, 0.22f, 0.4f);
+
+            root.AddComponent<NetworkObject>();
+            var nt = root.AddComponent<NetworkTransform>();
+            nt.AuthorityMode = NetworkTransform.AuthorityModes.Server;
+            nt.SyncPositionX = nt.SyncPositionY = nt.SyncPositionZ = true;
+            nt.SyncRotAngleX = nt.SyncRotAngleZ = false;
+            nt.SyncRotAngleY = true;
+            nt.SyncScaleX = nt.SyncScaleY = nt.SyncScaleZ = false;
+            nt.Interpolate = true;
+
+            var na = root.AddComponent<NetworkAnimator>();
+            na.AuthorityMode = NetworkAnimator.AuthorityModes.Server;
+            na.Animator = animator;
+
+            // Players can't walk through them (the NavMesh is built from the town only).
+            var capsule = root.AddComponent<CapsuleCollider>();
+            capsule.height = height;
+            capsule.radius = radius;
+            capsule.center = new Vector3(0f, height / 2f, 0f);
+
+            var agent = root.AddComponent<NavMeshAgent>();
+            agent.radius = radius;
+            agent.height = height;
+            agent.speed = speed;
+            agent.angularSpeed = 300f;
+            agent.acceleration = 4f;
+            agent.stoppingDistance = 0.3f;
+            agent.autoBraking = true;
+            agent.obstacleAvoidanceType = ObstacleAvoidanceType.MedQualityObstacleAvoidance;
+            agent.enabled = false;
+            return agent;
         }
     }
 }

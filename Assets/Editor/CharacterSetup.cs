@@ -51,7 +51,19 @@ namespace GoldenMile.EditorTools
             (BartenderModelPath, "M_Bartender", BartenderDir + "/Bartender_Albedo.png"),
         }.Concat(Townsfolk.Select(n => (TownsfolkModelPath(n), "M_" + n, $"Assets/Art/Characters/{n}/{n}_Albedo.png"))).ToArray();
         const string AnimDir = "Assets/Art/Characters/Animations";
-        static readonly string[] LoopingClips = { "Idle", "Walk", "Run", "Fall", "DrunkIdle", "DrunkIdle1", "WalkDrunk0", "WalkDrunk1", "WalkDrunk2", "WalkDrunk3", MeleeIdleClip };
+        static readonly string[] LoopingClips = { "Idle", "Walk", "Run", "Fall", "DrunkIdle", "DrunkIdle1", "WalkDrunk0", "WalkDrunk1", "WalkDrunk2", "WalkDrunk3", MeleeIdleClip,
+            "GrandmaIdle", "GrandmaWalk", "ShakeFist" };
+
+        // Anti-alcohol patrol grannies (GrandmaPatrol, PatrolGrandma.controller). GrandmaIdle / GrandmaWalk:
+        // Mixamo "Old Man Idle" / "Old Man Walk" (slow shuffle, In Place); ShakeFist: "Shake Fist";
+        // CaneStrike: "Standing Melee Attack Downward" (one-handed axe, right hand), cut to start as the arm
+        // goes up, the blow lands at CaneStrikeImpact. Ground speeds of the in-place walks at humanScale 1
+        // (m/s, measured from the planted foot): the builder retimes them for the granny's size.
+        public const string PatrolControllerPath = "Assets/Art/Characters/Grandma/PatrolGrandma.controller";
+        public const float CaneStrikeFirst = 6f, CaneStrikeLast = 50f, CaneStrikeImpact = 26f, CaneStrikeSpeed = 1.3f;
+        public static float CaneStrikeDuration => (CaneStrikeLast - CaneStrikeFirst) / ClipFrameRate / CaneStrikeSpeed;
+        public static float CaneStrikeImpactTime => (CaneStrikeImpact - CaneStrikeFirst) / ClipFrameRate / CaneStrikeSpeed;
+        public const float GrandmaWalkClipSpeed = 0.33f, WalkClipSpeed = 1.4f, RunClipSpeed = 2.75f;
 
         // Drunk walks, from slightly tipsy to barely standing (Mixamo "Drunk Walking" variants, In Place);
         // index i plays at PlayerDrunkenness.DrunkLevels[i]. Standing: Idle up to level 0, DrunkIdle at
@@ -235,6 +247,7 @@ namespace GoldenMile.EditorTools
                 clip.keepOriginalPositionXZ = true;
                 if (name == "Throw") { clip.firstFrame = ThrowFirst; clip.lastFrame = ThrowLast; }
                 if (name == MeleeClip) { clip.firstFrame = SwingFirst; clip.lastFrame = SwingLast; }
+                if (name == "CaneStrike") { clip.firstFrame = CaneStrikeFirst; clip.lastFrame = CaneStrikeLast; }
             }
             importer.clipAnimations = clips;
         }
@@ -541,6 +554,85 @@ namespace GoldenMile.EditorTools
             }
             EditorUtility.SetDirty(mask);
             return mask;
+        }
+
+        /// <summary>
+        /// PatrolGrandma.controller (GrandmaPatrol). Base: Locomotion on Speed in m/s (GrandmaIdle, the
+        /// GrandmaWalk shuffle, Walk, Run at the speeds given; each walk/run is retimed so the feet keep up
+        /// with the ground for a character of <paramref name="humanScale"/>). Layer "Cane" (upper body):
+        /// ShakeFist while Alerted, CaneStrike while Swinging. Bools and floats only (NetworkAnimator).
+        /// </summary>
+        public static AnimatorController BuildPatrolController(float humanScale, float shuffleSpeed, float walkSpeed, float runSpeed)
+        {
+            AnimationClip idle = LoadClip("GrandmaIdle") ?? LoadClip("Idle"), shuffle = LoadClip("GrandmaWalk"),
+                walk = LoadClip("Walk"), run = LoadClip("Run"), fist = LoadClip("ShakeFist"), strike = LoadClip("CaneStrike");
+            foreach (var (n, c) in new[] { ("GrandmaWalk", shuffle), ("Walk", walk), ("Run", run), ("ShakeFist", fist), ("CaneStrike", strike) })
+                if (c == null) Debug.LogWarning($"[CharacterSetup] {AnimDir}/{n}.fbx is missing; the patrol granny will lack it.");
+
+            var ctrl = ResetController(PatrolControllerPath);
+            ctrl.AddParameter("Speed", AnimatorControllerParameterType.Float);
+            ctrl.AddParameter("Alerted", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("Swinging", AnimatorControllerParameterType.Bool);
+
+            float hs = Mathf.Max(0.1f, humanScale);
+            float Scale(float speed, float clipSpeed) => Mathf.Clamp(speed / (clipSpeed * hs), 0.3f, 3f);
+            var tree = new BlendTree { name = "Locomotion", blendType = BlendTreeType.Simple1D, blendParameter = "Speed", useAutomaticThresholds = false };
+            AssetDatabase.AddObjectToAsset(tree, ctrl);
+            if (idle) tree.AddChild(idle, 0f);
+            if (shuffle) tree.AddChild(shuffle, shuffleSpeed);
+            if (walk) tree.AddChild(walk, walkSpeed);
+            if (run) tree.AddChild(run, runSpeed);
+            var children = tree.children;
+            for (int i = 0; i < children.Length; i++)
+            {
+                if (children[i].motion == shuffle) children[i].timeScale = Scale(shuffleSpeed, GrandmaWalkClipSpeed);
+                else if (children[i].motion == walk) children[i].timeScale = Scale(walkSpeed, WalkClipSpeed);
+                else if (children[i].motion == run) children[i].timeScale = Scale(runSpeed, RunClipSpeed);
+            }
+            tree.children = children;
+
+            var sm = ctrl.layers[0].stateMachine;
+            var locomotion = sm.AddState("Locomotion", new Vector3(300, 0));
+            locomotion.motion = tree;
+            sm.defaultState = locomotion;
+
+            ctrl.AddLayer("Cane");
+            var layers = ctrl.layers;
+            var layer = layers[layers.Length - 1];
+            layer.defaultWeight = 1f;
+            layer.blendingMode = AnimatorLayerBlendingMode.Override;
+            layer.avatarMask = UpperBodyMask();
+            ctrl.layers = layers;
+
+            var csm = layer.stateMachine;
+            var empty = csm.AddState("Empty", new Vector3(300, 0));
+            csm.defaultState = empty;
+            var shake = csm.AddState("ShakeFist", new Vector3(560, 0));
+            shake.motion = fist;
+            var swing = csm.AddState("Strike", new Vector3(560, 120));
+            swing.motion = strike;
+            swing.speed = CaneStrikeSpeed;
+
+            AnimatorStateTransition T(AnimatorState from, AnimatorState to, float duration)
+            {
+                var t = from.AddTransition(to);
+                t.hasExitTime = false; t.hasFixedDuration = true; t.duration = duration;
+                return t;
+            }
+            T(empty, swing, 0.08f).AddCondition(AnimatorConditionMode.If, 0, "Swinging");
+            T(shake, swing, 0.08f).AddCondition(AnimatorConditionMode.If, 0, "Swinging");
+            T(empty, shake, 0.2f).AddCondition(AnimatorConditionMode.If, 0, "Alerted");
+            T(shake, empty, 0.3f).AddCondition(AnimatorConditionMode.IfNot, 0, "Alerted");
+            var s2s = T(swing, shake, 0.25f);
+            s2s.AddCondition(AnimatorConditionMode.IfNot, 0, "Swinging");
+            s2s.AddCondition(AnimatorConditionMode.If, 0, "Alerted");
+            var s2e = T(swing, empty, 0.25f);
+            s2e.AddCondition(AnimatorConditionMode.IfNot, 0, "Swinging");
+            s2e.AddCondition(AnimatorConditionMode.IfNot, 0, "Alerted");
+
+            EditorUtility.SetDirty(ctrl);
+            AssetDatabase.SaveAssets();
+            return ctrl;
         }
 
         /// <summary>The bartender just stands behind the bar: a single looping Idle state.</summary>

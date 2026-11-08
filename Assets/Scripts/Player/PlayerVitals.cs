@@ -14,7 +14,7 @@ namespace GoldenMile.Player
     /// <see cref="Drink"/> and <see cref="Relieve"/>; the owner reports car hits with
     /// <see cref="ReportHit"/>.
     /// </summary>
-    public class PlayerVitals : NetworkBehaviour
+    public class PlayerVitals : NetworkBehaviour, GoldenMile.Gameplay.IIntoxicated
     {
         [Header("Over time (per minute, fraction of the bar)")]
         [Tooltip("Bladder filling per minute even without drinking.")]
@@ -46,8 +46,15 @@ namespace GoldenMile.Player
         /// <summary>Raised on every instance when a replicated value changes.</summary>
         public event Action Changed;
 
+        // IIntoxicated: what NPCs (the anti-alcohol patrol) see of the player.
+        PlayerKnockdown knockdown;
+        public bool IsDown => knockdown != null && knockdown.IsKnockedDown;
+        public ulong ClientId => OwnerClientId;
+
         public override void OnNetworkSpawn()
         {
+            knockdown = GetComponent<PlayerKnockdown>();
+            GoldenMile.Gameplay.Intoxicated.All.Add(this);
             health.OnValueChanged += OnValueChanged;
             intoxication.OnValueChanged += OnValueChanged;
             bladder.OnValueChanged += OnValueChanged;
@@ -61,6 +68,7 @@ namespace GoldenMile.Player
 
         public override void OnNetworkDespawn()
         {
+            GoldenMile.Gameplay.Intoxicated.All.Remove(this);
             health.OnValueChanged -= OnValueChanged;
             intoxication.OnValueChanged -= OnValueChanged;
             bladder.OnValueChanged -= OnValueChanged;

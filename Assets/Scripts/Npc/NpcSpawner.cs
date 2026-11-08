@@ -24,6 +24,12 @@ namespace GoldenMile.Npc
         [Tooltip("How many townsfolk to spawn in total; the prefabs are taken in turn.")]
         [SerializeField, Min(0)] int count = 30;
 
+        [Header("Anti-alcohol patrol")]
+        [Tooltip("The patrol granny (GrandmaPatrol); several make a squad.")]
+        [SerializeField] GameObject patrolPrefab;
+        [SerializeField, Min(0)] int squadCount = 3;
+        [SerializeField, Min(1)] int squadSize = 4;
+
         [Header("NavMesh agent")]
         [SerializeField] float agentRadius = 0.3f;
         [SerializeField] float agentHeight = 1.7f;
@@ -73,6 +79,30 @@ namespace GoldenMile.Npc
                     wander.WanderRadius = radius;
                 }
                 go.GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
+            }
+
+            SpawnSquads(origin);
+        }
+
+        /// <summary>The anti-alcohol patrol: <see cref="squadCount"/> squads, each in a little huddle somewhere in town.</summary>
+        void SpawnSquads(Vector3 origin)
+        {
+            if (patrolPrefab == null) return;
+            for (int s = 0; s < squadCount; s++)
+            {
+                NpcWander.TryRandomPoint(origin, radius, origin, out Vector3 at);
+                var squad = new PatrolSquad { Center = origin, Radius = radius };
+                float heading = Random.Range(0f, 360f);
+                for (int i = 0; i < squadSize; i++)
+                {
+                    Vector3 pos = at;
+                    if (i > 0 && NavMesh.SamplePosition(at + Quaternion.Euler(0f, heading + i * 90f, 0f) * Vector3.forward * 1.2f, out var hit, 2f,
+                            new NavMeshQueryFilter { agentTypeID = 0, areaMask = NavMesh.AllAreas }))
+                        pos = hit.position;
+                    var go = Instantiate(patrolPrefab, pos, Quaternion.Euler(0f, heading, 0f));
+                    go.GetComponent<GrandmaPatrol>().Join(squad);
+                    go.GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
+                }
             }
         }
 

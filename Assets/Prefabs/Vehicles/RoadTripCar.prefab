@@ -179,6 +179,10 @@ MonoBehaviour:
   halfSize: {x: 0.98652697, y: 1.9499999}
   lookAhead: 8
   stopGap: 1.2
+  maxSteer: 35
+  lateralAcceleration: 2.5
+  laneOffset: 1.5
+  reverseSpeed: 2
 --- !u!114 &5129087882936919213
 MonoBehaviour:
   m_ObjectHideFlags: 0

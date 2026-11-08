@@ -349,7 +349,7 @@ namespace GoldenMile.EditorTools
         /// A two-handed item is aimed from one grip to the other at runtime. Unscaled whatever the
         /// bone's scale.
         /// </summary>
-        static Transform AddGrip(Animator animator, bool right)
+        internal static Transform AddGrip(Animator animator, bool right)
         {
             Transform hand = animator.isHuman ? animator.GetBoneTransform(right ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand) : null;
             if (hand == null) { Debug.LogWarning("[PlayerPrefabBuilder] No hand bone; items are not shown in the hand."); return null; }
