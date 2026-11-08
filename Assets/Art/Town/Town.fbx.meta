@@ -27,6 +27,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: M_AwningWhite
+    second: {fileID: 2100000, guid: 43a66943df8c7ea46b9ccaa0abe3a278, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: M_Beer
     second: {fileID: 2100000, guid: 4851692b0fed08144951613dd9127ccc, type: 2}
   - first:
@@ -137,6 +142,21 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: M_DoorBlue
+    second: {fileID: 2100000, guid: 572241e190f40694eb418fb1e4ab4207, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_DoorGreen
+    second: {fileID: 2100000, guid: 26c71e3ecfbe05147b706e6eb58ea49e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_DoorRed
+    second: {fileID: 2100000, guid: 40a8cc2f13bdf444f95d3981aba3ffba, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: M_EnamelGreen
     second: {fileID: 2100000, guid: 01331bf52f185b74a956113a5f3b4083, type: 2}
   - first:
@@ -144,6 +164,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: M_Felt
     second: {fileID: 2100000, guid: edc3a253f2305c7479ffc97fbba8fc06, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Flower
+    second: {fileID: 2100000, guid: 71d624e29dc266a4da24e8c467b3a155, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_FlowerYellow
+    second: {fileID: 2100000, guid: 9c40729537aecde40bcb494a97625a50, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -194,6 +224,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: M_Metal
     second: {fileID: 2100000, guid: 3c492da653eeaac44896e9dbddd12656, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_MetalLight
+    second: {fileID: 2100000, guid: da3960b96bb679d45a2d0b7708c5ef77, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -269,6 +304,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: M_RoofSlate
     second: {fileID: 2100000, guid: 83be51568949e6f4991ac6c133d33394, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_RoofTar
+    second: {fileID: 2100000, guid: e703645c2575950448b70f250f9022ce, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

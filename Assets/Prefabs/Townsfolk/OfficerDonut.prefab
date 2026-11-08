@@ -185,9 +185,9 @@ CapsuleCollider:
   m_Enabled: 1
   serializedVersion: 2
   m_Radius: 0.35000002
-  m_Height: 1.8120492
+  m_Height: 1.8120291
   m_Direction: 1
-  m_Center: {x: 0, y: 0.9060246, z: 0}
+  m_Center: {x: 0, y: 0.90601456, z: 0}
 --- !u!195 &7847151193411961410
 NavMeshAgent:
   m_ObjectHideFlags: 0
@@ -206,7 +206,7 @@ NavMeshAgent:
   m_AutoTraverseOffMeshLink: 1
   m_AutoBraking: 1
   m_AutoRepath: 1
-  m_Height: 1.8120492
+  m_Height: 1.8120291
   m_BaseOffset: 0
   m_WalkableMask: 4294967295
   m_ObstacleAvoidanceType: 2

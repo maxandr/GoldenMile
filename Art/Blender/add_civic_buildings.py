@@ -4,17 +4,20 @@
 
 Both are town modules like the houses (TownKitBuilder cuts them out of Town.fbx), but three plots
 wide (TownPlanSettings.CivicLots x 12 m): the module is 35.5 m wide and at most 22 m deep, so it
-fits a row backing onto another row. They are built procedurally from boxes, laid out like the
-north houses of the original street (front on the building line y = 6.45, facing -Y), beside
-the street at x = 80 (Hospital) and x = 125 (Prison), under the folder empty `Civic`:
-- `Hospital`: three-storey white block with a taller middle, a glowing red cross, a canopy over
-  glass doors with a HOSPITAL sign, an EMERGENCY entrance on the left wing, roof units;
-- `Prison`: a 5 m concrete wall with razor wire round a yard and a grey cell block with barred
-  slots, two guard towers at the front corners with searchlights, a barred gate and a COUNTY JAIL
-  sign over it.
+fits a row backing onto another row. They are built procedurally, laid out like the north houses
+of the original street (front on the building line y = 6.45, facing -Y), beside the street at
+x = 80 (Hospital) and x = 125 (Prison), under the folder empty `Civic`, in the GoldenMile look of
+restyle_buildings.py (toon.py primitives: soft bevels, chunky frames, sills and cornices):
+- `Hospital`: three-storey white block with a taller middle, a glowing red cross, a canopy on
+  round columns over glass doors with a HOSPITAL sign, an EMERGENCY entrance on the left wing,
+  roof units;
+- `Prison`: a 5 m wall of concrete panels and piers with razor wire round a yard and a grey cell
+  block with barred windows, two guard towers at the front corners with searchlights, a barred
+  gate and a COUNTY JAIL sign over it.
 Each building is one mesh (its lights are LIGHT_* empties under it, its markers plain empties:
-`Hospital_Entrance`, `Prison_Gate`, on the sidewalk in front of the door). Runs mesh_cleanup on
-both, adds their materials and lights to Assets/Art/Town/Town_palette.json and saves the .blend.
+`Hospital_Entrance`, `Prison_Gate`, on the sidewalk in front of the door) plus a plain-box
+`<name>_Collider` child that TownKitBuilder uses as its collider. Adds their materials and lights
+to Assets/Art/Town/Town_palette.json and saves the .blend.
 Then export with export_town_fbx.py and run GoldenMile > Build Town Scene.
 """
 import json
@@ -22,12 +25,13 @@ import math
 import os
 import sys
 
-import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import mesh_cleanup  # noqa: E402
+import bmesh  # noqa: E402
+import restyle_buildings as rb  # noqa: E402
+import toon  # noqa: E402
 
 BUILDING_LINE = 6.45
 WIDTH = 35.5
@@ -36,14 +40,14 @@ PALETTE = os.path.join(os.path.dirname(bpy.data.filepath), "..", "..", "Assets",
 
 # name: (sRGB colour, smoothness, emission strength). Emission colour = the colour.
 NEW_MATERIALS = {
-    "M_PlasterWhite": ((0.86, 0.85, 0.81), 0.2, 0.0),
-    "M_PlasterBlue": ((0.36, 0.52, 0.66), 0.25, 0.0),
+    "M_PlasterWhite": ((0.92, 0.88, 0.8), 0.2, 0.0),
+    "M_PlasterBlue": ((0.3, 0.5, 0.72), 0.3, 0.0),
     "M_CrossRed": ((0.95, 0.08, 0.1), 0.6, 4.0),
     "M_WindowCold": ((0.78, 0.9, 1.0), 0.8, 2.0),
-    "M_Concrete": ((0.56, 0.56, 0.54), 0.1, 0.0),
-    "M_ConcreteDark": ((0.36, 0.37, 0.38), 0.1, 0.0),
-    "M_RoofSlate": ((0.2, 0.21, 0.25), 0.3, 0.0),
-    "M_PrisonStripe": ((0.85, 0.45, 0.1), 0.3, 0.0),
+    "M_Concrete": ((0.6, 0.58, 0.55), 0.1, 0.0),
+    "M_ConcreteDark": ((0.36, 0.37, 0.4), 0.1, 0.0),
+    "M_RoofSlate": ((0.22, 0.23, 0.3), 0.3, 0.0),
+    "M_PrisonStripe": ((0.92, 0.5, 0.12), 0.3, 0.0),
 }
 # name: (sRGB colour, range, intensity), in the palette's units.
 NEW_LIGHTS = {
@@ -81,49 +85,33 @@ def material(name):
 
 
 class Builder:
-    """Boxes and other closed solids into one mesh, UVs in metres (planar per face, like the town)."""
+    """Soft-bevelled solids into one toon.Part; `solid` boxes also go into the collider."""
 
     def __init__(self):
-        self.bm = bmesh.new()
-        self.uv = self.bm.loops.layers.uv.new("UVMap")
-        self.mats = []
-
-    def mat_index(self, name):
-        if name not in self.mats:
-            self.mats.append(name)
-        return self.mats.index(name)
+        self.p = toon.Part()
+        self.col = []
 
     def face(self, pts, mat):
-        vs = [self.bm.verts.new(p) for p in pts]
-        f = self.bm.faces.new(vs)
-        f.material_index = self.mat_index(mat)
-        f.normal_update()
-        n = f.normal
-        t = Vector((1, 0, 0)) if abs(n.z) > 0.5 else Vector((0, 0, 1)).cross(n).normalized()
-        for loop in f.loops:
-            p = loop.vert.co
-            loop[self.uv].uv = (p.x, p.y) if abs(n.z) > 0.5 else (p.dot(t), p.z)
+        bm = self.p.bm
+        f = bm.faces.new([bm.verts.new(p) for p in pts])
+        f.material_index = self.p._mi(mat)
+        f.smooth = False
         return f
 
-    def box(self, x0, x1, y0, y1, z0, z1, mat):
-        x0, x1 = min(x0, x1), max(x0, x1)
-        y0, y1 = min(y0, y1), max(y0, y1)
-        z0, z1 = min(z0, z1), max(z0, z1)
-        P = lambda x, y, z: Vector((x, y, z))
-        self.face([P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)], mat)  # top
-        self.face([P(x0, y1, z0), P(x1, y1, z0), P(x1, y0, z0), P(x0, y0, z0)], mat)  # bottom
-        self.face([P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1)], mat)  # -Y (front)
-        self.face([P(x1, y1, z0), P(x0, y1, z0), P(x0, y1, z1), P(x1, y1, z1)], mat)  # +Y
-        self.face([P(x0, y1, z0), P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1)], mat)  # -X
-        self.face([P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), P(x1, y0, z1)], mat)  # +X
+    def box(self, x0, x1, y0, y1, z0, z1, mat, bevel=0.05, segs=1, solid=False):
+        x0, x1 = sorted((x0, x1))
+        y0, y1 = sorted((y0, y1))
+        z0, z1 = sorted((z0, z1))
+        self.p.rbox((x0, y0, z0), (x1, y1, z1), mat, bevel=bevel, segs=segs)
+        if solid:
+            self.col.append((x0, x1, y0, y1, z0, z1))
 
-    def pyramid(self, cx, cy, half, z0, apex, mat):
-        a = [Vector((cx - half, cy - half, z0)), Vector((cx + half, cy - half, z0)),
-             Vector((cx + half, cy + half, z0)), Vector((cx - half, cy + half, z0))]
-        top = Vector((cx, cy, apex))
-        for i in range(4):
-            self.face([a[i], a[(i + 1) % 4], top], mat)
-        self.face(list(reversed(a)), mat)
+    def roof(self, cx, cy, half, z0, apex, mat):
+        """A four-sided roof with a fat rounded eave (lathe with 4 segments)."""
+        self.p.lathe(toon.smooth_profile([(0, z0 - 0.12), (half * 1.41, z0 - 0.12), (half * 1.47, z0),
+                                          (half * 1.38, z0 + 0.12), (0.25, apex - 0.1), (0, apex)], steps=1),
+                     mat, seg=4, matrix=Matrix.Translation((cx, cy, 0)) @ Matrix.Rotation(math.pi / 4, 4, "Z"),
+                     smooth=False)
 
     def ring(self, centre, axis, major, minor, mat, seg=8, sides=3):
         """A coil of razor wire: a torus round `axis`."""
@@ -153,6 +141,7 @@ class Builder:
         cu.body = body
         cu.size = size
         cu.extrude = depth / 2
+        cu.bevel_depth = depth * 0.3
         cu.align_x = "CENTER"
         cu.align_y = "BOTTOM"
         ob = bpy.data.objects.new("tmp_text", cu)
@@ -172,22 +161,20 @@ class Builder:
         bpy.data.curves.remove(cu)
 
     def to_object(self, name, parent, offset):
-        bmesh.ops.remove_doubles(self.bm, verts=self.bm.verts, dist=1e-5)
-        bmesh.ops.translate(self.bm, vec=offset, verts=self.bm.verts)
         old = bpy.data.objects.get(name)
         if old is not None:
             for c in list(old.children_recursive):
                 bpy.data.objects.remove(c)
             bpy.data.objects.remove(old)
-        me = bpy.data.meshes.new(name)
-        self.bm.to_mesh(me)
-        self.bm.free()
-        for n in self.mats:
-            me.materials.append(material(n))
+        self.p.transform(Matrix.Translation(offset))
+        for n in self.p.mats:
+            material(n)
+        me = self.p.mesh(name, sharp_angle=35)
         ob = bpy.data.objects.new(name, me)
         parent.users_collection[0].objects.link(ob)
         ob.parent = parent
-        mesh_cleanup.clean(ob)
+        rb.collider(ob, self.col, Matrix.Translation(offset))
+        print(f"[civic] {name}: {len(me.polygons)} faces")
         return ob
 
 
@@ -204,74 +191,144 @@ def empty(name, parent, local, offset):
     return o
 
 
-def windows(b, x0, x1, z, h, w, y, mats, every=3.0, skip=None):
-    """A row of windows with sills on the front face y (facing -Y), lit or dark by a fixed pattern."""
+def window_row(b, s, x0, x1, z, h, w, y=0.0, every=3.0, skip=None):
+    """A row of framed windows (restyle_buildings.window) on the front face y."""
     n = int((x1 - x0) // every)
     start = (x0 + x1) / 2 - (n - 1) * every / 2
     for i in range(n):
         cx = start + i * every
         if skip and skip(cx):
             continue
-        mat = mats[(i * 7 + int(z * 3)) % len(mats)]
-        b.box(cx - w / 2, cx + w / 2, y - 0.05, y + 0.02, z, z + h, mat)
-        b.box(cx - w / 2 - 0.1, cx + w / 2 + 0.1, y - 0.18, y + 0.02, z - 0.12, z, "M_Stone")
+        rb.window(b.p, s, cx, z, w=w, h=h, m=Matrix.Translation((0, y, 0)))
+
+
+def cornice(b, x0, x1, y, z, mat, depth=0.35):
+    """Brackets under a fat crown, on the front face y at height z (crown top)."""
+    n = max(4, round((x1 - x0) / 0.7))
+    for i in range(n + 1):
+        x = x0 + 0.15 + (x1 - x0 - 0.3) * i / n
+        rb.prism(b.p, x - 0.09, x + 0.09, [(y - 0.08, z - 0.2), (y - 0.08, z - 0.5), (y - 0.18, z - 0.38),
+                                           (y - depth + 0.05, z - 0.2)], mat)
 
 
 def hospital(folder, cx):
     b = Builder()
+    s = rb.Style("Hospital", "M_PlasterWhite")
+    s.frame, s.glass, s.curtain, s.keystone = "M_PlasterBlue", "M_WindowCold", "M_AwningWhite", False
+    s.lit = 0.7
     D = 20.0  # depth
     # Wings (12 m, three floors) and the taller middle block.
-    b.box(-HALF, HALF, 0, D, 0, 12, "M_PlasterWhite")
-    b.box(-6, 6, -0.4, D - 4, 0, 15.5, "M_PlasterWhite")
-    b.box(-HALF, HALF, -0.05, D + 0.05, 0, 0.7, "M_Stone")  # plinth
-    # Blue bands under each upper floor and the parapets.
+    b.box(-HALF, HALF, 0, D, 0, 12, "M_PlasterWhite", bevel=0.1, solid=True)
+    b.box(-6, 6, -0.4, D - 4, 0, 15.5, "M_PlasterWhite", bevel=0.1, solid=True)
+    rb.plinth_blocks(b.p, s, -HALF, -6.0, [-15.2], 3.0)
+    rb.plinth_blocks(b.p, s, 6.0, HALF, [], 0)
+    b.box(-HALF - 0.05, HALF + 0.05, -0.06, D + 0.05, 0, 0.12, "M_Stone", bevel=0.03)
+    # Pilasters at the wing corners and where the wings meet the middle.
+    for x in (-HALF + 0.35, -6.35, 6.35, HALF - 0.35):
+        b.box(x - 0.4, x + 0.4, -0.18, 0.2, 0.6, 11.6, "M_PlasterWhite", bevel=0.08)
+        b.box(x - 0.5, x + 0.5, -0.26, 0.2, 0.0, 0.7, "M_Stone", bevel=0.06)
+    # Blue bands under each upper floor, a cornice on brackets and the parapets.
     for z in (3.9, 7.9):
-        b.box(-HALF - 0.05, -6, -0.1, D + 0.05, z, z + 0.35, "M_PlasterBlue")
-        b.box(6, HALF + 0.05, -0.1, D + 0.05, z, z + 0.35, "M_PlasterBlue")
-    b.box(-HALF - 0.1, HALF + 0.1, -0.15, D + 0.1, 11.6, 12.3, "M_PlasterBlue")
-    b.box(-6.1, 6.1, -0.55, D - 3.9, 15.1, 15.9, "M_PlasterBlue")
+        for x0, x1 in ((-HALF - 0.05, -6), (6, HALF + 0.05)):
+            b.box(x0, x1, -0.24, D + 0.05, z, z + 0.35, "M_PlasterBlue", bevel=0.08, segs=2)
+    for x0, x1 in ((-HALF, -6.3), (6.3, HALF)):
+        cornice(b, x0, x1, 0.0, 11.75, "M_PlasterBlue")
+    b.box(-HALF - 0.15, HALF + 0.15, -0.4, D + 0.15, 11.6, 11.95, "M_PlasterBlue", bevel=0.1, segs=2)
+    b.box(-HALF, HALF, -0.05, D, 11.95, 12.6, "M_PlasterWhite", bevel=0.08)
+    b.box(-HALF - 0.08, HALF + 0.08, -0.13, D + 0.08, 12.6, 12.75, "M_PlasterBlue", bevel=0.05)
+    cornice(b, -6.0, 6.0, -0.4, 15.25, "M_PlasterBlue")
+    b.box(-6.15, 6.15, -0.8, D - 3.85, 15.1, 15.45, "M_PlasterBlue", bevel=0.1, segs=2)
+    b.box(-6.0, 6.0, -0.45, D - 4.0, 15.45, 16.0, "M_PlasterWhite", bevel=0.08)
+    b.box(-6.08, 6.08, -0.53, D - 3.92, 16.0, 16.15, "M_PlasterBlue", bevel=0.05)
     # Front windows: three floors on the wings, two upper ones on the middle.
-    lit = ["M_WindowCold", "M_WindowCold", "M_WindowDim"]
     for z in (1.4, 5.0, 9.0):
-        windows(b, -HALF + 0.8, -6.3, z, 1.8, 1.6, 0, lit, skip=(lambda x: x < -13.5) if z < 2 else None)
-        windows(b, 6.3, HALF - 0.8, z, 1.8, 1.6, 0, lit)
+        window_row(b, s, -HALF + 0.8, -6.3, z, 1.8, 1.6, skip=(lambda x: x < -13.0) if z < 2 else None)
+        window_row(b, s, 6.3, HALF - 0.8, z, 1.8, 1.6)
     for z in (5.0, 9.0):
-        windows(b, -5.5, 5.5, z, 1.8, 1.4, -0.4, lit, every=2.6)
+        window_row(b, s, -5.5, 5.5, z, 1.8, 1.4, y=-0.4, every=2.6)
     # Side windows (the ends of the wings, seen from the street at an angle).
     for z in (1.4, 5.0, 9.0):
         for i in range(5):
             y = 2.5 + i * 3.6
-            for sx in (-1, 1):
-                x = sx * (HALF + 0.03)
-                b.box(x - 0.05, x + 0.05, y - 0.8, y + 0.8, z, z + 1.8, lit[(i + int(z)) % 3])
-    # Red cross on the middle block.
+            rb.window(b.p, s, y, z, w=1.6, h=1.8, m=rb.T(HALF, 0, 0) @ rb.rz(90), simple=True)
+            rb.window(b.p, s, -y, z, w=1.6, h=1.8, m=rb.T(-HALF, 0, 0) @ rb.rz(-90), simple=True)
+    # Red cross on the middle block, on a round white disc.
     cz, cyf = 13.3, -0.45
-    b.box(-0.45, 0.45, cyf - 0.15, cyf, cz - 1.4, cz + 1.4, "M_CrossRed")
-    b.box(-1.4, 1.4, cyf - 0.15, cyf, cz - 0.45, cz + 0.45, "M_CrossRed")
-    # Main entrance: glass doors, a canopy on two posts, the sign on its front.
-    b.box(-2.6, 2.6, -0.45, -0.38, 0.7, 3.5, "M_Glass")
-    b.box(-2.8, 2.8, -0.5, -0.38, 3.5, 3.7, "M_Metal")
-    b.box(-0.05, 0.05, -0.5, -0.44, 0.7, 3.5, "M_Metal")
-    b.box(-4.5, 4.5, -2.0, -0.4, 3.9, 4.25, "M_PlasterBlue")
-    for sx in (-4.1, 4.1):
-        b.box(sx - 0.12, sx + 0.12, -1.85, -1.6, 0, 3.9, "M_Metal")
-    b.text("HOSPITAL", 0.42, 0, -2.0, 3.95, "M_NeonWhite")
-    b.box(-1.6, 1.6, -0.55, -0.4, 0.0, 0.7, "M_Stone")  # step up to the plinth
-    # Emergency entrance on the left wing: wide door, red sign above.
-    b.box(-16.6, -13.8, -0.08, 0.02, 0.0, 3.2, "M_Metal")
-    b.box(-17.4, -13.0, -0.25, 0.0, 3.2, 3.85, "M_PlasterBlue")
-    b.text("EMERGENCY", 0.36, -15.2, -0.25, 3.33, "M_CrossRed")
-    # Roof: air-conditioning units and a helipad-like H on the middle.
-    for (x, y) in ((-12, 6), (-12, 12), (11, 8), (13, 14)):
-        b.box(x - 1.3, x + 1.3, y - 1, y + 1, 12, 13.3, "M_Metal")
-    b.box(-3.5, 3.5, 3, 11, 15.5, 15.55, "M_ConcreteDark")
+    b.p.lathe([(0, 0), (1.85, 0), (1.95, 0.08), (1.85, 0.16), (0, 0.16)], "M_PlasterWhite", seg=24,
+              matrix=rb.T(0, cyf + 0.02, cz) @ Matrix.Rotation(math.pi / 2, 4, "X"))
+    b.box(-0.45, 0.45, cyf - 0.36, cyf - 0.1, cz - 1.4, cz + 1.4, "M_CrossRed", bevel=0.1, segs=2)
+    b.box(-1.4, 1.4, cyf - 0.36, cyf - 0.1, cz - 0.45, cz + 0.45, "M_CrossRed", bevel=0.1, segs=2)
+    # Main entrance: glass doors, a canopy on two round columns, the sign on its front.
+    b.box(-2.6, 2.6, -0.47, -0.38, 0.7, 3.5, "M_WindowCold", bevel=0)
+    for x in (-2.65, -0.05, 2.55):
+        b.box(x, x + 0.1, -0.56, -0.38, 0.7, 3.5, "M_Metal", bevel=0.02)
+    b.box(-2.8, 2.8, -0.58, -0.38, 3.45, 3.7, "M_Metal", bevel=0.03)
+    for x in (-1.35, 1.35):
+        b.box(x - 0.04, x + 0.04, -0.58, -0.38, 0.7, 3.45, "M_Metal", bevel=0.01)
+    b.box(-4.6, 4.6, -2.1, -0.4, 3.85, 4.3, "M_PlasterBlue", bevel=0.15, segs=2)
+    b.box(-4.4, 4.4, -1.95, -0.4, 3.75, 3.86, "M_PlasterWhite", bevel=0.03)
+    for sx in (-4.0, 4.0):
+        b.p.lathe(toon.smooth_profile([(0, 0.0), (0.32, 0.0), (0.32, 0.18), (0.2, 0.26), (0.18, 3.5),
+                                       (0.26, 3.6), (0.3, 3.75), (0, 3.75)], steps=1), "M_PlasterWhite", seg=12,
+                  matrix=rb.T(sx, -1.72, 0))
+        b.col.append((sx - 0.3, sx + 0.3, -2.02, -1.42, 0.0, 3.8))
+    b.text("HOSPITAL", 0.46, 0, -2.12, 3.92, "M_NeonWhite")
+    b.box(-1.8, 1.8, -0.75, -0.4, 0.0, 0.7, "M_Stone", bevel=0.05, solid=True)  # steps up to the plinth
+    b.box(-2.1, 2.1, -1.1, -0.4, 0.0, 0.45, "M_Stone", bevel=0.05, solid=True)
+    b.box(-2.4, 2.4, -1.45, -0.4, 0.0, 0.25, "M_Stone", bevel=0.05, solid=True)
+    # Emergency entrance on the left wing: wide door, red sign on a hood above.
+    b.box(-16.6, -13.8, -0.1, 0.02, 0.0, 3.2, "M_MetalLight", bevel=0.03)
+    b.box(-15.24, -15.16, -0.14, -0.08, 0.1, 3.1, "M_Metal", bevel=0)
+    for x in (-16.2, -14.2):
+        b.box(x - 0.35, x + 0.35, -0.16, -0.09, 1.7, 2.6, "M_WindowCold", bevel=0.02)
+    b.box(-17.5, -12.9, -1.2, 0.0, 3.25, 3.95, "M_PlasterBlue", bevel=0.12, segs=2)
+    b.text("EMERGENCY", 0.38, -15.2, -1.22, 3.38, "M_CrossRed")
+    # Roof: air-conditioning units, vents and a helipad-like H on the middle.
+    for (x, y) in ((-12, 6), (-12, 12), (11, 8), (13, 14), (-9, 15), (15, 4)):
+        rb.roof_unit(b.p, x, y, 12.6)
+    b.box(-3.5, 3.5, 3, 11, 16.0, 16.06, "M_ConcreteDark", bevel=0)
+    b.box(-1.6, -1.1, 5.0, 9.0, 16.05, 16.09, "M_AwningWhite", bevel=0)
+    b.box(1.1, 1.6, 5.0, 9.0, 16.05, 16.09, "M_AwningWhite", bevel=0)
+    b.box(-1.1, 1.1, 6.75, 7.25, 16.05, 16.09, "M_AwningWhite", bevel=0)
     off = Vector((cx, BUILDING_LINE, 0))
     ob = b.to_object("Hospital", folder, off)
     empty("LIGHT_Hospital_canopy", ob, (0, -1.4, 3.6), off)
     empty("LIGHT_Hospital_cross", ob, (0, -1.6, 13.3), off)
     empty("LIGHT_Hospital_emergency", ob, (-15.2, -1.0, 3.0), off)
-    empty("Hospital_Entrance", ob, (0, -1.2, 0.15), off)
+    empty("Hospital_Entrance", ob, (0, -1.6, 0.15), off)
     return ob
+
+
+def wall_run(b, a, c, H, t, outward):
+    """A prison wall from a to c (on the ground), thickness t towards `outward`'s opposite:
+    concrete panels between piers, a dark base and an orange stripe on the outer face."""
+    a, c = Vector(a), Vector(c)
+    d = c - a
+    L = d.length
+    u = d / L
+    n = max(1, round(L / 3.2))
+    for i in range(n + 1):
+        p = a + u * (L * i / n)
+        lo = p - Vector((0.35, 0.35, 0)) - Vector(outward) * 0.12
+        hi = p + Vector((0.35, 0.35, 0)) - Vector(outward) * 0.12
+        b.box(lo.x, hi.x, lo.y, hi.y, 0.0, H + 0.25, "M_ConcreteDark", bevel=0.08)
+        b.box(lo.x - 0.06, hi.x + 0.06, lo.y - 0.06, hi.y + 0.06, H + 0.25, H + 0.4, "M_Concrete", bevel=0.05)
+    across = Vector((-u.y, u.x, 0))
+    for i in range(n):
+        p0 = a + u * (L * i / n + 0.38)
+        p1 = a + u * (L * (i + 1) / n - 0.38)
+        q0 = p0 - across * (t / 2)
+        q1 = p1 + across * (t / 2)
+        b.box(q0.x, q1.x, q0.y, q1.y, 0.0, H, "M_Concrete", bevel=0.06)
+        o = Vector(outward) * (t / 2 + 0.04)
+        r0, r1 = (p0 + o), (p1 + o)
+        lo = Vector((min(r0.x, r1.x), min(r0.y, r1.y), 0))
+        hi = Vector((max(r0.x, r1.x), max(r0.y, r1.y), 0))
+        b.box(lo.x - 0.05, hi.x + 0.05, lo.y - 0.05, hi.y + 0.05, 0.0, 0.8, "M_ConcreteDark", bevel=0.04)
+        b.box(lo.x - 0.04, hi.x + 0.04, lo.y - 0.04, hi.y + 0.04, H - 0.9, H - 0.6, "M_PrisonStripe", bevel=0.03)
+    q0 = a - across * (t / 2)
+    q1 = c + across * (t / 2)
+    b.col.append((min(q0.x, q1.x), max(q0.x, q1.x), min(q0.y, q1.y), max(q0.y, q1.y), 0.0, H + 0.4))
 
 
 def prison(folder, cx):
@@ -279,48 +336,60 @@ def prison(folder, cx):
     D, H = 22.0, 5.0  # depth, wall height
     gate = 3.5        # half width of the gate opening
     t = 0.6           # wall thickness
-    # Perimeter wall round the yard, with a dark base and an orange warning stripe near the top.
-    b.box(-HALF, -gate, 0, t, 0, H, "M_Concrete")
-    b.box(gate, HALF, 0, t, 0, H, "M_Concrete")
-    b.box(-HALF, -HALF + t, 0, D, 0, H, "M_Concrete")
-    b.box(HALF - t, HALF, 0, D, 0, H, "M_Concrete")
-    b.box(-HALF, HALF, D - t, D, 0, H, "M_Concrete")
-    for (x0, x1) in ((-HALF, -gate), (gate, HALF)):
-        b.box(x0, x1, -0.05, t + 0.05, 0, 0.8, "M_ConcreteDark")
-        b.box(x0, x1, -0.04, t + 0.04, H - 0.9, H - 0.6, "M_PrisonStripe")
+    yw = t / 2
+    # Perimeter wall round the yard.
+    wall_run(b, (-HALF + yw, yw, 0), (-gate - 0.5, yw, 0), H, t, (0, -1, 0))
+    wall_run(b, (gate + 0.5, yw, 0), (HALF - yw, yw, 0), H, t, (0, -1, 0))
+    wall_run(b, (-HALF + yw, yw, 0), (-HALF + yw, D - yw, 0), H, t, (-1, 0, 0))
+    wall_run(b, (HALF - yw, yw, 0), (HALF - yw, D - yw, 0), H, t, (1, 0, 0))
+    wall_run(b, (-HALF + yw, D - yw, 0), (HALF - yw, D - yw, 0), H, t, (0, 1, 0))
+
     # Razor wire on the wall: brackets and coils.
     def wire(a, c):
         d = c - a
         n = max(1, int(d.length / 0.45))
         for i in range(n + 1):
             p = a + d * (i / n)
-            b.ring(p + Vector((0, 0, H + 0.35)), d, 0.3, 0.025, "M_Metal")
+            b.ring(p + Vector((0, 0, H + 0.75)), d, 0.3, 0.025, "M_Metal")
         for i in range(0, n + 1, 6):
             p = a + d * (i / n)
-            b.box(p.x - 0.04, p.x + 0.04, p.y - 0.04, p.y + 0.04, H, H + 0.7, "M_Metal")
-    yw = t / 2
-    wire(Vector((-HALF + 2.4, yw, 0)), Vector((-gate - 0.2, yw, 0)))
-    wire(Vector((gate + 0.2, yw, 0)), Vector((HALF - 2.4, yw, 0)))
+            b.box(p.x - 0.04, p.x + 0.04, p.y - 0.04, p.y + 0.04, H + 0.4, H + 1.1, "M_Metal", bevel=0)
+    wire(Vector((-HALF + 2.4, yw, 0)), Vector((-gate - 0.7, yw, 0)))
+    wire(Vector((gate + 0.7, yw, 0)), Vector((HALF - 2.4, yw, 0)))
     wire(Vector((-HALF + yw, 2.4, 0)), Vector((-HALF + yw, D - yw, 0)))
     wire(Vector((HALF - yw, 2.4, 0)), Vector((HALF - yw, D - yw, 0)))
     wire(Vector((-HALF + yw, D - yw, 0)), Vector((HALF - yw, D - yw, 0)))
-    # Gate: posts, a header with the sign, vertical bars and two cross rails.
-    b.box(-gate - 0.5, -gate, -0.3, t + 0.3, 0, H + 1.6, "M_ConcreteDark")
-    b.box(gate, gate + 0.5, -0.3, t + 0.3, 0, H + 1.6, "M_ConcreteDark")
-    b.box(-gate - 0.5, gate + 0.5, -0.3, t + 0.3, H, H + 1.6, "M_ConcreteDark")
-    b.text("COUNTY JAIL", 0.7, 0, -0.3, H + 0.45, "M_NeonWhite", depth=0.08)
-    x = -gate + 0.1
+    # Gate: chunky posts with caps, a header with the sign, round bars and cross rails.
+    for x0, x1 in ((-gate - 0.7, -gate), (gate, gate + 0.7)):
+        b.box(x0, x1, -0.35, t + 0.35, 0, H + 1.6, "M_ConcreteDark", bevel=0.1, segs=2, solid=True)
+        b.box(x0 - 0.1, x1 + 0.1, -0.45, t + 0.45, H + 1.6, H + 1.85, "M_Concrete", bevel=0.08, segs=2)
+        b.box(x0 - 0.06, x1 + 0.06, -0.41, t + 0.41, 0.0, 0.6, "M_Concrete", bevel=0.06)
+    b.box(-gate - 0.2, gate + 0.2, -0.35, t + 0.35, H, H + 1.6, "M_ConcreteDark", bevel=0.1, segs=2)
+    b.box(-gate + 0.1, gate - 0.1, -0.42, -0.3, H + 0.25, H + 1.35, "M_Metal", bevel=0.05)
+    b.text("COUNTY JAIL", 0.7, 0, -0.42, H + 0.45, "M_NeonWhite", depth=0.08)
+    x = -gate + 0.15
     while x < gate:
-        b.box(x - 0.05, x + 0.05, 0.25, 0.35, 0, H, "M_Metal")
+        b.p.cyl((x, 0.3, 0.0), (x, 0.3, H), 0.05, "M_Metal", seg=6)
+        b.p.lathe([(0, H), (0.08, H), (0, H + 0.2)], "M_Metal", seg=6, matrix=rb.T(x, 0.3, 0))
         x += 0.3
     for z in (0.3, 2.5, H - 0.3):
-        b.box(-gate, gate, 0.22, 0.38, z - 0.1, z + 0.1, "M_Metal")
+        b.box(-gate, gate, 0.2, 0.4, z - 0.1, z + 0.1, "M_Metal", bevel=0.03)
+    b.col.append((-gate, gate, 0.2, 0.4, 0.0, H))
     # Yard floor and the cell block behind it.
-    b.box(-HALF + t, HALF - t, t, D - t, 0, 0.17, "M_ConcreteDark")
-    b.box(-13.5, 13.5, 7, D - 2.5, 0, 11, "M_Concrete")
-    b.box(-13.7, 13.7, 6.8, D - 2.3, 10.6, 11.4, "M_ConcreteDark")
-    b.box(-13.6, 13.6, 6.9, D - 2.4, 0, 0.8, "M_ConcreteDark")
-    b.box(-1.8, 1.8, 6.85, 7, 0, 3.0, "M_Metal")  # cell block door
+    b.box(-HALF + t, HALF - t, t, D - t, 0, 0.17, "M_ConcreteDark", bevel=0.02)
+    b.box(-13.5, 13.5, 7, D - 2.5, 0, 11, "M_Concrete", bevel=0.12, solid=True)
+    cornice(b, -13.5, 13.5, 7.0, 11.0, "M_ConcreteDark", depth=0.4)
+    b.box(-13.7, 13.7, 6.6, D - 2.3, 10.8, 11.5, "M_ConcreteDark", bevel=0.1, segs=2)
+    b.box(-13.6, 13.6, 6.9, D - 2.4, 0, 0.8, "M_ConcreteDark", bevel=0.06)
+    for z in (3.9, 7.4):
+        b.box(-13.6, 13.6, 6.85, D - 2.4, z, z + 0.25, "M_ConcreteDark", bevel=0.06)
+    for x in (-13.35, 13.35):
+        b.box(x - 0.35, x + 0.35, 6.8, 7.3, 0.0, 10.8, "M_ConcreteDark", bevel=0.08)
+    # Cell block door: steel with rivets under a hood.
+    b.box(-1.8, 1.8, 6.82, 7.02, 0, 3.0, "M_Metal", bevel=0.04)
+    for x in (-1.0, 0.0, 1.0):
+        b.box(x - 0.42, x + 0.42, 6.78, 6.84, 0.25, 2.75, "M_MetalLight", bevel=0.02)
+    b.box(-2.3, 2.3, 6.1, 7.05, 3.05, 3.4, "M_ConcreteDark", bevel=0.1, segs=2)
     for z in (1.6, 5.2, 8.6):
         n = 12
         for i in range(n):
@@ -328,27 +397,40 @@ def prison(folder, cx):
             if z < 3 and abs(wx) < 2.6:
                 continue
             mat = "M_Window" if (i * 5 + int(z)) % 4 == 0 else "M_WindowDim"
-            b.box(wx - 0.3, wx + 0.3, 6.92, 7.0, z, z + 1.3, mat)
+            b.box(wx - 0.3, wx + 0.3, 6.95, 7.03, z, z + 1.3, mat, bevel=0)
+            b.box(wx - 0.42, wx + 0.42, 6.75, 7.02, z - 0.16, z - 0.02, "M_ConcreteDark", bevel=0.04)
+            b.box(wx - 0.4, wx + 0.4, 6.82, 7.02, z + 1.32, z + 1.5, "M_ConcreteDark", bevel=0.04)
             for bx in (-0.15, 0.0, 0.15):
-                b.box(wx + bx - 0.025, wx + bx + 0.025, 6.86, 6.92, z, z + 1.3, "M_Metal")
-    # Guard towers on the front corners: a column, a glazed cab with a walkway and a pyramid roof.
+                b.p.cyl((wx + bx, 6.9, z), (wx + bx, 6.9, z + 1.3), 0.03, "M_Metal", seg=5)
+    # Guard towers on the front corners: a column, a glazed cab with a walkway and a roof.
     for sx in (-1, 1):
         tx, ty = sx * (HALF - 1.4), 1.4
-        b.box(tx - 1.2, tx + 1.2, ty - 1.2, ty + 1.2, 0, 8, "M_Concrete")
-        b.box(tx - 1.9, tx + 1.9, ty - 1.9, ty + 1.9, 8, 8.25, "M_ConcreteDark")
-        b.box(tx - 1.9, tx + 1.9, ty - 1.9, ty - 1.82, 8.25, 9.2, "M_Metal")  # railing
-        b.box(tx - 1.5, tx + 1.5, ty - 1.5, ty + 1.5, 8.25, 9.0, "M_Concrete")
-        b.box(tx - 1.45, tx + 1.45, ty - 1.45, ty + 1.45, 9.0, 10.3, "M_WindowDim")
+        b.box(tx - 1.2, tx + 1.2, ty - 1.2, ty + 1.2, 0, 8, "M_Concrete", bevel=0.12, solid=True)
+        b.box(tx - 1.35, tx + 1.35, ty - 1.35, ty + 1.35, 0, 0.9, "M_ConcreteDark", bevel=0.08)
+        for z in (2.5, 5.0):
+            b.box(tx - 1.26, tx + 1.26, ty - 1.26, ty + 1.26, z, z + 0.2, "M_ConcreteDark", bevel=0.05)
+        b.box(tx - 1.9, tx + 1.9, ty - 1.9, ty + 1.9, 7.85, 8.25, "M_ConcreteDark", bevel=0.1, segs=2)
+        for (a, c) in (((-1.85, -1.85), (1.85, -1.85)), ((1.85, -1.85), (1.85, 1.85)),
+                       ((1.85, 1.85), (-1.85, 1.85)), ((-1.85, 1.85), (-1.85, -1.85))):
+            b.p.cyl((tx + a[0], ty + a[1], 9.2), (tx + c[0], ty + c[1], 9.2), 0.04, "M_Metal", seg=6)
+            b.p.cyl((tx + a[0], ty + a[1], 8.7), (tx + c[0], ty + c[1], 8.7), 0.025, "M_Metal", seg=5)
+            for k in range(5):
+                f = k / 5
+                px, py = a[0] + (c[0] - a[0]) * f, a[1] + (c[1] - a[1]) * f
+                b.p.cyl((tx + px, ty + py, 8.25), (tx + px, ty + py, 9.2), 0.025, "M_Metal", seg=4)
+        b.box(tx - 1.5, tx + 1.5, ty - 1.5, ty + 1.5, 8.25, 9.0, "M_Concrete", bevel=0.08)
+        b.box(tx - 1.42, tx + 1.42, ty - 1.42, ty + 1.42, 9.0, 10.3, "M_WindowDim", bevel=0)
         for (px, py) in ((-1.45, -1.45), (1.45, -1.45), (-1.45, 1.45), (1.45, 1.45)):
-            b.box(tx + px - 0.1, tx + px + 0.1, ty + py - 0.1, ty + py + 0.1, 9.0, 10.3, "M_Concrete")
-        b.box(tx - 1.7, tx + 1.7, ty - 1.7, ty + 1.7, 10.3, 10.5, "M_ConcreteDark")
-        b.pyramid(tx, ty, 1.9, 10.5, 11.8, "M_RoofSlate")
+            b.box(tx + px - 0.13, tx + px + 0.13, ty + py - 0.13, ty + py + 0.13, 9.0, 10.3, "M_Concrete", bevel=0.05)
+        b.box(tx - 1.6, tx + 1.6, ty - 1.6, ty + 1.6, 10.3, 10.5, "M_ConcreteDark", bevel=0.08)
+        b.roof(tx, ty, 1.9, 10.5, 11.8, "M_RoofSlate")
         # Searchlight on the street side of the cab.
-        b.box(tx - 0.3, tx + 0.3, ty - 1.95, ty - 1.55, 9.35, 9.85, "M_Metal")
-        b.box(tx - 0.24, tx + 0.24, ty - 2.0, ty - 1.95, 9.41, 9.79, "M_LampGlow")
+        b.p.cyl((tx, ty - 1.55, 9.6), (tx, ty - 1.98, 9.6), 0.3, "M_Metal", seg=12, bevel=0.04)
+        b.p.lathe([(0, 0), (0.25, 0), (0.25, 0.02), (0, 0.02)], "M_LampGlow", seg=12,
+                  matrix=rb.T(tx, ty - 1.98, 9.6) @ Matrix.Rotation(math.pi / 2, 4, "X"))
     # Lamp over the gate.
-    b.box(-0.4, 0.4, -0.7, -0.3, H + 1.6, H + 1.75, "M_Metal")
-    b.box(-0.3, 0.3, -0.65, -0.35, H + 1.5, H + 1.6, "M_LampGlow")
+    b.box(-0.45, 0.45, -0.75, -0.3, H + 1.85, H + 2.0, "M_Metal", bevel=0.04)
+    b.box(-0.32, 0.32, -0.7, -0.35, H + 1.7, H + 1.85, "M_LampGlow", bevel=0.03)
     off = Vector((cx, BUILDING_LINE, 0))
     ob = b.to_object("Prison", folder, off)
     empty("LIGHT_Prison_gate", ob, (0, -1.2, H + 1.2), off)

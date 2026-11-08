@@ -49,6 +49,7 @@ namespace GoldenMile.EditorTools
             var kit = LoadOrCreateKit();
             try
             {
+                UseCollisionMeshes(town.transform);
                 AddLights(town.transform, palette.lights);
                 foreach (var t in town.GetComponentsInChildren<Transform>(true)) t.gameObject.isStatic = true;
 
@@ -158,6 +159,23 @@ namespace GoldenMile.EditorTools
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
                 if (t.name == name) return t;
             return null;
+        }
+
+        /// <summary>
+        /// A building's `&lt;name&gt;_Collider` child (plain boxes from Art/Blender/restyle_buildings.py) is its
+        /// only collider: it keeps its MeshCollider and loses its renderer, and the detailed mesh above it
+        /// (sills, quoins, fire escapes) loses its own, so characters slide along flat walls and the runtime
+        /// NavMesh bakes from a few boxes.
+        /// </summary>
+        static void UseCollisionMeshes(Transform town)
+        {
+            foreach (var t in town.GetComponentsInChildren<Transform>(true))
+            {
+                if (!t.name.EndsWith("_Collider")) continue;
+                if (t.TryGetComponent(out MeshRenderer r)) UnityEngine.Object.DestroyImmediate(r);
+                if (t.TryGetComponent(out MeshFilter f)) UnityEngine.Object.DestroyImmediate(f);
+                if (t.parent != null && t.parent.TryGetComponent(out MeshCollider c)) UnityEngine.Object.DestroyImmediate(c);
+            }
         }
 
         static void AddLights(Transform town, LightDef[] defs)

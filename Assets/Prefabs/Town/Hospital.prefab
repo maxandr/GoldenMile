@@ -108,7 +108,6 @@ GameObject:
   - component: {fileID: 4350359015112242913}
   - component: {fileID: 4932663490668117302}
   - component: {fileID: 3851443730938622491}
-  - component: {fileID: 4118692059354145925}
   m_Layer: 0
   m_Name: Hospital
   m_TagString: Untagged
@@ -129,6 +128,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 1829296859203824861}
   - {fileID: 4402289248263125781}
   - {fileID: 8788280552762164385}
   - {fileID: 8560762722610241564}
@@ -171,12 +171,16 @@ MeshRenderer:
   - {fileID: 2100000, guid: b67fae8b5bf9d694fb965aeb4a40a8aa, type: 2}
   - {fileID: 2100000, guid: d72c50ea346003746a249a82c30b2d11, type: 2}
   - {fileID: 2100000, guid: c69125b1fda83a24e969037ec2669b7f, type: 2}
-  - {fileID: 2100000, guid: e1b8fe9cae25ab244ba8b5418a5d52b6, type: 2}
   - {fileID: 2100000, guid: f4cdcd9f9b8873443828de1d9a829721, type: 2}
+  - {fileID: 2100000, guid: 748d180fe1279394f8d97e61702fbcda, type: 2}
+  - {fileID: 2100000, guid: 43a66943df8c7ea46b9ccaa0abe3a278, type: 2}
+  - {fileID: 2100000, guid: 9c40729537aecde40bcb494a97625a50, type: 2}
+  - {fileID: 2100000, guid: 71d624e29dc266a4da24e8c467b3a155, type: 2}
+  - {fileID: 2100000, guid: e1b8fe9cae25ab244ba8b5418a5d52b6, type: 2}
   - {fileID: 2100000, guid: c71293ef857346d41b20b960b01984ae, type: 2}
-  - {fileID: 2100000, guid: d18f32739e50e1c49ae0e035f86cace3, type: 2}
   - {fileID: 2100000, guid: 3c492da653eeaac44896e9dbddd12656, type: 2}
   - {fileID: 2100000, guid: 0a44d29cdc81ffe44982165ee57cd215, type: 2}
+  - {fileID: 2100000, guid: da3960b96bb679d45a2d0b7708c5ef77, type: 2}
   - {fileID: 2100000, guid: 0710694da83fdbf43ac67869dbc715ff, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
@@ -201,28 +205,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!64 &4118692059354145925
-MeshCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1047897503699996831}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 5105444607536947446, guid: 9feffd89f92f26046b6b45d621223a13, type: 3}
 --- !u!1 &1323541289747478363
 GameObject:
   m_ObjectHideFlags: 0
@@ -280,12 +262,66 @@ Transform:
   m_GameObject: {fileID: 2037051226621290101}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -80, y: 0.15, z: -5.25}
+  m_LocalPosition: {x: -80, y: 0.15, z: -4.85}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 4350359015112242913}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2188738881087796772
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1829296859203824861}
+  - component: {fileID: 5231391813533994946}
+  m_Layer: 0
+  m_Name: Hospital_Collider
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 2147483647
+  m_IsActive: 1
+--- !u!4 &1829296859203824861
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2188738881087796772}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4350359015112242913}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!64 &5231391813533994946
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2188738881087796772}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 6058949911096058026, guid: 9feffd89f92f26046b6b45d621223a13, type: 3}
 --- !u!1 &4911952691138415723
 GameObject:
   m_ObjectHideFlags: 0

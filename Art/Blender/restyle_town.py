@@ -70,19 +70,24 @@ def objects(prefix):
                    (o.name == prefix or o.name.startswith(prefix + "_"))), key=lambda o: o.name)
 
 
-def swap(objs, build, label):
-    """Builds one new mesh per distinct old mesh (build(old_mesh, key_object) -> toon.Part)."""
+def swap(objs, build, label, keep_name=False):
+    """Builds one new mesh per distinct old mesh (build(old_mesh, key_object) -> toon.Part).
+    keep_name: the new mesh takes the old mesh's name (Unity code finds it by mesh name, e.g. the
+    pool items) and the original is renamed <name>_orig."""
     done, tris = {}, 0
     for o in objs:
         # The original mesh is kept (fake user, not exported) and every run builds from it.
         if "orig_mesh" not in o or o["orig_mesh"] not in bpy.data.meshes:
+            if keep_name and not o.data.name.endswith("_orig"):
+                o.data.name = o.data.name + "_orig"
             o["orig_mesh"] = o.data.name
             o.data.use_fake_user = True
         old = bpy.data.meshes[o["orig_mesh"]]
         if old.name not in done:
             part = build(old, o)
             tris = part.tris()
-            done[old.name] = part.mesh(f"{o.name}_toon")
+            name = old.name[:-5] if keep_name and old.name.endswith("_orig") else f"{o.name}_toon"
+            done[old.name] = part.mesh(name)
         o.data = done[old.name]
     for me in list(bpy.data.meshes):
         if me.users == 0:
@@ -478,6 +483,510 @@ def pool_table(old, o):
     return at_base(p, lo, hi)
 
 
+# ---------------------------------------------------------------- bar room
+def rbx(p, x0, x1, y0, y1, z0, z1, mat, bevel=0.02, segs=1, m=None):
+    p.rbox((min(x0, x1), min(y0, y1), min(z0, z1)), (max(x0, x1), max(y0, y1), max(z0, z1)), mat,
+           bevel=bevel, segs=segs, matrix=m)
+
+
+def on_wall(p, o, lo, hi):
+    """A wall item built facing -Y around (0, 0) with its base at z 0, turned to face the room
+    (it hangs on the +X or -X wall) and moved to the old mesh's footprint."""
+    world_x = (o.matrix_world @ ((lo + hi) / 2)).x
+    rot = Matrix.Rotation(-math.pi / 2 if world_x > 0 else math.pi / 2, 4, "Z")
+    p.transform(rot)
+    c = (lo + hi) / 2
+    return p.transform(Matrix.Translation((c.x, c.y, lo.z)))
+
+
+def wall_dims(lo, hi):
+    """(width along the wall, depth out of it, height) of a wall item."""
+    return hi.y - lo.y, hi.x - lo.x, hi.z - lo.z
+
+
+def bar_counter(old, o):
+    lo, hi = local_bounds(old)
+    W, H = hi.x - lo.x, hi.z - lo.z
+    y0, y1 = lo.y, hi.y  # y0 faces the room
+    p = toon.Part()
+    rbx(p, -W / 2 + 0.15, W / 2 - 0.15, y0 + 0.17, y1 - 0.08, 0.0, H - 0.1, "M_WoodDark", bevel=0.03)
+    rbx(p, -W / 2 + 0.12, W / 2 - 0.12, y0 + 0.08, y0 + 0.2, 0.0, 0.14, "M_WoodDark", bevel=0.03)
+    n = int((W - 0.3) / 0.3)
+    pw = (W - 0.3) / n
+    rnd = toon.rng(o.name)
+    for i in range(n):
+        x = -W / 2 + 0.15 + i * pw
+        rbx(p, x + 0.008, x + pw - 0.008, y0 + 0.11, y0 + 0.19, 0.14, H - 0.16,
+            "M_Wood" if rnd.random() < 0.7 else "M_WoodDark", bevel=0.025)
+    rbx(p, -W / 2 + 0.12, W / 2 - 0.12, y0 + 0.06, y0 + 0.2, H - 0.2, H - 0.1, "M_WoodDark", bevel=0.03)
+    for x in (-W / 2 + 0.15, W / 2 - 0.15):
+        rbx(p, x - 0.1, x + 0.1, y0 + 0.06, y1 - 0.05, 0.0, H - 0.1, "M_WoodDark", bevel=0.04)
+    rbx(p, -W / 2, W / 2, y0, y1, H - 0.1, H, "M_Wood", bevel=0.04, segs=2)
+    # Brass foot rail on brackets.
+    ry, rz_ = y0 + 0.0, 0.2
+    p.cyl((-W / 2 + 0.25, ry, rz_), (W / 2 - 0.25, ry, rz_), 0.028, "M_Brass", seg=10, bevel=0.012)
+    for k in range(5):
+        x = -W / 2 + 0.4 + (W - 0.8) * k / 4
+        p.cyl((x, y0 + 0.15, rz_ + 0.05), (x, ry, rz_), 0.02, "M_Brass", seg=6)
+    return p.transform(Matrix.Translation(((lo.x + hi.x) / 2, 0, lo.z)))
+
+
+def back_shelf(old, o):
+    lo, hi = local_bounds(old)
+    W = hi.x - lo.x
+    # Board heights from the old mesh (the bottles stand on their tops): the big upward faces.
+    tops = sorted({round(poly.center.z, 3) for poly in old.polygons if poly.normal.z > 0.9 and poly.area > 1.0})
+    p = toon.Part()
+    y0, y1 = lo.y, hi.y
+    # Back of vertical planks, side posts, the boards with a rounded lip, a crown on top.
+    n = int(W / 0.35)
+    for i in range(n):
+        x = lo.x + 0.1 + (W - 0.2) * i / n
+        rbx(p, x + 0.005, x + (W - 0.2) / n - 0.005, y1 - 0.07, y1, lo.z, hi.z, "M_Wood" if i % 3 else "M_WoodDark",
+            bevel=0.015)
+    for x in (lo.x, hi.x - 0.1):
+        rbx(p, x, x + 0.1, y0, y1, lo.z - 0.02, hi.z + 0.12, "M_WoodDark", bevel=0.03)
+    for zt in tops:
+        rbx(p, lo.x + 0.05, hi.x - 0.05, y0, y1 - 0.05, zt - 0.08, zt, "M_WoodDark", bevel=0.02)
+        rbx(p, lo.x + 0.05, hi.x - 0.05, y0 - 0.02, y0 + 0.04, zt - 0.1, zt + 0.02, "M_Wood", bevel=0.015)
+    rbx(p, lo.x - 0.06, hi.x + 0.06, y0 - 0.08, y1, hi.z + 0.12, hi.z + 0.22, "M_WoodDark", bevel=0.04, segs=2)
+    return p
+
+
+def back_counter(old, o):
+    lo, hi = local_bounds(old)
+    W, D, H = hi.x - lo.x, hi.y - lo.y, hi.z - lo.z
+    p = toon.Part()
+    rbx(p, lo.x + 0.04, hi.x - 0.04, lo.y + 0.05, hi.y, lo.z, hi.z - 0.06, "M_WoodDark", bevel=0.03)
+    rbx(p, lo.x, hi.x, lo.y, hi.y, hi.z - 0.07, hi.z, "M_Wood", bevel=0.03, segs=2)
+    n = max(2, round(W / 0.75))
+    dw = (W - 0.2) / n
+    for i in range(n):
+        x = lo.x + 0.1 + i * dw
+        rbx(p, x + 0.03, x + dw - 0.03, lo.y + 0.01, lo.y + 0.07, lo.z + 0.12, hi.z - 0.14, "M_Wood", bevel=0.02)
+        rbx(p, x + 0.12, x + dw - 0.12, lo.y - 0.01, lo.y + 0.02, lo.z + 0.24, hi.z - 0.26, "M_WoodDark", bevel=0.015)
+        kx = x + (dw - 0.12 if i % 2 == 0 else 0.12)
+        p.cyl((kx, lo.y + 0.02, lo.z + H * 0.6), (kx, lo.y - 0.04, lo.z + H * 0.6), 0.02, "M_Brass", seg=6)
+    return p
+
+
+def cash_register(old, o):
+    lo, hi = local_bounds(old)
+    W, D, H = hi.x - lo.x, hi.y - lo.y, hi.z - lo.z
+    c = (lo + hi) / 2
+    p = toon.Part()
+    rbx(p, -W / 2, W / 2, -D / 2, D / 2, 0.0, H * 0.3, "M_Brass", bevel=0.02)
+    rbx(p, -W / 2 + 0.03, W / 2 - 0.03, -D / 2 - 0.01, -D / 2 + 0.02, 0.03, H * 0.25, "M_Copper", bevel=0.01)
+    # Sloped key bed (towards -Y) and the display box on top.
+    sl = Matrix.Translation((0, -D / 2 + 0.02, H * 0.3)) @ Matrix.Rotation(math.radians(30), 4, "X")
+    rbx(p, -W / 2 + 0.01, W / 2 - 0.01, 0.0, D * 0.55, 0.0, 0.04, "M_Brass", bevel=0.015, m=sl)
+    for i in range(4):
+        for j in range(3):
+            kx = -W / 2 + 0.06 + (W - 0.12) * i / 3
+            ky = 0.04 + (D * 0.45) * j / 2
+            rbx(p, kx - 0.018, kx + 0.018, ky - 0.018, ky + 0.018, 0.035, 0.06, "M_Label", bevel=0.008, m=sl)
+    rbx(p, -W / 2 + 0.03, W / 2 - 0.03, 0.0, D / 2, H * 0.3, H * 0.62, "M_Brass", bevel=0.02)
+    rbx(p, -W * 0.3, W * 0.3, -D * 0.1, D * 0.3, H * 0.62, H, "M_Brass", bevel=0.02)
+    rbx(p, -W * 0.24, W * 0.24, -D * 0.12, -D * 0.08, H * 0.7, H * 0.93, "M_TV", bevel=0.008)
+    return p.transform(Matrix.Translation((c.x, c.y, lo.z)))
+
+
+def jukebox(old, o):
+    lo, hi = local_bounds(old)
+    w, d, H = wall_dims(lo, hi)
+    r = w / 2
+    body = H - r
+    p = toon.Part()
+    rbx(p, -w / 2, w / 2, -d / 2, d / 2, 0.0, body, "M_WoodDark", bevel=0.04, segs=2)
+    rbx(p, -w / 2 - 0.02, w / 2 + 0.02, -d / 2 - 0.02, d / 2 + 0.02, 0.0, 0.1, "M_Metal", bevel=0.03)
+    # Dome top: a fat cylinder across, with glowing arches on its face.
+    p.cyl((0, -d / 2, body), (0, d / 2, body), r, "M_WoodDark", seg=20, bevel=0.03)
+    face = Matrix.Rotation(math.pi / 2, 4, "X")
+    p.torus((0, 0, 0), r - 0.05, 0.035, "M_NeonOrange", seg=20, rseg=5, matrix=Matrix.Translation((0, -d / 2 - 0.01, body)) @ face)
+    p.torus((0, 0, 0), r - 0.16, 0.03, "M_NeonPink", seg=18, rseg=5, matrix=Matrix.Translation((0, -d / 2 - 0.01, body)) @ face)
+    rbx(p, -r + 0.22, r - 0.22, -d / 2 - 0.03, -d / 2 + 0.02, body - 0.05, body + 0.25, "M_Label", bevel=0.02)
+    # Side glow tubes, the record window, the selection buttons, the speaker grille.
+    for sx in (-1, 1):
+        p.cyl((sx * (w / 2 - 0.06), -d / 2 - 0.02, 0.15), (sx * (w / 2 - 0.06), -d / 2 - 0.02, body), 0.045,
+              "M_NeonWhite", seg=8, bevel=0.02)
+    rbx(p, -w / 2 + 0.16, w / 2 - 0.16, -d / 2 - 0.03, -d / 2 + 0.02, body - 0.55, body - 0.12, "M_NeonPink", bevel=0.03)
+    rbx(p, -w / 2 + 0.16, w / 2 - 0.16, -d / 2 - 0.06, -d / 2 + 0.02, body - 0.66, body - 0.58, "M_Chalk", bevel=0.02)
+    for i in range(6):
+        bx = -w / 2 + 0.22 + (w - 0.44) * i / 5
+        rbx(p, bx - 0.02, bx + 0.02, -d / 2 - 0.08, -d / 2 - 0.04, body - 0.64, body - 0.6, "M_NeonOrange", bevel=0.008)
+    rbx(p, -w / 2 + 0.14, w / 2 - 0.14, -d / 2 - 0.03, -d / 2 + 0.02, 0.15, body - 0.75, "M_Metal", bevel=0.03)
+    for k in range(6):
+        z = 0.22 + (body - 1.0) * k / 5
+        rbx(p, -w / 2 + 0.18, w / 2 - 0.18, -d / 2 - 0.05, -d / 2 - 0.02, z, z + 0.04, "M_Brass", bevel=0.01)
+    return on_wall(p, o, lo, hi)
+
+
+def tv(old, o):
+    lo, hi = local_bounds(old)
+    w, d, H = wall_dims(lo, hi)
+    p = toon.Part()
+    # Bracket shelf, a fat CRT box, the curved screen (lit) in a bezel, knobs, rabbit ears.
+    rbx(p, -w * 0.35, w * 0.35, -d / 2 + 0.1, d / 2, 0.0, 0.05, "M_Metal", bevel=0.015)
+    rbx(p, -w / 2, w / 2, -d / 2, d / 2 - 0.05, 0.05, H - 0.12, "M_LabelDark", bevel=0.08, segs=2)
+    rbx(p, -w / 2 + 0.06, w * 0.18, -d / 2 - 0.03, -d / 2 + 0.05, 0.12, H - 0.19, "M_Metal", bevel=0.05, segs=2)
+    p.blob((-w * 0.16, -d / 2 - 0.02, (H - 0.07) / 2), 0.29, "M_TV", subdiv=2, wobble=0.0,
+           scale=(1.15, 0.12, 0.85))
+    for k in range(3):
+        z = 0.2 + k * 0.14
+        p.cyl((w * 0.33, -d / 2, z), (w * 0.33, -d / 2 - 0.05, z), 0.04, "M_Brass", seg=8, bevel=0.01)
+    rbx(p, w * 0.24, w * 0.42, -d / 2 - 0.02, -d / 2 + 0.01, H * 0.62, H * 0.66, "M_Chalk", bevel=0.005)
+    for sx in (-1, 1):
+        p.cyl((0, 0, H - 0.12), (sx * 0.28, 0.05, H + 0.05), 0.012, "M_Metal", seg=5)
+    p.blob((0, 0, H - 0.1), 0.07, "M_Metal", subdiv=1, wobble=0.0, scale=(1, 1, 0.6))
+    return on_wall(p, o, lo, hi)
+
+
+PICTURE_CANVAS = ["M_Label", "M_LabelRed", "M_AwningGreen", "M_AwningBlue", "M_Purple"]
+PICTURE_FRAME = ["M_WoodDark", "M_Brass", "M_Wood"]
+
+
+def picture(old, o):
+    lo, hi = local_bounds(old)
+    w, d, H = wall_dims(lo, hi)
+    rnd = toon.rng(o.name)
+    canvas = rnd.choice(PICTURE_CANVAS)
+    frame = rnd.choice(PICTURE_FRAME)
+    p = toon.Part()
+    f = 0.06
+    rbx(p, -w / 2, w / 2, -d / 2, d / 2, 0.0, f, frame, bevel=0.02)
+    rbx(p, -w / 2, w / 2, -d / 2, d / 2, H - f, H, frame, bevel=0.02)
+    rbx(p, -w / 2, -w / 2 + f, -d / 2, d / 2, 0.0, H, frame, bevel=0.02)
+    rbx(p, w / 2 - f, w / 2, -d / 2, d / 2, 0.0, H, frame, bevel=0.02)
+    rbx(p, -w / 2 + f, w / 2 - f, -d / 2 + 0.02, d / 2, f, H - f, canvas, bevel=0.0)
+    # A simple chunky motif: clover, mountain or mug, like the concept's bottle labels.
+    motif = rnd.choice(["clover", "mountain", "mug", "dot"])
+    ink = rnd.choice([m for m in ("M_LabelDark", "M_AwningWhite", "M_Beer", "M_Felt") if m != canvas])
+    cz = H / 2
+    face = Matrix.Rotation(math.pi / 2, 4, "X")
+    s = min(w, H) * 0.22
+    yf = -d / 2 + 0.015
+    if motif == "clover":
+        for a in (90, 210, 330):
+            v = Vector((math.cos(math.radians(a)), 0, math.sin(math.radians(a)))) * s * 0.55
+            p.lathe([(0, 0), (s * 0.55, 0), (s * 0.55, 0.012), (0, 0.012)], ink, seg=12,
+                    matrix=Matrix.Translation(Vector((0, yf, cz)) + v) @ face)
+        rbx(p, -0.012, 0.012, yf - 0.012, yf, cz - s * 1.4, cz, ink, bevel=0)
+    elif motif == "mountain":
+        bm_pts = [(-s * 1.4, cz - s * 0.8), (0, cz + s), (s * 1.4, cz - s * 0.8)]
+        for x0, x1 in ((-s * 1.4, s * 1.4),):
+            p.lathe([(0, 0), (s * 0.3, 0), (s * 0.3, 0.012), (0, 0.012)], "M_Beer", seg=10,
+                    matrix=Matrix.Translation((s * 0.9, yf, cz + s * 0.8)) @ face)
+        import bmesh
+        bm = bmesh.new()
+        a = [bm.verts.new((x, yf, z)) for x, z in bm_pts]
+        b = [bm.verts.new((x, yf - 0.012, z)) for x, z in bm_pts]
+        bm.faces.new(a)
+        bm.faces.new(list(reversed(b)))
+        for i in range(3):
+            j = (i + 1) % 3
+            bm.faces.new((a[i], b[i], b[j], a[j]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        p.add(bm, ink)
+    elif motif == "mug":
+        rbx(p, -s * 0.6, s * 0.6, yf - 0.012, yf, cz - s, cz + s * 0.6, ink, bevel=0.01)
+        p.lathe([(0, 0), (s * 0.4, 0), (s * 0.4, 0.012), (0, 0.012)], "M_AwningWhite", seg=10,
+                matrix=Matrix.Translation((0, yf - 0.004, cz + s * 0.7)) @ face)
+        p.torus((s * 0.75, yf - 0.006, cz - s * 0.2), s * 0.3, 0.012, ink, seg=10, rseg=4, matrix=None)
+    else:
+        p.lathe([(0, 0), (s, 0), (s, 0.012), (0, 0.012)], ink, seg=16, matrix=Matrix.Translation((0, yf, cz)) @ face)
+    return on_wall(p, o, lo, hi)
+
+
+def coat_rack(old, o):
+    lo, hi = local_bounds(old)
+    H = hi.z - lo.z
+    c = (lo + hi) / 2
+    p = toon.Part()
+    for i in range(4):
+        a = math.radians(45 + 90 * i)
+        p.cyl((0, 0, 0.12), (math.cos(a) * 0.19, math.sin(a) * 0.19, 0.0), 0.025, "M_WoodDark", seg=6, bevel=0.01)
+    p.lathe(toon.smooth_profile([(0, 0.05), (0.06, 0.05), (0.035, 0.2), (0.03, H - 0.15), (0.045, H - 0.08),
+                                 (0.03, H - 0.02), (0, H)], steps=1), "M_WoodDark", seg=8)
+    for i in range(4):
+        a = math.radians(90 * i)
+        d = Vector((math.cos(a), math.sin(a), 0))
+        p.cyl(Vector((0, 0, H - 0.25)), Vector((0, 0, H - 0.12)) + d * 0.16, 0.014, "M_Brass", seg=5)
+    # A long coat on one hook and a hat on another, like the concept's.
+    p.blob((0.07, 0.12, H - 0.62), 0.2, "M_AwningGreen", subdiv=2, wobble=0.12, seed=3, scale=(0.9, 0.55, 2.0))
+    p.lathe(toon.smooth_profile([(0, H - 0.06), (0.14, H - 0.06), (0.15, H - 0.04), (0.09, H - 0.03),
+                                 (0.085, H + 0.05), (0, H + 0.06)], steps=1), "M_LabelDark", seg=12,
+            matrix=Matrix.Translation((-0.1, -0.05, 0)))
+    return p.transform(Matrix.Translation((c.x, c.y, lo.z)))
+
+
+def dartboard_model(old, o):
+    lo, hi = local_bounds(old)
+    w, d, H = wall_dims(lo, hi)
+    R = min(w, H) / 2
+    p = toon.Part()
+    face = Matrix.Translation((0, d / 2, H / 2)) @ Matrix.Rotation(math.pi / 2, 4, "X")
+    # A dark round cabinet with a rim (DartsBuilder paints the scoring face just in front).
+    p.lathe(toon.smooth_profile([(0, 0), (R * 0.97, 0), (R, d * 0.15), (R, d * 0.85), (R * 0.95, d),
+                                 (0, d)], steps=1), "M_LabelDark", seg=28, matrix=face)
+    p.torus((0, 0, 0), R * 0.94, 0.018, "M_Metal", seg=28, rseg=5,
+            matrix=Matrix.Translation((0, -d / 2 + 0.01, H / 2)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
+    return on_wall(p, o, lo, hi)
+
+
+def back_door(old, o):
+    lo, hi = local_bounds(old)
+    w, d, H = wall_dims(lo, hi)
+    p = toon.Part()
+    rbx(p, -w / 2, w / 2, -d / 2, d / 2, 0.0, H, "M_WoodDark", bevel=0.03)
+    n = 5
+    for i in range(n):
+        x = -w / 2 + 0.08 + (w - 0.16) * i / n
+        rbx(p, x + 0.006, x + (w - 0.16) / n - 0.006, -d / 2 - 0.03, -d / 2 + 0.01, 0.05, H - 0.08, "M_Wood", bevel=0.015)
+    for z in (0.35, H - 0.45):
+        rbx(p, -w / 2 + 0.06, w / 2 - 0.06, -d / 2 - 0.06, -d / 2 - 0.02, z, z + 0.14, "M_WoodDark", bevel=0.02)
+    face = Matrix.Rotation(math.pi / 2, 4, "X")
+    pz = H * 0.7
+    p.torus((0, 0, 0), 0.2, 0.045, "M_Brass", seg=20, rseg=6, matrix=Matrix.Translation((0, -d / 2 - 0.05, pz)) @ face)
+    p.lathe([(0, 0), (0.2, 0), (0.2, 0.02), (0, 0.02)], "M_Purple", seg=20,
+            matrix=Matrix.Translation((0, -d / 2 - 0.02, pz)) @ face)
+    p.cyl((w / 2 - 0.15, -d / 2 - 0.02, H * 0.45), (w / 2 - 0.15, -d / 2 - 0.1, H * 0.45), 0.035, "M_Brass", seg=8, bevel=0.015)
+    return on_wall(p, o, lo, hi)
+
+
+def pillar(old, o):
+    lo, hi = local_bounds(old)
+    c = (lo + hi) / 2
+    hx, hy = (hi.x - lo.x) / 2, (hi.y - lo.y) / 2
+    H = hi.z - lo.z
+    rnd = toon.rng(o.name)
+    p = toon.Part()
+    rbx(p, -hx + 0.04, hx - 0.04, -hy + 0.04, hy - 0.04, 0.0, H, "M_BrickDark", bevel=0.05)
+    rbx(p, -hx - 0.03, hx + 0.03, -hy - 0.03, hy + 0.03, 0.0, 0.5, "M_Trim", bevel=0.05, segs=2)
+    rbx(p, -hx - 0.05, hx + 0.05, -hy - 0.05, hy + 0.05, H - 0.25, H - 0.05, "M_WoodDark", bevel=0.04)
+    # Chunky bricks standing out here and there.
+    z = 0.7
+    while z < H - 0.5:
+        for _ in range(2):
+            side = rnd.randrange(4)
+            bw, bh = rnd.uniform(0.22, 0.34), 0.13
+            t = rnd.uniform(-0.15, 0.15)
+            if side == 0:
+                rbx(p, t - bw / 2, t + bw / 2, -hy, -hy + 0.06, z, z + bh, "M_BrickDark", bevel=0.025)
+            elif side == 1:
+                rbx(p, t - bw / 2, t + bw / 2, hy - 0.06, hy, z, z + bh, "M_BrickDark", bevel=0.025)
+            elif side == 2:
+                rbx(p, -hx, -hx + 0.06, t - bw / 2, t + bw / 2, z, z + bh, "M_BrickDark", bevel=0.025)
+            else:
+                rbx(p, hx - 0.06, hx, t - bw / 2, t + bw / 2, z, z + bh, "M_BrickDark", bevel=0.025)
+        z += rnd.uniform(0.35, 0.6)
+    return p.transform(Matrix.Translation((c.x, c.y, lo.z)))
+
+
+def ceiling(old, o):
+    lo, hi = local_bounds(old)
+    p = toon.Part()
+    # Boards along the room under the slab, the old cross beams (positions from the old mesh)
+    # fattened, a ridge beam, corbels where the beams meet the walls.
+    rbx(p, lo.x, hi.x, lo.y, hi.y, hi.z - 0.12, hi.z, "M_WoodDark", bevel=0.0)
+    n = int((hi.x - lo.x) / 0.32)
+    rnd = toon.rng(o.name)
+    for i in range(n):
+        x = lo.x + (hi.x - lo.x) * i / n
+        rbx(p, x + 0.008, x + (hi.x - lo.x) / n - 0.008, lo.y, hi.y, hi.z - 0.2, hi.z - 0.12,
+            "M_Wood" if rnd.random() < 0.6 else "M_WoodFloor", bevel=0.015)
+    beams = []
+    for poly in old.polygons:
+        if poly.normal.z < -0.9 and poly.center.z < lo.z + 0.05:
+            xs = [old.vertices[v].co for v in poly.vertices]
+            y0, y1 = min(v.y for v in xs), max(v.y for v in xs)
+            if y1 - y0 < 1.0:
+                beams.append(((y0 + y1) / 2))
+    for yc in sorted(set(round(b, 3) for b in beams)):
+        rbx(p, lo.x, hi.x, yc - 0.17, yc + 0.17, lo.z - 0.02, hi.z - 0.19, "M_WoodDark", bevel=0.04, segs=2)
+        for x in (lo.x, hi.x):
+            sx = 1 if x == lo.x else -1
+            rbx(p, x, x + sx * 0.25, yc - 0.15, yc + 0.15, lo.z - 0.32, lo.z + 0.05, "M_WoodDark", bevel=0.04)
+    rbx(p, -0.17, 0.17, lo.y, hi.y, lo.z + 0.03, hi.z - 0.19, "M_WoodDark", bevel=0.04, segs=2)
+    return p
+
+
+def wall_shelf(old, o):
+    lo, hi = local_bounds(old)
+    w, d, H = wall_dims(lo, hi)
+    p = toon.Part()
+    rbx(p, -w / 2, w / 2, -d / 2, d / 2, 0.0, H, "M_Wood", bevel=0.015)
+    rbx(p, -w / 2, w / 2, -d / 2 - 0.01, -d / 2 + 0.03, -0.04, H, "M_WoodDark", bevel=0.012)
+    for x in (-w / 2 + 0.3, w / 2 - 0.3):
+        import bmesh
+        bm = bmesh.new()
+        pts = [(d / 2, 0.0), (d / 2, -0.28), (-d / 2 + 0.05, 0.0)]
+        a = [bm.verts.new((x - 0.03, y, z)) for y, z in pts]
+        b = [bm.verts.new((x + 0.03, y, z)) for y, z in pts]
+        bm.faces.new(a)
+        bm.faces.new(list(reversed(b)))
+        for i in range(3):
+            j = (i + 1) % 3
+            bm.faces.new((a[i], b[i], b[j], a[j]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        p.add(bm, "M_WoodDark")
+    return on_wall(p, o, lo, hi)
+
+
+def potted_plant(old, o):
+    lo, hi = local_bounds(old)
+    W = min(hi.x - lo.x, hi.y - lo.y)
+    H = hi.z - lo.z
+    c = (lo + hi) / 2
+    rnd = toon.rng(o.name)
+    p = toon.Part()
+    r = W * 0.36
+    ph = H * 0.42
+    p.lathe(toon.smooth_profile([(0, 0), (r * 0.75, 0), (r, ph * 0.85), (r * 1.12, ph * 0.88), (r * 1.12, ph),
+                                 (r * 0.95, ph), (0, ph - 0.02)], steps=2), "M_BrickOrange", seg=14)
+    p.lathe([(0, ph - 0.05), (r * 0.97, ph - 0.05), (r * 0.97, ph - 0.03), (0, ph - 0.03)], "M_Soil", seg=12)
+    # Leaves: a few lumpy clumps, light on top.
+    for k in range(5):
+        a = rnd.uniform(0, 2 * math.pi)
+        d = rnd.uniform(0, W * 0.22)
+        z = ph + (H - ph) * rnd.uniform(0.25, 0.55)
+        p.blob((math.cos(a) * d, math.sin(a) * d, z), W * rnd.uniform(0.2, 0.28),
+               "M_TreeLight" if z > ph + (H - ph) * 0.45 else "M_Plant", subdiv=2, wobble=0.25, seed=k + 7,
+               scale=(1, 1, 0.85))
+    return p.transform(Matrix.Translation((c.x, c.y, lo.z)))
+
+
+def bench_planters(old, o):
+    lo, hi = local_bounds(old)
+    p = toon.Part()
+    # Old layout: a planter at the low-x end (0.7 m), the bench over the rest, its back on +Y.
+    px1 = lo.x + 0.7
+    pc = Vector(((lo.x + px1) / 2, (lo.y + hi.y) / 2, lo.z))
+    pot = potted_plant_part(0.7, hi.z - lo.z, o.name)
+    pot.transform(Matrix.Translation(pc))
+    merge_part(p, pot)
+    bx0, bx1 = px1 - 0.1, hi.x
+    y0, y1 = lo.y + 0.05, hi.y - 0.12
+    seat = 0.47
+    for x in (bx0 + 0.15, bx1 - 0.15):
+        rbx(p, x - 0.07, x + 0.07, y0 + 0.03, y1 - 0.03, 0.0, seat - 0.05, "M_WoodDark", bevel=0.025)
+        rbx(p, x - 0.07, x + 0.07, y1 - 0.1, y1 + 0.02, 0.0, hi.z - lo.z - 0.02, "M_WoodDark", bevel=0.025)
+    rbx(p, bx0 + 0.15, bx1 - 0.15, y0 + 0.15, y1 - 0.15, 0.12, 0.2, "M_WoodDark", bevel=0.02)
+    for i in range(3):
+        ya = y0 + (y1 - y0) * i / 3
+        rbx(p, bx0, bx1, ya + 0.01, ya + (y1 - y0) / 3 - 0.01, seat - 0.06, seat, "M_Wood", bevel=0.02)
+    H = hi.z - lo.z
+    for zb in (seat + 0.15, seat + 0.38):
+        rbx(p, bx0, bx1, y1 - 0.02, y1 + 0.05, zb, zb + 0.16, "M_Wood", bevel=0.02)
+    return p.transform(Matrix.Translation((0, 0, lo.z)))
+
+
+def potted_plant_part(W, H, name):
+    rnd = toon.rng(name, "pot")
+    p = toon.Part()
+    r = W * 0.36
+    ph = H * 0.45
+    p.lathe(toon.smooth_profile([(0, 0), (r * 0.75, 0), (r, ph * 0.85), (r * 1.12, ph * 0.88), (r * 1.12, ph),
+                                 (r * 0.95, ph), (0, ph - 0.02)], steps=2), "M_BrickOrange", seg=14)
+    for k in range(5):
+        a = rnd.uniform(0, 2 * math.pi)
+        d = rnd.uniform(0, W * 0.2)
+        z = ph + (H - ph) * rnd.uniform(0.25, 0.5)
+        p.blob((math.cos(a) * d, math.sin(a) * d, z), W * rnd.uniform(0.2, 0.27),
+               "M_TreeLight" if z > ph + (H - ph) * 0.42 else "M_Plant", subdiv=2, wobble=0.25, seed=k + 3,
+               scale=(1, 1, 0.85))
+    return p
+
+
+def merge_part(dst, src):
+    vmap = {v: dst.bm.verts.new(v.co) for v in src.bm.verts}
+    for f in src.bm.faces:
+        try:
+            nf = dst.bm.faces.new([vmap[v] for v in f.verts])
+        except ValueError:
+            continue
+        nf.material_index = dst._mi(src.mats[f.material_index])
+        nf.smooth = f.smooth
+    src.bm.free()
+
+
+def planter(old, o):
+    lo, hi = local_bounds(old)
+    p = potted_plant_part(min(hi.x - lo.x, hi.y - lo.y), hi.z - lo.z, o.name)
+    c = (lo + hi) / 2
+    return p.transform(Matrix.Translation((c.x, c.y, lo.z)))
+
+
+def street_can(old, o):
+    lo, hi = local_bounds(old)
+    H = hi.z - lo.z
+    R = min(hi.x - lo.x, hi.y - lo.y) / 2 * 0.92
+    c = (lo + hi) / 2
+    p = toon.Part()
+    p.lathe(toon.smooth_profile([(0, 0.0), (R * 0.88, 0.0), (R * 0.9, 0.04), (R, H * 0.85), (R * 1.04, H * 0.86),
+                                 (R * 1.04, H * 0.9), (R * 0.97, H * 0.9), (0, H * 0.9)], steps=1), "M_MetalLight", seg=16)
+    for z in (0.2, 0.45, 0.7):
+        p.torus((0, 0, H * z), R * (0.9 + 0.1 * z) + 0.005, 0.018, "M_MetalLight", seg=16, rseg=4)
+    p.lathe(toon.smooth_profile([(0, H * 0.89), (R * 1.08, H * 0.89), (R * 1.1, H * 0.92), (R * 0.9, H * 0.97),
+                                 (0.05, H * 0.98), (0, H * 0.98)], steps=1), "M_MetalLight", seg=16)
+    p.torus((0, 0, H * 0.985), 0.06, 0.018, "M_Metal", seg=10, rseg=4,
+            matrix=Matrix.Rotation(math.pi / 2, 4, "X"))
+    return p.transform(Matrix.Translation((c.x, c.y, lo.z)))
+
+
+def pool_ball(old, o):
+    lo, hi = local_bounds(old)
+    c = (lo + hi) / 2
+    r = (hi.x - lo.x + hi.y - lo.y + hi.z - lo.z) / 6
+    mat = old.materials[0].name if old.materials else "M_Foam"
+    prof = [(math.sin(math.pi * i / 10) * r, -math.cos(math.pi * i / 10) * r) for i in range(11)]
+    prof[0] = (0, -r)
+    prof[-1] = (0, r)
+    p = toon.Part()
+    p.lathe(prof, mat, seg=16)
+    return p.transform(Matrix.Translation(c))
+
+
+def pool_cue(old, o):
+    vs = [v.co.copy() for v in old.vertices]
+    c = sum(vs, Vector()) / len(vs)
+    a = max(vs, key=lambda v: (v - c).length_squared)
+    b = max(vs, key=lambda v: (v - a).length_squared)
+
+    def thick(end, axis):
+        return max(((v - end) - axis * (v - end).dot(axis)).length for v in vs if (v - end).length < 0.15)
+    axis = (b - a).normalized()
+    if thick(a, axis) < thick(b, axis):
+        a, b = b, a
+        axis = -axis
+    L = (b - a).length
+    rb_, rt = 0.016, 0.0075
+
+    def r_at(t):
+        return rb_ + (rt - rb_) * t
+    p = toon.Part()
+    p.lathe(toon.smooth_profile([(0, 0), (rb_ * 0.85, 0), (rb_, 0.012), (r_at(0.06), L * 0.06), (0, L * 0.06)],
+                                steps=1), "M_LabelDark", seg=10)
+    p.lathe([(0, L * 0.06), (r_at(0.06), L * 0.06), (r_at(0.3), L * 0.3), (0, L * 0.3)], "M_LabelDark", seg=10)
+    p.lathe([(0, L * 0.3), (r_at(0.3) + 0.0015, L * 0.3), (r_at(0.32) + 0.0015, L * 0.32), (0, L * 0.32)], "M_Brass", seg=10)
+    p.lathe([(0, L * 0.32), (r_at(0.32), L * 0.32), (r_at(0.97), L * 0.97), (0, L * 0.97)], "M_Wood", seg=10)
+    p.lathe([(0, L * 0.97), (r_at(0.97), L * 0.97), (rt, L * 0.99), (0, L * 0.99)], "M_Foam", seg=10)
+    p.lathe(toon.smooth_profile([(0, L * 0.99), (rt, L * 0.99), (rt * 0.9, L), (0, L)], steps=1), "M_AwningBlue", seg=10)
+    rot = Vector((0, 0, 1)).rotation_difference(axis).to_matrix().to_4x4()
+    return p.transform(Matrix.Translation(a) @ rot)
+
+
+def neon_good(old, o):
+    """Same letters, lit pink (the mesh had lost its material)."""
+    import bmesh
+    p = toon.Part()
+    bm = bmesh.new()
+    bm.from_mesh(old)
+    for f in bm.faces:
+        f.smooth = False
+    p.add(bm, "M_NeonPink")
+    return p
+
+
 # ---------------------------------------------------------------- palette
 def update_palette():
     path = os.path.normpath(PALETTE)
@@ -516,18 +1025,26 @@ GROUPS = {
     "lamps": [("PendantLamp", hanging_lamp), ("BarLamp", hanging_lamp), ("PoolLamp", hanging_lamp)],
     "counter": [("BeerTaps", beer_taps)],
     "billiards": [("PoolTable", pool_table)],
+    "bar": [("BarCounter", bar_counter), ("BackShelf", back_shelf), ("BackCounter", back_counter),
+            ("CashRegister", cash_register), ("Jukebox", jukebox), ("TV", tv), ("Picture", picture),
+            ("CoatRack", coat_rack), ("Dartboard", dartboard_model), ("BackDoor", back_door), ("Pillar", pillar),
+            ("Ceiling", ceiling), ("WallShelf", wall_shelf), ("ShelfItem", potted_plant),
+            ("NeonSign_Good", neon_good)],
+    "front": [("BarPlanter", planter), ("BarBenchPlanters", bench_planters), ("BarTrashCan", street_can)],
 }
+# Unity finds these by mesh name (ItemPrefabBuilder), so their meshes keep their names.
+NAMED_MESHES = {"pool": [("PoolBall", pool_ball), ("PoolCue", pool_cue)]}
 
 
 def main():
     update_palette()
-    for group, items in GROUPS.items():
+    for group, items in list(GROUPS.items()) + list(NAMED_MESHES.items()):
         if ONLY and group not in ONLY:
             continue
         for prefix, build in items:
             objs = objects(prefix)
             if objs:
-                swap(objs, build, prefix)
+                swap(objs, build, prefix, keep_name=group in NAMED_MESHES)
     bpy.ops.wm.save_mainfile()
     print("[restyle] saved", bpy.data.filepath)
 
