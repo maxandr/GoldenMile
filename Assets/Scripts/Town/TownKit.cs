@@ -13,6 +13,7 @@ namespace GoldenMile.Town
     {
         [Header("Buildings")]
         public GameObject bar;
+        public GameObject irishBar;
         public GameObject[] houses;
         public GameObject[] endBlocks;
         [Tooltip("Three plots wide (TownPlanSettings.CivicLots).")]

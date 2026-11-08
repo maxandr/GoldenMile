@@ -59,7 +59,8 @@ namespace GoldenMile.Town
                 switch (lot.kind)
                 {
                     case LotKind.Bar:
-                        var bar = Place(kit.bar, barsFolder, lot.position, lot.yaw);
+                        var bar = Place(lot.IsIrishPub && kit.irishBar != null ? kit.irishBar : kit.bar,
+                            barsFolder, lot.position, lot.yaw);
                         if (bar == null) break;
                         bar.name = $"Bar_{result.bars.Count + 1}";
                         result.bars.Add(bar);

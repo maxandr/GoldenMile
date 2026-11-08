@@ -31,6 +31,16 @@ namespace GoldenMile.EditorTools
         static readonly string[] Houses = { "House_N0", "House_N1", "House_N2", "House_N3", "House_S0", "House_S1", "House_S2", "House_S3", "House_S4" };
         static readonly string[] EndBlocks = { "EndBlock_E", "EndBlock_W" };
 
+        // The Irish pub has its own models for these (or, for the neon and jukebox, a fireplace instead);
+        // BarLamp_02 would hang right in front of its sign. Prefixes: "Chair_" does not match the "Chairs" folder.
+        static readonly string[] ReplacedInIrishBar =
+        {
+            "Chair_", "BarStool_", "Rug", "Jukebox", "NeonSign_", "BarLamp_02",
+            "LIGHT_BarIn_jukebox", "LIGHT_BarIn_neon",
+        };
+        const float IrishLightScale = 0.55f;
+        static readonly Color IrishLightTint = new(1f, 0.86f, 0.7f);
+
         [Serializable] class MatDef { public string name; public float[] color; public float smoothness; public float[] emission; public float emissionStrength; public string texture; public float tile; }
         [Serializable] class LightDef { public string name; public float[] color; public float range; public float intensity; }
         [Serializable] class Palette { public MatDef[] materials; public LightDef[] lights; }
@@ -53,6 +63,13 @@ namespace GoldenMile.EditorTools
                 AddLights(town.transform, palette.lights);
                 foreach (var t in town.GetComponentsInChildren<Transform>(true)) t.gameObject.isStatic = true;
 
+                // Save both variants from the same source, retaining gameplay marker names.
+                var sourceBar = Find(town.transform, "Bar");
+                var irish = UnityEngine.Object.Instantiate(sourceBar.gameObject, sourceBar.parent);
+                irish.name = "IrishBar";
+                DressIrishBar(irish.transform);
+                kit.irishBar = Building(town.transform, "IrishBar", "IrishBar");
+                RemoveNamed(sourceBar, "IrishPub_");
                 kit.bar = Building(town.transform, "Bar", "Bar");
                 var houses = new List<GameObject>();
                 foreach (var h in Houses)
@@ -85,6 +102,38 @@ namespace GoldenMile.EditorTools
             AssetDatabase.SaveAssets();
             Debug.Log($"[GoldenMile] Town kit built: {kit.houses.Length} houses, {kit.endBlocks.Length} end blocks, bar {kit.bar != null}, hospital {kit.hospital != null}, prison {kit.prison != null}");
             return kit;
+        }
+
+        /// <summary>
+        /// Turns a copy of the bar into the Irish pub: what its IrishPub_* objects (Art/Blender/irish_pub.py)
+        /// replace goes, and the room is dimmer and warmer than a normal bar.
+        /// </summary>
+        static void DressIrishBar(Transform irish)
+        {
+            RemoveNamed(irish, ReplacedInIrishBar);
+            foreach (var collider in irish.GetComponentsInChildren<MeshCollider>(true))
+                if (collider.name.StartsWith("IrishPub_Garland")) UnityEngine.Object.DestroyImmediate(collider);
+            foreach (var light in irish.GetComponentsInChildren<Light>(true))
+            {
+                if (light.name.StartsWith("LIGHT_IrishPub_") || !light.name.StartsWith("LIGHT_BarIn_")) continue;
+                light.intensity *= IrishLightScale;
+                light.color *= IrishLightTint;
+            }
+        }
+
+        /// <summary>Destroys every object under <paramref name="root"/> whose name starts with one of the prefixes.</summary>
+        static void RemoveNamed(Transform root, params string[] prefixes)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (t == null) continue; // went with its parent
+                foreach (string prefix in prefixes)
+                {
+                    if (!t.name.StartsWith(prefix)) continue;
+                    UnityEngine.Object.DestroyImmediate(t.gameObject);
+                    break;
+                }
+            }
         }
 
         static TownKit LoadOrCreateKit()

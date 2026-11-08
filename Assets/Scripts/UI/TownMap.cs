@@ -111,6 +111,13 @@ namespace GoldenMile.UI
                 float size = lot.IsCivic ? iconSize * 1.3f : iconSize;
                 Vector2 p = ToScreen(lot.position - lot.Facing * 10f);
                 GUI.DrawTexture(new Rect(p.x - size / 2f, p.y - size / 2f, size, size), icon, ScaleMode.ScaleToFit);
+                if (lot.IsIrishPub)
+                {
+                    // A small green-and-gold badge keeps the familiar bar icon recognizable.
+                    var badge = new Rect(p.x + size * 0.18f, p.y + size * 0.12f, size * 0.38f, size * 0.38f);
+                    Fill(badge, new Color(0.9f, 0.7f, 0.25f));
+                    Fill(new Rect(badge.x + 1f, badge.y + 1f, badge.width - 2f, badge.height - 2f), new Color(0.1f, 0.4f, 0.2f));
+                }
             }
 
             // Players: arrows pointing where they face; the local one bigger and coloured.

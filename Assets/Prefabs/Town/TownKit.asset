@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: TownKit
   m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Town.TownKit
   bar: {fileID: 3507481403243480564, guid: 3df107c70d9a09043890d5d3a32625b9, type: 3}
+  irishBar: {fileID: 3772356059258632386, guid: 0332b5b7984fe9649bba6b85bc656ff7, type: 3}
   houses:
   - {fileID: 757449831109105896, guid: cc22c181887188c4e9b40d5df9a40bd0, type: 3}
   - {fileID: 6700885912874057307, guid: cf6bd1911e0320345864d06ad4e48138, type: 3}

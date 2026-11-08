@@ -168,6 +168,8 @@ namespace GoldenMile.Town
             {
                 plan.spawnBar = bars[rng.Next(bars.Count)];
                 Lot bar = plan.lots[plan.spawnBar];
+                bar.variant = 1;
+                plan.lots[plan.spawnBar] = bar;
                 plan.spawnPoint = bar.position + bar.Facing * 1.6f + Vector3.up * TownPlan.SidewalkHeight;
                 plan.spawnYaw = bar.yaw + 180f;
             }

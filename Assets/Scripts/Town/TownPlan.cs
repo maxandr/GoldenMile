@@ -25,6 +25,7 @@ namespace GoldenMile.Town
         public Quaternion Rotation => Quaternion.Euler(0f, yaw, 0f);
         public Vector3 Facing => Rotation * Vector3.forward;
         public bool IsCivic => kind is LotKind.Hospital or LotKind.Prison;
+        public bool IsIrishPub => kind == LotKind.Bar && variant == 1;
     }
 
     [Serializable]
