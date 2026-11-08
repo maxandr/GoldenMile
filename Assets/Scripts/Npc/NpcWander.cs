@@ -5,8 +5,9 @@ using UnityEngine.AI;
 namespace GoldenMile.Npc
 {
     /// <summary>
-    /// A townsperson that strolls around: walks to a random reachable spot near its home, stands
-    /// there for a while, picks another one. Server-authoritative: the NavMeshAgent only runs on
+    /// A townsperson that strolls around: walks by the sidewalks and zebras (<see cref="Pedestrians"/>)
+    /// to a random reachable spot near its home, stands there for a while, picks another one.
+    /// Server-authoritative: the NavMeshAgent only runs on
     /// the server (the NavMesh is only built there, see NpcSpawner); clients just show what
     /// NetworkTransform and NetworkAnimator (both in Server mode) replicate.
     /// Drives the shared character controller's Speed parameter (CharacterSetup).
@@ -62,9 +63,9 @@ namespace GoldenMile.Npc
         {
             if (!IsServer) return;
             agent.speed = walkSpeed;
+            agent.areaMask = Pedestrians.Mask;
             agent.enabled = true;
-            if (!agent.isOnNavMesh && NavMesh.SamplePosition(transform.position, out var hit, 3f,
-                    new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = NavMesh.AllAreas }))
+            if (!agent.isOnNavMesh && NavMesh.SamplePosition(transform.position, out var hit, 3f, Pedestrians.Filter(agent.agentTypeID)))
                 agent.Warp(hit.position);
             Home ??= transform.position;
             Wait();
@@ -135,14 +136,15 @@ namespace GoldenMile.Npc
         }
 
         /// <summary>
-        /// A random point on the NavMesh within <paramref name="radius"/> of <paramref name="center"/>
-        /// that can be walked to from <paramref name="from"/> (so not on a roof or behind a wall).
+        /// A random point on the sidewalks (<see cref="Pedestrians"/>) within <paramref name="radius"/> of
+        /// <paramref name="center"/> that can be walked to from <paramref name="from"/> by sidewalks and zebras.
         /// </summary>
         public static bool TryRandomPoint(Vector3 center, float radius, Vector3 from, out Vector3 point, int agentType = 0)
         {
             var path = new NavMeshPath();
-            var filter = new NavMeshQueryFilter { agentTypeID = agentType, areaMask = NavMesh.AllAreas };
-            for (int i = 0; i < 20; i++)
+            var filter = Pedestrians.Filter(agentType);
+            // Most random points are too far from a sidewalk, hence many tries.
+            for (int i = 0; i < 40; i++)
             {
                 Vector2 r = Random.insideUnitCircle * radius;
                 if (!NavMesh.SamplePosition(center + new Vector3(r.x, 0f, r.y), out var hit, 2f, filter)) continue;

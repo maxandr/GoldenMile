@@ -1,3 +1,4 @@
+using GoldenMile.Town;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -37,6 +38,8 @@ namespace GoldenMile.Player
         [SerializeField] float minPitch = -35f, maxPitch = 70f;
         [SerializeField] float collisionRadius = 0.25f;
         [SerializeField] LayerMask collisionMask = ~0;
+        [Tooltip("How far bar interiors, the people in them and loose items are drawn (m; TownKit.InteriorLayer).")]
+        [SerializeField] float interiorDrawDistance = 60f;
 
         InputAction look, toggleView, releaseCursor, lockCursor;
         Camera cam;
@@ -89,8 +92,19 @@ namespace GoldenMile.Player
         void Awake()
         {
             cam = GetComponent<Camera>();
-            if (cam != null) baseFov = cam.fieldOfView;
-            look = actions.FindActionMap("Player", true).FindAction("Look", true);
+            if (cam != null)
+            {
+                baseFov = cam.fieldOfView;
+                int interior = LayerMask.NameToLayer(TownKit.InteriorLayer);
+                if (interior >= 0)
+                {
+                    var distances = new float[32];
+                    distances[interior] = interiorDrawDistance;
+                    cam.layerCullDistances = distances;
+                    cam.layerCullSpherical = true;
+                }
+            }
+            look =actions.FindActionMap("Player", true).FindAction("Look", true);
             var cameraMap = actions.FindActionMap("Camera", true);
             toggleView = cameraMap.FindAction("ToggleView", true);
             releaseCursor = cameraMap.FindAction("ReleaseCursor", true);

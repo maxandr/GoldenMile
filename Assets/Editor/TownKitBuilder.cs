@@ -74,7 +74,8 @@ namespace GoldenMile.EditorTools
 
                 // Save both variants from the same source, retaining gameplay marker names.
                 var sourceBar = Find(town.transform, "Bar");
-                var irish = UnityEngine.Object.Instantiate(sourceBar.gameObject, sourceBar.parent);
+                TownKit.SetInteriorLayer(Find(sourceBar, "Bar_Interior").gameObject);
+                var irish =UnityEngine.Object.Instantiate(sourceBar.gameObject, sourceBar.parent);
                 irish.name = "IrishBar";
                 DressIrishBar(irish.transform);
                 kit.irishBar = Building(town.transform, "IrishBar", "IrishBar");

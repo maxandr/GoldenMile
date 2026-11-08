@@ -131,9 +131,11 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
   PoliceOfficer, Skater), prefabs in `Assets/Prefabs/Townsfolk/` built by `NpcPrefabBuilder`
   (GoldenMile > Build NPC Prefabs) and registered in `DefaultNetworkPrefabs.asset`.
 - **Server-authoritative**: `NpcSpawner` (on the NetworkManager) builds the NavMesh from the
-  town's colliders at runtime when the server starts, then spawns one of each NPC near the spawn
-  point. `NpcWander` runs the `NavMeshAgent` on the server only (walk to a random reachable
-  spot, pause, repeat); clients see `NetworkTransform` / `NetworkAnimator` in Server mode.
+  town's colliders at runtime when the server starts, marks the sidewalks and zebra crossings as
+  the `Sidewalk` area (`TownPlan.PedestrianAreas()`, `Pedestrians`), then spawns the NPCs over the
+  whole town. `NpcWander` runs the `NavMeshAgent` on the server only, masked to that area (walk to
+  a random reachable spot, pause, repeat); clients see `NetworkTransform` / `NetworkAnimator` in
+  Server mode.
 - They share `Mariner.controller` (only `Speed` changes); the walk clip is retimed per
   character from its walking speed and `Animator.humanScale`.
 - Models: Meshy T-pose models rigged by `Art/Blender/rig_meshy_character.py` (measures the
@@ -186,9 +188,9 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
   and wall meshes; editor- and runtime-safe.
 - `TownLayout` (on the scene's `Town` root): keeps the plan at runtime (`TownLayout.Current.Plan`)
   for the map and anything else that needs the layout; a runtime generator calls `Set(plan)`.
-- Now: fixed seed (`TownSceneBuilder.Seed`), 4 avenues × 3 segments × 5 plots per row, 8 bars,
+- Now: fixed seed (`TownSceneBuilder.Seed`), 6 avenues × 4 segments × 5 plots per row, 16 bars,
   baked into the scene in the editor.
-- The spawn bar alone uses bar variant 1 (Irish pub); the other seven use the base bar.
+- The spawn bar alone uses bar variant 1 (Irish pub); the others use the base bar.
   `TownKitBuilder` builds `Bar` and `IrishBar` prefabs from the same Blender module: `IrishPub_*`
   objects (`Art/Blender/irish_pub.py`: chairs, stools, booths, fireplace, carpets, green panelling,
   bulb and ivy garlands) are kept only in `IrishBar`, which loses what they replace

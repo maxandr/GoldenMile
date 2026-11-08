@@ -12,6 +12,8 @@ namespace GoldenMile.Npc
     /// a shaken fist, then the whole squad runs at them and beats them with their canes until they
     /// sober up below <see cref="forgetBelow"/>, get away or the grannies tire. Every few blows knock
     /// the drunk down; nobody is hit while lying down. Hitting a granny sets the squad on you sober or not.
+    /// On patrol they keep to the sidewalks and zebras (<see cref="Pedestrians"/>); a chase goes anywhere
+    /// (the road is no refuge), and afterwards each goes back to the nearest sidewalk.
     ///
     /// Server-authoritative like the townsfolk (<see cref="NpcWander"/>): the NavMeshAgent runs on the
     /// server only; NetworkTransform and NetworkAnimator (Server mode) show the rest. Animator
@@ -79,7 +81,7 @@ namespace GoldenMile.Npc
         NavMeshAgent agent;
         Mode mode;
         float modeUntil, nextLook, nextRepath, nextSwing, swingImpactAt, swingEndsAt, staggerUntil;
-        bool swinging, struck;
+        bool swinging, struck, offSidewalk;
         Vector3 staggerVelocity;
         IIntoxicated chasing; // the target this granny has reacted to
         float eyeHeight = 1.2f;
@@ -103,6 +105,7 @@ namespace GoldenMile.Npc
         {
             if (!IsServer) return;
             agent.speed = patrolSpeed;
+            agent.areaMask = Pedestrians.Mask;
             agent.enabled = true;
             if (!agent.isOnNavMesh && NavMesh.SamplePosition(transform.position, out var hit, 3f, Filter))
                 agent.Warp(hit.position);
@@ -116,7 +119,7 @@ namespace GoldenMile.Npc
             if (Squad != null) Squad.Members.Remove(this);
         }
 
-        NavMeshQueryFilter Filter => new() { agentTypeID = agent.agentTypeID, areaMask = NavMesh.AllAreas };
+        NavMeshQueryFilter Filter => new() { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
 
         bool IsLeader => Squad != null && Squad.Leader == this;
         int Slot => Squad != null ? Mathf.Max(0, Squad.Members.IndexOf(this)) : 0;
@@ -235,11 +238,44 @@ namespace GoldenMile.Npc
                 agent.ResetPath();
                 nextRepath = 0f;
             }
-            if (m == Mode.Chase) nextSwing = Time.time + Random.Range(0f, 0.3f);
+            if (m == Mode.Chase)
+            {
+                nextSwing = Time.time + Random.Range(0f, 0.3f);
+                agent.areaMask = NavMesh.AllAreas;
+                offSidewalk = true;
+            }
+        }
+
+        /// <summary>After a chase: walks to the nearest sidewalk; true once on it, walking by sidewalks only again.</summary>
+        bool BackOnSidewalk()
+        {
+            if (!offSidewalk) return true;
+            var sidewalks = Pedestrians.Filter(agent.agentTypeID);
+            if (NavMesh.SamplePosition(transform.position, out var hit, 0.25f, sidewalks))
+            {
+                agent.ResetPath();
+                agent.areaMask = Pedestrians.Mask;
+                agent.Warp(hit.position);
+                offSidewalk = false;
+                nextRepath = 0f;
+                return true;
+            }
+            if (Time.time >= nextRepath)
+            {
+                nextRepath = Time.time + 1f;
+                if (NavMesh.SamplePosition(transform.position, out hit, 40f, sidewalks))
+                {
+                    // A metre past the sidewalk's edge: the agent stops short of its destination, and must get onto it.
+                    Vector3 past = hit.position + Flat(hit.position - transform.position).normalized;
+                    agent.SetDestination(NavMesh.SamplePosition(past, out var inside, 0.6f, sidewalks) ? inside.position : hit.position);
+                }
+            }
+            return false;
         }
 
         void Patrol()
         {
+            if (!BackOnSidewalk()) return;
             var s = Squad;
             if (IsLeader)
             {
@@ -271,7 +307,7 @@ namespace GoldenMile.Npc
             Vector3 spot = leader.transform.position + PatrolSquad.FormationOffset(Slot, leader.transform, spacing);
             float behind = Flat(spot - transform.position).magnitude;
             agent.speed = behind > 2.5f ? patrolSpeed * 1.8f : patrolSpeed * 1.1f;
-            if (Time.time >= nextRepath)
+            if (Time.time >= nextRepath && !agent.pathPending)
             {
                 nextRepath = Time.time + 0.4f;
                 if (behind > 0.4f && NavMesh.SamplePosition(spot, out var hit, 1.5f, Filter))
@@ -308,7 +344,8 @@ namespace GoldenMile.Npc
                 return;
             }
 
-            if (Time.time >= nextRepath)
+            // Not while a search is under way: a new request would cancel it.
+            if (Time.time >= nextRepath && !agent.pathPending)
             {
                 nextRepath = Time.time + 0.2f;
                 // Each granny goes for her own side of the drunk, so they surround them.

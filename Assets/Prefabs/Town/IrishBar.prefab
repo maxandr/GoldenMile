@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 7277999614934011451}
   - component: {fileID: 7913181915958954840}
   - component: {fileID: 3969773127755171055}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolLamp_04
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -225,7 +225,7 @@ GameObject:
   - component: {fileID: 3007185344152392838}
   - component: {fileID: 8350269548526485042}
   - component: {fileID: 6825481176914806594}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolBall_17
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -338,7 +338,7 @@ GameObject:
   - component: {fileID: 3518646876043190978}
   - component: {fileID: 7251533298711873353}
   - component: {fileID: 9157882460130474241}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_96
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -455,7 +455,7 @@ GameObject:
   - component: {fileID: 7950464191678196311}
   - component: {fileID: 7264828329205821945}
   - component: {fileID: 3413641274931877001}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_62
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -571,7 +571,7 @@ GameObject:
   - component: {fileID: 6695717483981600050}
   - component: {fileID: 6844210339527613977}
   - component: {fileID: 2615872399043338824}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_06
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -687,7 +687,7 @@ GameObject:
   - component: {fileID: 4236446690284581072}
   - component: {fileID: 8995487976119432541}
   - component: {fileID: 1787038831944481184}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Brickwork
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -802,7 +802,7 @@ GameObject:
   - component: {fileID: 3550768604505007726}
   - component: {fileID: 4167736612300389199}
   - component: {fileID: 190648445082224108}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_38
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1147,7 +1147,7 @@ GameObject:
   - component: {fileID: 7422377642932369473}
   - component: {fileID: 331411840368334185}
   - component: {fileID: 8124576778426953505}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_77
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1361,7 +1361,7 @@ GameObject:
   - component: {fileID: 7461248796715932770}
   - component: {fileID: 5276847155888750280}
   - component: {fileID: 9081449522759690967}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Booths
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1477,7 +1477,7 @@ GameObject:
   - component: {fileID: 8328511923861783553}
   - component: {fileID: 3729391201066971826}
   - component: {fileID: 2115035609992544520}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_41
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1690,7 +1690,7 @@ GameObject:
   - component: {fileID: 9129619851704785232}
   - component: {fileID: 5989215144139994369}
   - component: {fileID: 1470007070010258721}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolBall_19
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1803,7 +1803,7 @@ GameObject:
   - component: {fileID: 1544110443160675937}
   - component: {fileID: 9102992807691638510}
   - component: {fileID: 7796157214230123367}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolBall_13
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1916,7 +1916,7 @@ GameObject:
   - component: {fileID: 5768708291921349164}
   - component: {fileID: 6286737437657321689}
   - component: {fileID: 3679933605883064250}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: WallShelf
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2127,7 +2127,7 @@ GameObject:
   - component: {fileID: 1114833046298009656}
   - component: {fileID: 5583790686946919659}
   - component: {fileID: 7015564170610954754}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_47
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2243,7 +2243,7 @@ GameObject:
   - component: {fileID: 4088084851019823293}
   - component: {fileID: 1896395246827574840}
   - component: {fileID: 1613621773775211221}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_98
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2359,7 +2359,7 @@ GameObject:
   - component: {fileID: 4535698150829028951}
   - component: {fileID: 1089235730671967006}
   - component: {fileID: 7911236214683641163}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_52
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2475,7 +2475,7 @@ GameObject:
   - component: {fileID: 5235436262875101054}
   - component: {fileID: 5625907380371308512}
   - component: {fileID: 786822012518115799}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_BarStool_03
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2592,7 +2592,7 @@ GameObject:
   - component: {fileID: 3241480077368723010}
   - component: {fileID: 3187200167066031132}
   - component: {fileID: 1647868885770166026}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_59
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2708,7 +2708,7 @@ GameObject:
   - component: {fileID: 1311907055104563898}
   - component: {fileID: 2796253318892985704}
   - component: {fileID: 4196221030861453052}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_81
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2824,7 +2824,7 @@ GameObject:
   - component: {fileID: 5777088694176752952}
   - component: {fileID: 8329401112778943323}
   - component: {fileID: 7263213449160170210}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_100
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2940,7 +2940,7 @@ GameObject:
   - component: {fileID: 8952615051642528872}
   - component: {fileID: 303869675397421155}
   - component: {fileID: 1170524303323491181}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Chair_05
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -3056,7 +3056,7 @@ GameObject:
   - component: {fileID: 8308862084671042730}
   - component: {fileID: 72814093654293754}
   - component: {fileID: 4734392578263154255}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_68
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -3171,7 +3171,7 @@ GameObject:
   - component: {fileID: 5595500521958782049}
   - component: {fileID: 2348127875564773849}
   - component: {fileID: 5933691091854060554}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PendantLamp_05
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -3286,7 +3286,7 @@ GameObject:
   - component: {fileID: 3287528970183014644}
   - component: {fileID: 8081842662284162118}
   - component: {fileID: 2951286841921866125}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_93
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -3402,7 +3402,7 @@ GameObject:
   - component: {fileID: 134144658270446860}
   - component: {fileID: 1963874816452118527}
   - component: {fileID: 8417751419447137858}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_51
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -3518,7 +3518,7 @@ GameObject:
   - component: {fileID: 8782883565042560187}
   - component: {fileID: 2235921172384670682}
   - component: {fileID: 6364040823260626284}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_09
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -3731,7 +3731,7 @@ GameObject:
   - component: {fileID: 6031986502551216267}
   - component: {fileID: 683115496466141586}
   - component: {fileID: 5150674106642673363}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_87
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -3847,7 +3847,7 @@ GameObject:
   - component: {fileID: 4176356596271003431}
   - component: {fileID: 2682836590357185236}
   - component: {fileID: 3782800236907074530}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolBall_12
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -3960,7 +3960,7 @@ GameObject:
   - component: {fileID: 4628397602477180578}
   - component: {fileID: 5275429876619196246}
   - component: {fileID: 2524264269476804398}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_54
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -4174,7 +4174,7 @@ GameObject:
   - component: {fileID: 7433986056896973779}
   - component: {fileID: 6023353982590498014}
   - component: {fileID: 698546700586909171}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_61
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -4289,7 +4289,7 @@ GameObject:
   - component: {fileID: 145023772961904415}
   - component: {fileID: 2543919253787083985}
   - component: {fileID: 6344365752379316856}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Garland_Ivy
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -4385,7 +4385,7 @@ GameObject:
   - component: {fileID: 3171893027585979624}
   - component: {fileID: 6943167582536769212}
   - component: {fileID: 3967083118459297966}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_101
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -4501,7 +4501,7 @@ GameObject:
   - component: {fileID: 4871619522441790639}
   - component: {fileID: 5922946304412450860}
   - component: {fileID: 8860135313731649746}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Table_05
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -4615,7 +4615,7 @@ GameObject:
   - component: {fileID: 5309809971838638090}
   - component: {fileID: 1413405300536342725}
   - component: {fileID: 1623344785845209385}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Table_02
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -4729,7 +4729,7 @@ GameObject:
   - component: {fileID: 316683795404294488}
   - component: {fileID: 4239087513087513805}
   - component: {fileID: 114854522838039094}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Pillar_04
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -4844,7 +4844,7 @@ GameObject:
   - component: {fileID: 7641171624147144496}
   - component: {fileID: 7638852033903461479}
   - component: {fileID: 7568582655634976653}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_20
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -4961,7 +4961,7 @@ GameObject:
   - component: {fileID: 1149041407007904302}
   - component: {fileID: 1489032453297140703}
   - component: {fileID: 1952608213469615420}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: CashRegister
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -5077,7 +5077,7 @@ GameObject:
   - component: {fileID: 8409001370543034009}
   - component: {fileID: 2093346103647877813}
   - component: {fileID: 5872942086620390489}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_27
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -5194,7 +5194,7 @@ GameObject:
   - component: {fileID: 1448516536058172146}
   - component: {fileID: 6616701488002773929}
   - component: {fileID: 1493982662005846135}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_53
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -5310,7 +5310,7 @@ GameObject:
   - component: {fileID: 7426056926371831891}
   - component: {fileID: 1093286107735719694}
   - component: {fileID: 4310789828931507667}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolBall_04
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -5423,7 +5423,7 @@ GameObject:
   - component: {fileID: 1381066759774852853}
   - component: {fileID: 3086277132197700174}
   - component: {fileID: 7504389996638653566}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_11
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -5540,7 +5540,7 @@ GameObject:
   - component: {fileID: 8667946838650565541}
   - component: {fileID: 7616580273754048591}
   - component: {fileID: 4170753331833918220}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_36
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -5657,7 +5657,7 @@ GameObject:
   - component: {fileID: 1430695078760776302}
   - component: {fileID: 5603798141264145277}
   - component: {fileID: 7410709048034046682}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_BarStool_05
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -5774,7 +5774,7 @@ GameObject:
   - component: {fileID: 3343322551380579778}
   - component: {fileID: 7596959003759080696}
   - component: {fileID: 2906936270842641006}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_46
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -5987,7 +5987,7 @@ GameObject:
   - component: {fileID: 4878245545018780840}
   - component: {fileID: 8660748226863049788}
   - component: {fileID: 8376514420574615039}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Candle_01
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -6135,7 +6135,7 @@ GameObject:
   - component: {fileID: 5281963556353283711}
   - component: {fileID: 7617123569548041592}
   - component: {fileID: 6785249799609951722}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Chair_03
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -6251,7 +6251,7 @@ GameObject:
   - component: {fileID: 3351340251601309983}
   - component: {fileID: 1875729557550691098}
   - component: {fileID: 643421541853146768}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Pillar_01
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -6366,7 +6366,7 @@ GameObject:
   - component: {fileID: 3810148625482111095}
   - component: {fileID: 7637005235508795274}
   - component: {fileID: 2663166157740481803}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Chair_14
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -6482,7 +6482,7 @@ GameObject:
   - component: {fileID: 5785221042113617221}
   - component: {fileID: 7454509408783001029}
   - component: {fileID: 6655969122095093853}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolBall_10
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -6595,7 +6595,7 @@ GameObject:
   - component: {fileID: 1535081993680986618}
   - component: {fileID: 4039344920349421264}
   - component: {fileID: 5090870512815105309}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_50
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -6711,7 +6711,7 @@ GameObject:
   - component: {fileID: 874617987479869214}
   - component: {fileID: 3577586001202262306}
   - component: {fileID: 8431891927458000849}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_79
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -6828,7 +6828,7 @@ GameObject:
   - component: {fileID: 3786417191117100553}
   - component: {fileID: 2482998232171782591}
   - component: {fileID: 4769236992731593300}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_65
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -6944,7 +6944,7 @@ GameObject:
   - component: {fileID: 4333019567334885240}
   - component: {fileID: 5208095446772447624}
   - component: {fileID: 2806800514754013779}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PendantLamp_04
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -7059,7 +7059,7 @@ GameObject:
   - component: {fileID: 5429663308350581144}
   - component: {fileID: 2542001237488661597}
   - component: {fileID: 5804134032228132614}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_BarStool_02
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -7176,7 +7176,7 @@ GameObject:
   - component: {fileID: 7506658854394968742}
   - component: {fileID: 4613596563231404611}
   - component: {fileID: 6944659058954760638}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Pillar_02
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -7404,7 +7404,7 @@ GameObject:
   - component: {fileID: 933966119025209469}
   - component: {fileID: 5938078860052539148}
   - component: {fileID: 3536386168976340668}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_73
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -7520,7 +7520,7 @@ GameObject:
   - component: {fileID: 855752973244402909}
   - component: {fileID: 3835796704229213861}
   - component: {fileID: 1778398821178577634}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Chair_15
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -7733,7 +7733,7 @@ GameObject:
   - component: {fileID: 7833173652839389013}
   - component: {fileID: 9102103509525242010}
   - component: {fileID: 9135640123045968569}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_57
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -7849,7 +7849,7 @@ GameObject:
   - component: {fileID: 8612925118073800849}
   - component: {fileID: 368423152183032536}
   - component: {fileID: 7323687898139192306}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Carpets
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -7963,7 +7963,7 @@ GameObject:
   - component: {fileID: 242402062901587887}
   - component: {fileID: 70015384621920977}
   - component: {fileID: 8899000287203012107}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolTable_02
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -8082,7 +8082,7 @@ GameObject:
   - component: {fileID: 3659586881285309031}
   - component: {fileID: 136899737095335936}
   - component: {fileID: 2228838104823248434}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_39
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -8295,7 +8295,7 @@ GameObject:
   - component: {fileID: 1437816498579154489}
   - component: {fileID: 8176674119559779781}
   - component: {fileID: 470787724197481590}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_17
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -8411,7 +8411,7 @@ GameObject:
   - component: {fileID: 4493856391632406969}
   - component: {fileID: 386968091795870269}
   - component: {fileID: 4034034732927599088}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_60
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -8527,7 +8527,7 @@ GameObject:
   - component: {fileID: 658977795570892819}
   - component: {fileID: 2171373171242550587}
   - component: {fileID: 3673261728353930560}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_99
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -8758,7 +8758,7 @@ GameObject:
   - component: {fileID: 4079143320203958054}
   - component: {fileID: 1764200661774569548}
   - component: {fileID: 5001319014872870281}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolBall_09
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -8871,7 +8871,7 @@ GameObject:
   - component: {fileID: 5900770849658896540}
   - component: {fileID: 8989210434312787488}
   - component: {fileID: 1163036272211259179}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Table_03
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -8985,7 +8985,7 @@ GameObject:
   - component: {fileID: 6778051476154665649}
   - component: {fileID: 7641545900846540305}
   - component: {fileID: 5138162895768970996}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Picture_02
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -9101,7 +9101,7 @@ GameObject:
   - component: {fileID: 2760236524318879411}
   - component: {fileID: 764860922848636191}
   - component: {fileID: 3188895821245855895}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolCue_02
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -9218,7 +9218,7 @@ GameObject:
   - component: {fileID: 9054435090117169570}
   - component: {fileID: 3350394859008818622}
   - component: {fileID: 5143946040696584164}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_84
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -9335,7 +9335,7 @@ GameObject:
   - component: {fileID: 3236754428302711300}
   - component: {fileID: 1341512208057894364}
   - component: {fileID: 2999870672048273073}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Table_04
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -9582,7 +9582,7 @@ GameObject:
   - component: {fileID: 232763999043796921}
   - component: {fileID: 147547830683886612}
   - component: {fileID: 4010552137307839056}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Panelling
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -9696,7 +9696,7 @@ GameObject:
   - component: {fileID: 6906401031340384847}
   - component: {fileID: 2680982907906537052}
   - component: {fileID: 1068631238130527484}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Dartboard
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -9810,7 +9810,7 @@ GameObject:
   - component: {fileID: 3042415775115188366}
   - component: {fileID: 7781599186131045678}
   - component: {fileID: 4986388573765261501}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: BarLamp_03
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -9926,7 +9926,7 @@ GameObject:
   - component: {fileID: 5979601865833021083}
   - component: {fileID: 6868707550508798122}
   - component: {fileID: 209632020962065494}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolBall_03
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -10039,7 +10039,7 @@ GameObject:
   - component: {fileID: 3448918830849628142}
   - component: {fileID: 3455145803813165404}
   - component: {fileID: 3226511824909529337}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_90
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -10155,7 +10155,7 @@ GameObject:
   - component: {fileID: 1726862946403491831}
   - component: {fileID: 7531224725249327252}
   - component: {fileID: 7430112242773287172}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Picture_09
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -10271,7 +10271,7 @@ GameObject:
   - component: {fileID: 4740548525384830429}
   - component: {fileID: 7540426676240467861}
   - component: {fileID: 8865636273931621857}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_12
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -10387,7 +10387,7 @@ GameObject:
   - component: {fileID: 1577893180847325144}
   - component: {fileID: 4694075272821661708}
   - component: {fileID: 1931841322807848780}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_14
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -10504,7 +10504,7 @@ GameObject:
   - component: {fileID: 1357490680695600026}
   - component: {fileID: 6149625016604780594}
   - component: {fileID: 8994805364543308977}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: BeerMug_02
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -10619,7 +10619,7 @@ GameObject:
   - component: {fileID: 5218785453777839258}
   - component: {fileID: 8035037417444012633}
   - component: {fileID: 87643239829780487}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolBall_11
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -10864,7 +10864,7 @@ GameObject:
   - component: {fileID: 6213889790804183261}
   - component: {fileID: 320321459625464657}
   - component: {fileID: 2971515698772794770}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Candle_06
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -11013,7 +11013,7 @@ GameObject:
   - component: {fileID: 5023581875395389084}
   - component: {fileID: 3683785182076381433}
   - component: {fileID: 8755638284031554443}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Fireplace
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -11179,7 +11179,7 @@ GameObject:
   - component: {fileID: 4829909621282128852}
   - component: {fileID: 6552561710480620824}
   - component: {fileID: 6607421173244130253}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_80
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -11295,7 +11295,7 @@ GameObject:
   - component: {fileID: 4146693766357713168}
   - component: {fileID: 9054775667030548306}
   - component: {fileID: 7764611489789768171}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_94
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -11411,7 +11411,7 @@ GameObject:
   - component: {fileID: 6208588729978679740}
   - component: {fileID: 8980434952121240908}
   - component: {fileID: 3292677589335156297}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_37
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -11527,7 +11527,7 @@ GameObject:
   - component: {fileID: 5325129182638716165}
   - component: {fileID: 182746958159268428}
   - component: {fileID: 1765945969621168008}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Table_06
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -11738,7 +11738,7 @@ GameObject:
   - component: {fileID: 3342628473650276770}
   - component: {fileID: 3621839804890740377}
   - component: {fileID: 5656736056267074035}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Picture_03
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -11853,7 +11853,7 @@ GameObject:
   - component: {fileID: 33927869649847955}
   - component: {fileID: 5611472197219322872}
   - component: {fileID: 4812126134555233901}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolBall_15
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -11998,7 +11998,7 @@ GameObject:
   - component: {fileID: 4347978323860604779}
   - component: {fileID: 928329711073467134}
   - component: {fileID: 2473558088634939591}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: TV_Football_Arm
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -12111,7 +12111,7 @@ GameObject:
   - component: {fileID: 9169255868219764848}
   - component: {fileID: 4268193409945516251}
   - component: {fileID: 7072696239252380613}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_83
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -12228,7 +12228,7 @@ GameObject:
   - component: {fileID: 4349505781636337980}
   - component: {fileID: 4741018204594728476}
   - component: {fileID: 9106394474013458311}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_CounterPanels
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -12342,7 +12342,7 @@ GameObject:
   - component: {fileID: 3890830301199616608}
   - component: {fileID: 2010601043101955036}
   - component: {fileID: 3648345527497842067}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Chalkboard
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -12455,7 +12455,7 @@ GameObject:
   - component: {fileID: 428214933987077043}
   - component: {fileID: 7775339738338371113}
   - component: {fileID: 7549353526828372752}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_40
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -12571,7 +12571,7 @@ GameObject:
   - component: {fileID: 900745219408413316}
   - component: {fileID: 5089581348355076533}
   - component: {fileID: 5196131624844122571}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PendantLamp_06
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -12833,7 +12833,7 @@ GameObject:
   - component: {fileID: 6565882643854005192}
   - component: {fileID: 1984703394415624169}
   - component: {fileID: 7353323641361089470}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Picture_08
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -12948,7 +12948,7 @@ GameObject:
   - component: {fileID: 3631207490948474265}
   - component: {fileID: 793819274002599724}
   - component: {fileID: 1559529593473229991}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_16
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -13065,7 +13065,7 @@ GameObject:
   - component: {fileID: 7664751254322738458}
   - component: {fileID: 6515101199209361047}
   - component: {fileID: 3534448786227907439}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_71
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -13181,7 +13181,7 @@ GameObject:
   - component: {fileID: 2093650859297114968}
   - component: {fileID: 8025253790688247410}
   - component: {fileID: 9085041006104713848}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: TV
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -13298,7 +13298,7 @@ GameObject:
   - component: {fileID: 1705824571813667065}
   - component: {fileID: 3623946595283581197}
   - component: {fileID: 3312374956285954006}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_31
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -13448,7 +13448,7 @@ GameObject:
   - component: {fileID: 1384321838308650691}
   - component: {fileID: 3833972619134125749}
   - component: {fileID: 670675215930819986}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolBall_02
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -13561,7 +13561,7 @@ GameObject:
   - component: {fileID: 4000933975101061117}
   - component: {fileID: 2458594494365278927}
   - component: {fileID: 2143002900745698013}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_21
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -13677,7 +13677,7 @@ GameObject:
   - component: {fileID: 6073852625640392384}
   - component: {fileID: 8314150441978310752}
   - component: {fileID: 6254319732428515895}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_10
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -13793,7 +13793,7 @@ GameObject:
   - component: {fileID: 3466366185475926041}
   - component: {fileID: 17570567105883322}
   - component: {fileID: 1884551102732796227}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Chair_12
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -13947,7 +13947,7 @@ GameObject:
   - component: {fileID: 3979688402483307476}
   - component: {fileID: 7638087355331158790}
   - component: {fileID: 6574836739645085534}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_26
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -14063,7 +14063,7 @@ GameObject:
   - component: {fileID: 2164591238143028668}
   - component: {fileID: 4447555027026327405}
   - component: {fileID: 8056797927897215631}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Sign
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -14177,7 +14177,7 @@ GameObject:
   - component: {fileID: 1848815146181514395}
   - component: {fileID: 3495663813568879616}
   - component: {fileID: 7996969916822574733}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_13
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -14390,7 +14390,7 @@ GameObject:
   - component: {fileID: 6247725889106812522}
   - component: {fileID: 6952459535363441714}
   - component: {fileID: 7876951982126143382}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_97
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -14555,7 +14555,7 @@ GameObject:
   - component: {fileID: 6217584420218519043}
   - component: {fileID: 5028823034621991430}
   - component: {fileID: 7225973868850752223}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_03
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -14672,7 +14672,7 @@ GameObject:
   - component: {fileID: 1332262171570388423}
   - component: {fileID: 6018943017609589821}
   - component: {fileID: 2036343465759065949}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_15
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -15009,7 +15009,7 @@ GameObject:
   - component: {fileID: 2740442615182926954}
   - component: {fileID: 74871857245615269}
   - component: {fileID: 5814763119195402039}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_91
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -15222,7 +15222,7 @@ GameObject:
   - component: {fileID: 3960222688714028474}
   - component: {fileID: 507970798137920036}
   - component: {fileID: 8785131036069897347}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_24
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -15338,7 +15338,7 @@ GameObject:
   - component: {fileID: 1052630372997530346}
   - component: {fileID: 8121851063458776944}
   - component: {fileID: 1716856638192519494}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolBall_07
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -15451,7 +15451,7 @@ GameObject:
   - component: {fileID: 801741270684944234}
   - component: {fileID: 7002684462957571230}
   - component: {fileID: 6433838616841704310}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolBall_06
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -15564,7 +15564,7 @@ GameObject:
   - component: {fileID: 2519935533678713674}
   - component: {fileID: 316034481690567363}
   - component: {fileID: 3390752319484380773}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_35
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -15680,7 +15680,7 @@ GameObject:
   - component: {fileID: 2240244496290750199}
   - component: {fileID: 4013299028345727346}
   - component: {fileID: 6439522114041995844}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolBall_18
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -15793,7 +15793,7 @@ GameObject:
   - component: {fileID: 5339277929368509061}
   - component: {fileID: 485034167352237464}
   - component: {fileID: 7856356336643821217}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_66
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -15909,7 +15909,7 @@ GameObject:
   - component: {fileID: 8372647250226578327}
   - component: {fileID: 6864848772996831300}
   - component: {fileID: 2304516869418419505}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_85
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -16026,7 +16026,7 @@ GameObject:
   - component: {fileID: 7594314078238199998}
   - component: {fileID: 9095991212226705395}
   - component: {fileID: 6203109522145694306}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_BarStool_04
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -16143,7 +16143,7 @@ GameObject:
   - component: {fileID: 426165048524307266}
   - component: {fileID: 795073213258218631}
   - component: {fileID: 3154284809467529987}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_70
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -16259,7 +16259,7 @@ GameObject:
   - component: {fileID: 6406453157816663516}
   - component: {fileID: 988654839765280057}
   - component: {fileID: 3100000274912303346}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Chair_13
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -16489,7 +16489,7 @@ GameObject:
   - component: {fileID: 1853743454429363935}
   - component: {fileID: 4857219925377282542}
   - component: {fileID: 5724018157328962139}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Chair_06
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -16605,7 +16605,7 @@ GameObject:
   - component: {fileID: 8724237387020149793}
   - component: {fileID: 2411401915239538291}
   - component: {fileID: 7228267555532239375}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolBall_21
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -16718,7 +16718,7 @@ GameObject:
   - component: {fileID: 570011175303075220}
   - component: {fileID: 8755746505482767123}
   - component: {fileID: 5025019190960899202}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_44
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -16835,7 +16835,7 @@ GameObject:
   - component: {fileID: 4809654049979088508}
   - component: {fileID: 5619465612996218026}
   - component: {fileID: 1313330757247686968}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolCue
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -16952,7 +16952,7 @@ GameObject:
   - component: {fileID: 6512891505710793423}
   - component: {fileID: 6670963340810400723}
   - component: {fileID: 2846598975172170730}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: BackDoor
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -17067,7 +17067,7 @@ GameObject:
   - component: {fileID: 41170247993338913}
   - component: {fileID: 7134833672131014365}
   - component: {fileID: 3241861266546278975}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Garland_Bulbs
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -17160,7 +17160,7 @@ GameObject:
   - component: {fileID: 366932420052167571}
   - component: {fileID: 8031926072005952665}
   - component: {fileID: 1831817906954131491}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_05
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -17276,7 +17276,7 @@ GameObject:
   - component: {fileID: 7099823840406179632}
   - component: {fileID: 513816015873723131}
   - component: {fileID: 7923536418915100645}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_48
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -17392,7 +17392,7 @@ GameObject:
   - component: {fileID: 4544234069742440910}
   - component: {fileID: 7182678258973608777}
   - component: {fileID: 1135153274813859956}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Pillar_03
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -17507,7 +17507,7 @@ GameObject:
   - component: {fileID: 4910933946684035318}
   - component: {fileID: 7703839031912235715}
   - component: {fileID: 1914617280268529665}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Table_01
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -17718,7 +17718,7 @@ GameObject:
   - component: {fileID: 6176104751237625533}
   - component: {fileID: 2951462296148603129}
   - component: {fileID: 6619794231068431647}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: CoatRack
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -17834,7 +17834,7 @@ GameObject:
   - component: {fileID: 2531211774486512118}
   - component: {fileID: 348388951817324810}
   - component: {fileID: 4820350322066684687}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_82
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -17950,7 +17950,7 @@ GameObject:
   - component: {fileID: 8225513247054804972}
   - component: {fileID: 8062658836056609176}
   - component: {fileID: 1808131450481170144}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_72
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -18066,7 +18066,7 @@ GameObject:
   - component: {fileID: 4194027536529819767}
   - component: {fileID: 4015848272264044893}
   - component: {fileID: 1723690874596243341}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Picture_01
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -18182,7 +18182,7 @@ GameObject:
   - component: {fileID: 8058461451639787709}
   - component: {fileID: 1299265525889848838}
   - component: {fileID: 8015631206373553599}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_25
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -18298,7 +18298,7 @@ GameObject:
   - component: {fileID: 7393252499802027539}
   - component: {fileID: 8513204698856946385}
   - component: {fileID: 2449507471203490643}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_63
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -18511,7 +18511,7 @@ GameObject:
   - component: {fileID: 5722884966184997080}
   - component: {fileID: 1957468631148353403}
   - component: {fileID: 4884064814672990242}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: ShelfItem
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -18627,7 +18627,7 @@ GameObject:
   - component: {fileID: 4658696936308580765}
   - component: {fileID: 6561628371326999828}
   - component: {fileID: 7308476795215833749}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_42
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -18743,7 +18743,7 @@ GameObject:
   - component: {fileID: 1236935713943103391}
   - component: {fileID: 1901396892307696988}
   - component: {fileID: 374773406662891275}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolLamp_02
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -18956,7 +18956,7 @@ GameObject:
   - component: {fileID: 7813722730533737064}
   - component: {fileID: 5039056865205329634}
   - component: {fileID: 5091648906728700315}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_95
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -19105,7 +19105,7 @@ GameObject:
   - component: {fileID: 4949419951901898939}
   - component: {fileID: 6543063299142123775}
   - component: {fileID: 5922036533935731719}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_34
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -19222,7 +19222,7 @@ GameObject:
   - component: {fileID: 3841146883954910862}
   - component: {fileID: 8742692785136783919}
   - component: {fileID: 2922821635486887427}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Chair_07
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -19338,7 +19338,7 @@ GameObject:
   - component: {fileID: 6268765013815060999}
   - component: {fileID: 6616599279340600752}
   - component: {fileID: 3271846227239218870}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_69
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -19454,7 +19454,7 @@ GameObject:
   - component: {fileID: 1675594268397547952}
   - component: {fileID: 6993561904298250848}
   - component: {fileID: 898127245621420151}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Lettering
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -19567,7 +19567,7 @@ GameObject:
   - component: {fileID: 3618539656680078850}
   - component: {fileID: 4307621873213204288}
   - component: {fileID: 6106533776507225318}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: BeerMug_01
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -19779,7 +19779,7 @@ GameObject:
   - component: {fileID: 4628492913327615932}
   - component: {fileID: 541036427557734052}
   - component: {fileID: 3938525408621926747}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Chair_16
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -19895,7 +19895,7 @@ GameObject:
   - component: {fileID: 1878024714477605565}
   - component: {fileID: 4190340317926451269}
   - component: {fileID: 4658536964487201404}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Chair_01
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -20108,7 +20108,7 @@ GameObject:
   - component: {fileID: 1295761890027689720}
   - component: {fileID: 5014268776174276640}
   - component: {fileID: 6216820010396006906}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Picture_04
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -20224,7 +20224,7 @@ GameObject:
   - component: {fileID: 1834279340607631016}
   - component: {fileID: 7010396013071208301}
   - component: {fileID: 4755429108954050349}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_88
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -20379,7 +20379,7 @@ GameObject:
   - component: {fileID: 710245524416232572}
   - component: {fileID: 5348801440523572881}
   - component: {fileID: 9182259750805971738}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: BackCounter
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -20551,7 +20551,7 @@ GameObject:
   - component: {fileID: 5200145613616451961}
   - component: {fileID: 4682187678429061065}
   - component: {fileID: 9063809347720030605}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_28
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -20668,7 +20668,7 @@ GameObject:
   - component: {fileID: 9141182722129984769}
   - component: {fileID: 5885439911736455345}
   - component: {fileID: 5421768041357608925}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Candle_04
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -20783,7 +20783,7 @@ GameObject:
   - component: {fileID: 5220407104308013981}
   - component: {fileID: 1678758393676897421}
   - component: {fileID: 728400621638199004}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_07
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -20900,7 +20900,7 @@ GameObject:
   - component: {fileID: 6326199236073799697}
   - component: {fileID: 5513900878187538080}
   - component: {fileID: 951725025411595041}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_33
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -21017,7 +21017,7 @@ GameObject:
   - component: {fileID: 2974516439251076712}
   - component: {fileID: 4615766710426119161}
   - component: {fileID: 3494843591388790852}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_01
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -21134,7 +21134,7 @@ GameObject:
   - component: {fileID: 3245295706083235128}
   - component: {fileID: 6121409262400578381}
   - component: {fileID: 4872472392478632525}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Ceiling
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -21316,7 +21316,7 @@ GameObject:
   - component: {fileID: 1894909872796172961}
   - component: {fileID: 8112416612948829286}
   - component: {fileID: 7957811581543920798}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Wainscot
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -21429,7 +21429,7 @@ GameObject:
   - component: {fileID: 2974320146529500128}
   - component: {fileID: 3564141284277837580}
   - component: {fileID: 6067733582884747350}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_49
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -21546,7 +21546,7 @@ GameObject:
   - component: {fileID: 2227374085736111574}
   - component: {fileID: 7441932493670237288}
   - component: {fileID: 5791543611929513290}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: TV_Football
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -21661,7 +21661,7 @@ GameObject:
   - component: {fileID: 4469026836429826516}
   - component: {fileID: 3503532944000019458}
   - component: {fileID: 9118797464876541751}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_04
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -21777,7 +21777,7 @@ GameObject:
   - component: {fileID: 2958640605913651690}
   - component: {fileID: 228564662048886725}
   - component: {fileID: 3558266564757686169}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_18
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -21893,7 +21893,7 @@ GameObject:
   - component: {fileID: 2905994666596550496}
   - component: {fileID: 2226492320964642548}
   - component: {fileID: 2859974713434368392}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_75
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -22010,7 +22010,7 @@ GameObject:
   - component: {fileID: 5827782859017912819}
   - component: {fileID: 3037709033813152316}
   - component: {fileID: 4635203000713633138}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_55
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -22126,7 +22126,7 @@ GameObject:
   - component: {fileID: 4436687793404318257}
   - component: {fileID: 3769675748344225341}
   - component: {fileID: 8433992377118402411}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_08
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -22242,7 +22242,7 @@ GameObject:
   - component: {fileID: 7969270357611512793}
   - component: {fileID: 2739012165900157296}
   - component: {fileID: 2704649607985133022}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolBall_08
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -22355,7 +22355,7 @@ GameObject:
   - component: {fileID: 4077902393945720437}
   - component: {fileID: 8914583816191922576}
   - component: {fileID: 5798330625906835630}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PendantLamp_01
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -22470,7 +22470,7 @@ GameObject:
   - component: {fileID: 6868407739315251620}
   - component: {fileID: 196772183845684776}
   - component: {fileID: 7181726619515972439}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: BackShelf
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -22584,7 +22584,7 @@ GameObject:
   - component: {fileID: 6578686679439755493}
   - component: {fileID: 6586515029474200563}
   - component: {fileID: 389365606170714973}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_89
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -22701,7 +22701,7 @@ GameObject:
   - component: {fileID: 2482473881474783803}
   - component: {fileID: 6416305441791616173}
   - component: {fileID: 6525242838624859170}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_BarStool_01
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -22818,7 +22818,7 @@ GameObject:
   - component: {fileID: 4626430750665286008}
   - component: {fileID: 5016755648447881780}
   - component: {fileID: 5579673837580730878}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolBall_05
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -22931,7 +22931,7 @@ GameObject:
   - component: {fileID: 6396729881908161020}
   - component: {fileID: 696908430063351315}
   - component: {fileID: 2533628726127857847}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_02
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -23242,7 +23242,7 @@ GameObject:
   - component: {fileID: 4646258402961542763}
   - component: {fileID: 5087985219713360314}
   - component: {fileID: 938138853424539276}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolBall_14
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -23386,7 +23386,7 @@ GameObject:
   - component: {fileID: 5736584293742490339}
   - component: {fileID: 1412138069441739883}
   - component: {fileID: 1033898733834601065}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_22
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -23501,7 +23501,7 @@ GameObject:
   - component: {fileID: 2308175776925260153}
   - component: {fileID: 6474413446949619549}
   - component: {fileID: 4636130231463022531}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolBall_22
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -23808,7 +23808,7 @@ GameObject:
   - component: {fileID: 3758605648663993656}
   - component: {fileID: 7494072130123670697}
   - component: {fileID: 6378990154711184010}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Candle_02
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -23923,7 +23923,7 @@ GameObject:
   - component: {fileID: 8903583633775365704}
   - component: {fileID: 667110091788123497}
   - component: {fileID: 793091397263631498}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Chair_02
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -24154,7 +24154,7 @@ GameObject:
   - component: {fileID: 5741830393912265724}
   - component: {fileID: 5489488235376334582}
   - component: {fileID: 2013208718319604544}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Chair_04
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -24270,7 +24270,7 @@ GameObject:
   - component: {fileID: 1106393224415743432}
   - component: {fileID: 173901551341195497}
   - component: {fileID: 8899845825368462698}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolBall_01
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -24437,7 +24437,7 @@ GameObject:
   - component: {fileID: 665376545043544804}
   - component: {fileID: 8684727426838862966}
   - component: {fileID: 7574209674705849612}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_29
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -24553,7 +24553,7 @@ GameObject:
   - component: {fileID: 1959274759309487404}
   - component: {fileID: 7043967958849309514}
   - component: {fileID: 2462407285946965381}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_30
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -24668,7 +24668,7 @@ GameObject:
   - component: {fileID: 7719935186782961127}
   - component: {fileID: 4641428336394081935}
   - component: {fileID: 8624107443776496784}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PendantLamp_03
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -24783,7 +24783,7 @@ GameObject:
   - component: {fileID: 760632918493837833}
   - component: {fileID: 2212364680425960811}
   - component: {fileID: 8242292288993060381}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolLamp_01
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -24899,7 +24899,7 @@ GameObject:
   - component: {fileID: 8329571207445529379}
   - component: {fileID: 2721578924654672022}
   - component: {fileID: 9165813619140019186}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_92
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -25015,7 +25015,7 @@ GameObject:
   - component: {fileID: 8133346963901063745}
   - component: {fileID: 3906956848589689996}
   - component: {fileID: 4844816402756820437}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_76
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -25132,7 +25132,7 @@ GameObject:
   - component: {fileID: 5662860648041840288}
   - component: {fileID: 5950045498629076191}
   - component: {fileID: 5580108878208501509}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolBall_16
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -25245,7 +25245,7 @@ GameObject:
   - component: {fileID: 3349521526944142818}
   - component: {fileID: 5868099755051664413}
   - component: {fileID: 1135835683367837718}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_19
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -25361,7 +25361,7 @@ GameObject:
   - component: {fileID: 3352404047873347238}
   - component: {fileID: 2927530722675331501}
   - component: {fileID: 7282167452626956558}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_78
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -25478,7 +25478,7 @@ GameObject:
   - component: {fileID: 8913945012479649426}
   - component: {fileID: 7300991315010960885}
   - component: {fileID: 8184205423404992942}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PendantLamp_02
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -25593,7 +25593,7 @@ GameObject:
   - component: {fileID: 4087189444162307248}
   - component: {fileID: 480500310769062940}
   - component: {fileID: 6734892138074000237}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Candle_05
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -25811,7 +25811,7 @@ GameObject:
   - component: {fileID: 1687876947015015203}
   - component: {fileID: 7625909177492837943}
   - component: {fileID: 5664603901830922831}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolBall_20
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -25924,7 +25924,7 @@ GameObject:
   - component: {fileID: 4266567830989272257}
   - component: {fileID: 4471482157853719522}
   - component: {fileID: 8239723282707094877}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_56
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -26040,7 +26040,7 @@ GameObject:
   - component: {fileID: 6845431132716894580}
   - component: {fileID: 4492191684903694505}
   - component: {fileID: 5269426924736562599}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_45
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -26156,7 +26156,7 @@ GameObject:
   - component: {fileID: 3555223632754403383}
   - component: {fileID: 2616914761095135416}
   - component: {fileID: 3663495392436992027}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: BeerTaps
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -26275,7 +26275,7 @@ GameObject:
   - component: {fileID: 102851660839438786}
   - component: {fileID: 3624007240275205790}
   - component: {fileID: 3941625090891518703}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_64
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -26391,7 +26391,7 @@ GameObject:
   - component: {fileID: 5312139781397770374}
   - component: {fileID: 7746654452474489845}
   - component: {fileID: 6364268820428348425}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Chair_11
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -26507,7 +26507,7 @@ GameObject:
   - component: {fileID: 9101095570784427531}
   - component: {fileID: 4468755855447423192}
   - component: {fileID: 3822727160902599285}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: BeerMug_05
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -26622,7 +26622,7 @@ GameObject:
   - component: {fileID: 5934501009248447504}
   - component: {fileID: 2664851835847597793}
   - component: {fileID: 2324688990775873446}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Picture_05
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -26738,7 +26738,7 @@ GameObject:
   - component: {fileID: 9032049091741615012}
   - component: {fileID: 5097708186404971061}
   - component: {fileID: 893377965434729357}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: TV_Football_Screen
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -26851,7 +26851,7 @@ GameObject:
   - component: {fileID: 1870199469814704951}
   - component: {fileID: 3262117225216829488}
   - component: {fileID: 265861901894480111}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Picture_07
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -26967,7 +26967,7 @@ GameObject:
   - component: {fileID: 7321839289589189232}
   - component: {fileID: 364738380531747816}
   - component: {fileID: 7034988915676196523}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_Chair_17
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -27083,7 +27083,7 @@ GameObject:
   - component: {fileID: 3761899033137024410}
   - component: {fileID: 2843218156685966841}
   - component: {fileID: 7713404858379316351}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: BeerMug_03
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -27295,7 +27295,7 @@ GameObject:
   - component: {fileID: 7812726523655274024}
   - component: {fileID: 7740731531562043612}
   - component: {fileID: 6306127829793269503}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: BarLamp_01
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -27508,7 +27508,7 @@ GameObject:
   - component: {fileID: 6042400008412242153}
   - component: {fileID: 2735842347779588674}
   - component: {fileID: 4636355349468899755}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolTable
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -27662,7 +27662,7 @@ GameObject:
   - component: {fileID: 2112023050128611178}
   - component: {fileID: 6036312414156412164}
   - component: {fileID: 5329333382606911274}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_43
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -27778,7 +27778,7 @@ GameObject:
   - component: {fileID: 7391455767063519381}
   - component: {fileID: 7910886919201886672}
   - component: {fileID: 4500826385740479315}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Picture_06
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -27894,7 +27894,7 @@ GameObject:
   - component: {fileID: 5138858661474623890}
   - component: {fileID: 2431858518482875613}
   - component: {fileID: 7068585491643857453}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_32
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -28010,7 +28010,7 @@ GameObject:
   - component: {fileID: 8216555593802300417}
   - component: {fileID: 1764144576094401637}
   - component: {fileID: 7839166452171525238}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: PoolLamp_03
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -28126,7 +28126,7 @@ GameObject:
   - component: {fileID: 3317649405795495564}
   - component: {fileID: 7260501183741262884}
   - component: {fileID: 2848229846664197638}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_86
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -28243,7 +28243,7 @@ GameObject:
   - component: {fileID: 3081896048274476459}
   - component: {fileID: 8261438699369950565}
   - component: {fileID: 7141140479963286899}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: BeerMug_06
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -28358,7 +28358,7 @@ GameObject:
   - component: {fileID: 2043742584302658493}
   - component: {fileID: 6655994706039514492}
   - component: {fileID: 7697776319307073323}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_67
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -28474,7 +28474,7 @@ GameObject:
   - component: {fileID: 89119586336825617}
   - component: {fileID: 9087485571380015476}
   - component: {fileID: 2459236430786568637}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: IrishPub_BarStool_06
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -28591,7 +28591,7 @@ GameObject:
   - component: {fileID: 4195809025891761588}
   - component: {fileID: 6838703168087368042}
   - component: {fileID: 894990478128952189}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: BeerMug_04
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -28706,7 +28706,7 @@ GameObject:
   - component: {fileID: 6813591272646505945}
   - component: {fileID: 600915843865959241}
   - component: {fileID: 2217001526329873432}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_74
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -28822,7 +28822,7 @@ GameObject:
   - component: {fileID: 3535091681419945897}
   - component: {fileID: 4599412290808223137}
   - component: {fileID: 5849845732108841488}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_58
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -29034,7 +29034,7 @@ GameObject:
   - component: {fileID: 541852987896187794}
   - component: {fileID: 9083284237188535864}
   - component: {fileID: 4633827949137702839}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: BarCounter
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -29149,7 +29149,7 @@ GameObject:
   - component: {fileID: 6745879837532879826}
   - component: {fileID: 36506214923969961}
   - component: {fileID: 2953843658765829262}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Candle_03
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -29264,7 +29264,7 @@ GameObject:
   - component: {fileID: 2348123826012573773}
   - component: {fileID: 5756433142179345306}
   - component: {fileID: 3878969775805853370}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Bottle_23
   m_TagString: Untagged
   m_Icon: {fileID: 0}

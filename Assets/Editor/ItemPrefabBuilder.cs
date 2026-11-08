@@ -248,6 +248,7 @@ namespace GoldenMile.EditorTools
                 so.ApplyModifiedPropertiesWithoutUndo();
 
                 string path = $"{PrefabDir}/{name}.prefab";
+                GoldenMile.Town.TownKit.SetInteriorLayer(root);
                 var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
                 var list = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>(NetworkPrefabsPath);
                 if (list != null && !list.Contains(prefab))

@@ -41,11 +41,11 @@ namespace GoldenMile.EditorTools
         /// <summary>The town's seed. Fixed for now; a runtime generator will pick a new one per game (Docs/Decisions/0002-modular-town.md).</summary>
         public const int Seed = 1;
         /// <summary>Wandering townsfolk and cars the host spawns over the whole town.</summary>
-        public const int NpcCount = 60;
+        public const int NpcCount = 120;
         /// <summary>Anti-alcohol patrol squads (GrandmaPatrol) and grannies in each.</summary>
-        public const int PatrolSquads = 3, PatrolSquadSize = 4;
-        public const int CarCount = 14;
-        public static TownPlanSettings Settings => new() { avenues = 4, segments = 3, lotsPerRow = 5, bars = 8 };
+        public const int PatrolSquads = 6, PatrolSquadSize = 4;
+        public const int CarCount = 28;
+        public static TownPlanSettings Settings => new() { avenues = 6, segments = 4, lotsPerRow = 5, bars = 16 };
 
         static TownSceneBuilder()
         {
@@ -99,7 +99,7 @@ namespace GoldenMile.EditorTools
             // A can recycler (empty cans -> $1 each) and some litter in front of every bar.
             var recyclers = new List<GoldenMile.Items.CanRecycler>();
             for (int i = 0; i < town.bars.Count; i++) recyclers.Add(RecyclerBuilder.AddRecycler(town.bars[i].transform, Seed * 1000 + i));
-            PlaceLitterByHand(town.bars);
+            PlaceLitterByHand(town.spawnBar);
             // Trash bins to search for empty cans: along the streets and next to every recycler.
             int bins = TrashBinBuilder.AddBins(plan, recyclers);
             Debug.Log($"[GoldenMile] {bins} trash bins.");
@@ -115,16 +115,18 @@ namespace GoldenMile.EditorTools
                       $"{town.civic.Count} civic buildings, {plan.bounds.size.x:0} x {plan.bounds.size.z:0} m. Press Play.");
         }
 
-        /// <summary>Litter moved by hand: world X/Z (the height stays on the ground), valid only for this <see cref="Seed"/>'s town.</summary>
-        static void PlaceLitterByHand(List<GameObject> bars)
+        /// <summary>Litter moved by hand in front of the players' start bar: local X/Z in the bar (the height stays on the ground).</summary>
+        static void PlaceLitterByHand(GameObject spawnBar)
         {
-            foreach (var bar in bars)
+            if (spawnBar == null) return;
+            Transform can = FindChild(spawnBar.transform, "Spawn_EmptyCan_2");
+            if (can == null)
             {
-                if (bar.name != "Bar_3") continue;
-                Transform can = FindChild(bar.transform, "Spawn_EmptyCan_2");
-                if (can != null) can.position = new Vector3(-3.296f, can.position.y, -23.822f);
-                else Debug.LogWarning("[GoldenMile] No Spawn_EmptyCan_2 in Bar_3 to place by hand.");
+                Debug.LogWarning($"[GoldenMile] No Spawn_EmptyCan_2 in {spawnBar.name} to place by hand.");
+                return;
             }
+            Vector3 world = spawnBar.transform.TransformPoint(new Vector3(3.296f, 0f, 0.672f));
+            can.position = new Vector3(world.x, can.position.y, world.z);
         }
 
         static void SaveMeshes(List<Mesh> meshes)
@@ -218,7 +220,8 @@ namespace GoldenMile.EditorTools
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             var cam = camGo.AddComponent<Camera>();
             cam.nearClipPlane = 0.05f;
-            cam.farClipPlane = 300f;
+            // The fog (SetupAtmosphere) leaves under 1% of anything beyond this.
+            cam.farClipPlane = 180f;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.1f, 0.07f, 0.2f);
             camGo.AddComponent<AudioListener>();
@@ -270,8 +273,8 @@ namespace GoldenMile.EditorTools
             for (int i = 0; i < npcPrefabs.Length; i++) prefabsProp.GetArrayElementAtIndex(i).objectReferenceValue = npcPrefabs[i];
             so.FindProperty("town").objectReferenceValue = town;
             so.FindProperty("center").objectReferenceValue = spawn;
-            // Over the whole town, not just around the spawn.
-            so.FindProperty("radius").floatValue = Mathf.Max(25f, Mathf.Max(plan.bounds.extents.x, plan.bounds.extents.z) * 0.95f);
+            // Over the whole town, corners included: a circle round its middle.
+            so.FindProperty("radius").floatValue = Mathf.Max(25f, plan.bounds.extents.magnitude);
             so.FindProperty("count").intValue = NpcCount;
             // The anti-alcohol patrol: squads of grannies who beat up drunks.
             so.FindProperty("patrolPrefab").objectReferenceValue = GrandmaPatrolBuilder.Build();
@@ -359,6 +362,7 @@ namespace GoldenMile.EditorTools
             serveSpot.position = servePos;
             serveSpot.rotation = Quaternion.LookRotation(-fwd);
 
+            TownKit.SetInteriorLayer(bartender);
             bartender.AddComponent<NetworkObject>();
             NpcPrefabBuilder.AddHitReaction(bartender, animator);
             var service = bartender.AddComponent<Bartender>();

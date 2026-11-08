@@ -128,20 +128,13 @@ namespace GoldenMile.Town
             const float R = TownPlan.RoadHalfWidth, C = TownPlan.CurbHalfWidth, S = TownPlan.SidewalkHalfWidth;
             var mb = new MeshBuilder();
 
-            bool IsJunction(Vector3 p)
-            {
-                foreach (var j in plan.junctions)
-                    if ((j.position - p).sqrMagnitude < 0.01f) return true;
-                return false;
-            }
-
             foreach (var seg in plan.streets)
             {
                 Vector3 dir = seg.b - seg.a;
                 float len = dir.magnitude;
                 dir /= len;
-                float t0 = IsJunction(seg.a) ? S : 0f;
-                float t1 = IsJunction(seg.b) ? len - S : len;
+                float t0 = plan.IsJunction(seg.a) ? S : 0f;
+                float t1 = plan.IsJunction(seg.b) ? len - S : len;
                 if (t1 <= t0) continue;
                 mb.Slab(kit.asphalt, seg.a, dir, t0, t1, -R, R, TownPlan.RoadHeight, topOnly: true);
                 for (int side = -1; side <= 1; side += 2)
@@ -168,7 +161,7 @@ namespace GoldenMile.Town
                         mb.Slab(kit.asphalt, p, d, R, S, -R, R, TownPlan.RoadHeight, topOnly: true);
                         // Zebra crossing over the arm.
                         for (float c = -R + 0.5f; c + 0.45f <= R - 0.3f; c += 0.9f)
-                            mb.Slab(kit.laneLine, p, d, R + 0.6f, S - 0.6f, c, c + 0.45f, TownPlan.RoadHeight + 0.01f, topOnly: true);
+                            mb.Slab(kit.laneLine, p, d, R + TownPlan.ZebraInset, S - TownPlan.ZebraInset, c, c + 0.45f, TownPlan.RoadHeight + 0.01f, topOnly: true);
                     }
                     else
                     {

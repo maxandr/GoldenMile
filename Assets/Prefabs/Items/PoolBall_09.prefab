@@ -204,7 +204,7 @@ GameObject:
   - component: {fileID: 609355567540919835}
   - component: {fileID: 8730051380784554613}
   - component: {fileID: 3469299601646596994}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Model
   m_TagString: Untagged
   m_Icon: {fileID: 0}

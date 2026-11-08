@@ -95,6 +95,7 @@ namespace GoldenMile.EditorTools
                 so.FindProperty("drinkSeconds").floatValue = Mathf.Max(1f, drinkSeconds - 0.3f);
                 so.ApplyModifiedPropertiesWithoutUndo();
 
+                GoldenMile.Town.TownKit.SetInteriorLayer(root);
                 return PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabDir}/{root.name}.prefab");
             }
             finally
