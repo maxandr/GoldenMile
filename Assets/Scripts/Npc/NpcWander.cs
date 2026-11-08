@@ -63,7 +63,8 @@ namespace GoldenMile.Npc
             if (!IsServer) return;
             agent.speed = walkSpeed;
             agent.enabled = true;
-            if (!agent.isOnNavMesh && NavMesh.SamplePosition(transform.position, out var hit, 3f, NavMesh.AllAreas))
+            if (!agent.isOnNavMesh && NavMesh.SamplePosition(transform.position, out var hit, 3f,
+                    new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = NavMesh.AllAreas }))
                 agent.Warp(hit.position);
             Home ??= transform.position;
             Wait();
@@ -91,7 +92,7 @@ namespace GoldenMile.Npc
             {
                 if (Time.time >= waitUntil)
                 {
-                    if (TryRandomPoint(Home ?? transform.position, wanderRadius, transform.position, out Vector3 target))
+                    if (TryRandomPoint(Home ?? transform.position, wanderRadius, transform.position, out Vector3 target, agent.agentTypeID))
                     {
                         agent.SetDestination(target);
                         waiting = false;
@@ -137,14 +138,15 @@ namespace GoldenMile.Npc
         /// A random point on the NavMesh within <paramref name="radius"/> of <paramref name="center"/>
         /// that can be walked to from <paramref name="from"/> (so not on a roof or behind a wall).
         /// </summary>
-        public static bool TryRandomPoint(Vector3 center, float radius, Vector3 from, out Vector3 point)
+        public static bool TryRandomPoint(Vector3 center, float radius, Vector3 from, out Vector3 point, int agentType = 0)
         {
             var path = new NavMeshPath();
+            var filter = new NavMeshQueryFilter { agentTypeID = agentType, areaMask = NavMesh.AllAreas };
             for (int i = 0; i < 20; i++)
             {
                 Vector2 r = Random.insideUnitCircle * radius;
-                if (!NavMesh.SamplePosition(center + new Vector3(r.x, 0f, r.y), out var hit, 2f, NavMesh.AllAreas)) continue;
-                if (!NavMesh.CalculatePath(from, hit.position, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete) continue;
+                if (!NavMesh.SamplePosition(center + new Vector3(r.x, 0f, r.y), out var hit, 2f, filter)) continue;
+                if (!NavMesh.CalculatePath(from, hit.position, filter, path) || path.status != NavMeshPathStatus.PathComplete) continue;
                 point = hit.position;
                 return true;
             }

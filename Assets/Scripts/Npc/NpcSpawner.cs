@@ -48,7 +48,8 @@ namespace GoldenMile.Npc
             if (!BuildNavMesh()) return;
 
             Vector3 origin = center != null ? center.position : transform.position;
-            if (!NavMesh.SamplePosition(origin, out var hit, 5f, NavMesh.AllAreas))
+            if (!NavMesh.SamplePosition(origin, out var hit, 5f,
+                    new NavMeshQueryFilter { agentTypeID = 0, areaMask = NavMesh.AllAreas }))
             {
                 Debug.LogWarning("[NpcSpawner] No NavMesh near the NPC centre; no townsfolk spawned.");
                 return;

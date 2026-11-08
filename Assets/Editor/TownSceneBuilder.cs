@@ -84,14 +84,21 @@ namespace GoldenMile.EditorTools
             Debug.Log($"[GoldenMile] {itemSpots} item spawn points in {town.bars.Count} bars.");
             AddPlayer(town.root.transform, spawn, lookAt, plan);
 
-            var mug = DrinkPrefabBuilder.Build();
-            foreach (var bar in town.bars) AddBartender(bar.transform, mug);
+            var beer = DrinkPrefabBuilder.Build();
+            foreach (var bar in town.bars) AddBartender(bar.transform, beer);
+            // A can recycler (empty cans -> $1 each) and some litter in front of every bar.
+            var recyclers = new List<GoldenMile.Items.CanRecycler>();
+            for (int i = 0; i < town.bars.Count; i++) recyclers.Add(RecyclerBuilder.AddRecycler(town.bars[i].transform, Seed * 1000 + i));
+            // Trash bins to search for empty cans: along the streets and next to every recycler.
+            int bins = TrashBinBuilder.AddBins(plan, recyclers);
+            Debug.Log($"[GoldenMile] {bins} trash bins.");
             // Darts: a playable board on every bar's Dartboard (DartsBuilder).
             var dart = DartsBuilder.Build();
             foreach (var bar in town.bars) DartsBuilder.AddBoard(bar.transform, dart);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             HashInSceneNetworkObjects(scene);
+            ReloadPrefabs();
             AddToBuildSettings();
             Debug.Log($"[GoldenMile] Town scene built: {ScenePath} — {town.bars.Count} bars, {plan.lots.Count} plots, " +
                       $"{town.civic.Count} civic buildings, {plan.bounds.size.x:0} x {plan.bounds.size.z:0} m. Press Play.");
@@ -245,35 +252,18 @@ namespace GoldenMile.EditorTools
             // Items: the host spawns the pool cues and balls at their spawn points.
             netGo.AddComponent<GoldenMile.Items.ItemSpawner>();
 
-            AddTraffic(netGo, plan);
+            AddTraffic(netGo);
         }
 
-        /// <summary>
-        /// Cars: a CarRoute loop on each avenue (from the plan, 2 cm above the ground: the road
-        /// surface) and a TrafficSpawner on the NetworkManager that spawns the car prefabs on them.
-        /// </summary>
-        static void AddTraffic(GameObject netGo, TownPlan plan)
+        /// <summary>Cars spawn directly on the vehicle NavMesh.</summary>
+        static void AddTraffic(GameObject netGo)
         {
-            var routesRoot = new GameObject("CarRoutes").transform;
-            var routes = new List<CarRoute>();
-            for (int i = 0; i < plan.carRoutes.Count; i++)
-            {
-                var route = new GameObject($"CarRoute_{i + 1}").AddComponent<CarRoute>();
-                route.transform.SetParent(routesRoot);
-                route.transform.position = Vector3.up * TownPlan.RoadHeight;
-                route.SetPoints(plan.carRoutes[i]);
-                routes.Add(route);
-            }
-
             var traffic = netGo.AddComponent<TrafficSpawner>();
             var so = new SerializedObject(traffic);
             GameObject[] cars = VehiclePrefabBuilder.Build();
             var prefabsProp = so.FindProperty("prefabs");
             prefabsProp.arraySize = cars.Length;
             for (int i = 0; i < cars.Length; i++) prefabsProp.GetArrayElementAtIndex(i).objectReferenceValue = cars[i];
-            var routesProp = so.FindProperty("routes");
-            routesProp.arraySize = routes.Count;
-            for (int i = 0; i < routes.Count; i++) routesProp.GetArrayElementAtIndex(i).objectReferenceValue = routes[i];
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
@@ -368,6 +358,26 @@ namespace GoldenMile.EditorTools
                 }
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
+        }
+
+        /// <summary>
+        /// Reimports every prefab from disk. TownKitBuilder recreates the town materials at the start;
+        /// prefabs saved afterwards from meshes of Town.fbx (the beer can on the counter and in the
+        /// player's hand) can keep pointing at the destroyed material objects in memory, so they render
+        /// magenta until the editor restarts, although their files name the right materials.
+        /// </summary>
+        [MenuItem("GoldenMile/Reload Prefabs")]
+        public static void ReloadPrefabs()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/Prefabs" }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+                var go = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
+                    if (System.Array.Exists(r.sharedMaterials, m => m == null))
+                        Debug.LogError($"[GoldenMile] {path}: {r.name} has a missing material.", go);
+            }
         }
 
         /// <summary>A UI icon (PNG with alpha), imported as an uncompressed sprite-free texture without mipmaps.</summary>

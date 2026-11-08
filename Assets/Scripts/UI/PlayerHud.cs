@@ -1,4 +1,5 @@
 using GoldenMile.Darts;
+using GoldenMile.Gameplay;
 using GoldenMile.Items;
 using GoldenMile.Player;
 using UnityEngine;
@@ -12,7 +13,7 @@ namespace GoldenMile.UI
     /// meter and the turn (<see cref="PlayerDarts"/>, <see cref="Dartboard"/>), and the inventory's five
     /// slots at the bottom centre with a crosshair while an item is in the hand (<see cref="PlayerInventory"/>). Only reads <see cref="PlayerVitals"/> and
     /// <see cref="PlayerInteractor"/> of <see cref="PlayerNetwork.Local"/>; draws nothing until
-    /// the local player has spawned.
+    /// the local player has spawned. Money (<see cref="PlayerWallet"/>) is in the top-right corner.
     /// </summary>
     public class PlayerHud : MonoBehaviour
     {
@@ -28,6 +29,10 @@ namespace GoldenMile.UI
         PlayerInteractor interactor;
         PlayerDarts darts;
         PlayerInventory inventory;
+        PlayerWallet wallet;
+        GUIStyle moneyStyle, gainStyle, countStyle;
+        int gain;            // the last change of money, shown for a moment under the total
+        float gainUntil;
         GUIStyle label, prompt, slotStyle;
 
         void OnGUI()
@@ -41,6 +46,9 @@ namespace GoldenMile.UI
                 interactor = local.GetComponent<PlayerInteractor>();
                 darts = local.GetComponent<PlayerDarts>();
                 inventory = local.GetComponent<PlayerInventory>();
+                if (wallet != null) wallet.Changed -= OnMoneyChanged;
+                wallet = local.GetComponent<PlayerWallet>();
+                if (wallet != null) wallet.Changed += OnMoneyChanged;
             }
             if (vitals == null || !vitals.IsSpawned) return;
 
@@ -55,6 +63,8 @@ namespace GoldenMile.UI
             Bar(ref y, "Intoxication", vitals.Intoxication, IntoxicationColor);
             Bar(ref y, "Bladder", vitals.Bladder, BladderColor);
 
+            if (wallet != null && wallet.IsSpawned) DrawMoney(scale);
+
             if (darts != null && darts.IsPlaying) DrawDarts(scale, height);
             else if (inventory != null && inventory.IsSpawned) DrawInventory(scale, height);
 
@@ -68,6 +78,69 @@ namespace GoldenMile.UI
                 Fill(r, BackColor);
                 GUI.Label(r, "[E]  " + focus.Prompt, prompt);
             }
+
+            // The last GameMessages message, above the prompt, fading out.
+            float msgLeft = messageUntil - Time.unscaledTime;
+            if (msgLeft > 0f && !string.IsNullOrEmpty(message))
+            {
+                prompt ??= new GUIStyle(label) { fontSize = 16, alignment = TextAnchor.MiddleCenter };
+                float width = Screen.width / scale;
+                var r = new Rect(width / 2f - 150f, height * 0.62f - 34f, 300f, 28f);
+                float a = Mathf.Clamp01(msgLeft / 0.5f);
+                Fill(r, new Color(BackColor.r, BackColor.g, BackColor.b, BackColor.a * a));
+                Color prev = GUI.color;
+                GUI.color = new Color(1f, 1f, 1f, a);
+                GUI.Label(r, message, prompt);
+                GUI.color = prev;
+            }
+        }
+
+        const float MessageShown = 2.5f;
+        string message;
+        float messageUntil;
+
+        void OnEnable() => GameMessages.Posted += OnMessage;
+        void OnDisable() => GameMessages.Posted -= OnMessage;
+
+        void OnMessage(string text)
+        {
+            message = text;
+            messageUntil = Time.unscaledTime + MessageShown;
+        }
+
+        static readonly Color MoneyColor = new(0.55f, 0.95f, 0.45f);
+        static readonly Color LossColor = new(1f, 0.45f, 0.4f);
+        const float GainShown = 2f;
+
+        void OnMoneyChanged(int previous, int current)
+        {
+            // Changes close together add up ("+$3" for three cans, not "+$1").
+            gain = Time.unscaledTime < gainUntil ? gain + (current - previous) : current - previous;
+            gainUntil = Time.unscaledTime + GainShown;
+        }
+
+        /// <summary>The local player's money in the top-right corner, and the last change under it for a moment.</summary>
+        void DrawMoney(float scale)
+        {
+            float width = Screen.width / scale;
+            moneyStyle ??= new GUIStyle(label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight, normal = { textColor = MoneyColor } };
+            gainStyle ??= new GUIStyle(label) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
+            var r = new Rect(width - Margin - 150f, Margin, 150f, 36f);
+            Fill(r, BackColor);
+            GUI.Label(new Rect(r.x, r.y, r.width - 10f, r.height), "$" + wallet.Money, moneyStyle);
+
+            float left = gainUntil - Time.unscaledTime;
+            if (left <= 0f || gain == 0) return;
+            Color c = gain > 0 ? MoneyColor : LossColor;
+            c.a = Mathf.Clamp01(left / 0.5f);
+            gainStyle.normal.textColor = c;
+            float rise = (1f - left / GainShown) * 10f;
+            GUI.Label(new Rect(r.x, r.yMax + 2f - rise, r.width - 10f, 24f), (gain > 0 ? "+$" : "-$") + Mathf.Abs(gain), gainStyle);
+        }
+
+        void OnDestroy()
+        {
+            if (wallet != null) wallet.Changed -= OnMoneyChanged;
         }
 
         static readonly Color SweetColor = new(0.3f, 0.85f, 0.35f, 0.85f);
@@ -149,6 +222,12 @@ namespace GoldenMile.UI
                     Fill(new Rect(r.x + size / 2f - 9f, r.y + 8f, 18f, 18f), OutlineColor);
                     Fill(new Rect(r.x + size / 2f - 8f, r.y + 9f, 16f, 16f), item.HudColor);
                     GUI.Label(new Rect(r.x + 1f, r.y, r.width - 2f, r.height - 2f), item.DisplayName, slotStyle);
+                    int count = inventory.SlotCount(i);
+                    if (count > 1)
+                    {
+                        countStyle ??= new GUIStyle(label) { fontSize = 13, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperRight };
+                        GUI.Label(new Rect(r.x, r.y + 1f, r.width - 4f, 16f), "x" + count, countStyle);
+                    }
                 }
                 GUI.Label(new Rect(r.x + 4f, r.y + 1f, 14f, 14f), (i + 1).ToString(), label);
             }

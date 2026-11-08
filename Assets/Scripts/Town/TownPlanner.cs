@@ -160,9 +160,8 @@ namespace GoldenMile.Town
             WallLine(new Vector3(bx0, 0f, zN), new Vector3(bx0, 0f, zS));
 
             AddStreetFurniture(plan, settings, rng);
-            AddCarRoutes(plan, avenueZ, xE);
 
-            // Players start on the sidewalk in front of a random bar (out of the cars' lane), looking at it.
+            // Players start on the sidewalk in front of a random bar (cars keep to the road), looking at it.
             var bars = new List<int>();
             for (int i = 0; i < plan.lots.Count; i++) if (plan.lots[i].kind == LotKind.Bar) bars.Add(i);
             if (bars.Count > 0)
@@ -353,21 +352,5 @@ namespace GoldenMile.Town
             }
         }
 
-        /// <summary>One loop per avenue (the town is centred on X = 0): right-hand lanes, a U-turn before each dead end.</summary>
-        static void AddCarRoutes(TownPlan plan, float[] avenueZ, float xE)
-        {
-            const float lane = TownPlan.LaneOffset;
-            float a = xE - 14f, b = xE - 8f, c = xE - 4.4f;
-            foreach (float z in avenueZ)
-            {
-                plan.carRoutes.Add(new[]
-                {
-                    new Vector3(-a, 0f, z - lane), new Vector3(a, 0f, z - lane), new Vector3(b, 0f, z - 2.3f),
-                    new Vector3(c, 0f, z), new Vector3(b, 0f, z + 2.3f), new Vector3(a, 0f, z + lane),
-                    new Vector3(-a, 0f, z + lane), new Vector3(-b, 0f, z + 2.3f), new Vector3(-c, 0f, z),
-                    new Vector3(-b, 0f, z - 2.3f),
-                });
-            }
-        }
     }
 }

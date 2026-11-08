@@ -6,22 +6,24 @@ using UnityEngine.InputSystem;
 namespace GoldenMile.Player
 {
     /// <summary>
-    /// Drinking a served drink. The player takes a drink with E (a <see cref="DrinkPickup"/>,
+    /// Drinking a served drink. The player takes a drink with E (a <see cref="DrinkPickup"/>, a can of beer,
     /// through <see cref="PlayerInteractor"/>); the server hands it over here
     /// (<see cref="IDrinker.TryStartDrinking"/>) and remembers it, then tells the owner to drink:
     /// the upper-body Drink layer of the Animator plays the Drink clip (bool Drinking, replicated
-    /// by NetworkAnimator; the legs keep walking), with the mug in the left hand on every client.
+    /// by NetworkAnimator; the legs keep walking), with the can in the left hand on every client.
     /// When the clip ends the owner tells the server, which applies the drink it handed over
     /// (<see cref="PlayerVitals.Drink"/>; ADR 0001: vitals are server-authoritative, the client
-    /// cannot pick the numbers). What being drunk does afterwards is <see cref="PlayerDrunkenness"/>'s job.
-    /// A knockdown cancels the drink (the mug is lost, nothing is drunk).
+    /// cannot pick the numbers) and gives the player what is left (the empty can, <see cref="DrinkData.Empty"/>). What being drunk does afterwards is <see cref="PlayerDrunkenness"/>'s job.
+    /// A knockdown cancels the drink (the can is lost, nothing is drunk).
     /// </summary>
     public class PlayerDrinking : NetworkBehaviour, IDrinker
     {
         [SerializeField] Animator animator;
         [SerializeField] PlayerKnockdown knockdown;
         [SerializeField] PlayerVitals vitals;
-        [Tooltip("The mug in the left hand, shown while the Drink layer plays (on every client).")]
+        [Tooltip("Gets what is left of a drink (DrinkData.Empty: the empty can).")]
+        [SerializeField] PlayerInventory inventory;
+        [Tooltip("The can in the left hand, shown while the Drink layer plays (on every client).")]
         [SerializeField] GameObject heldMug;
 
         [Tooltip("Length of the Drink clip (s); PlayerPrefabBuilder sets it from the clip.")]
@@ -117,6 +119,7 @@ namespace GoldenMile.Player
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId || handedOver == null) return;
             vitals.Drink(handedOver.Alcohol, handedOver.Volume);
+            if (handedOver.Empty != null && inventory != null) inventory.ServerGive(handedOver.Empty);
             handedOver = null;
             holding.Value = false;
         }

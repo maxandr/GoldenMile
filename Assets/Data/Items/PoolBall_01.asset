@@ -17,6 +17,7 @@ MonoBehaviour:
   use: 1
   worldPrefab: {fileID: 5890277579391403451, guid: 1e8ede4778ba4884ebc8fef5ec4fc85e, type: 3}
   heldPrefab: {fileID: 158357088737448554, guid: 2f0ca0bf78b1eb44181ba7cae5012543, type: 3}
+  maxStack: 10
   twoHanded: 0
   gripFromButt: 0
   buttOverhang: 0.1

@@ -32,6 +32,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: M_BinGreen
+    second: {fileID: 2100000, guid: 36a23904bf718c943b817ba6d360e79a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: M_BottleAmber
     second: {fileID: 2100000, guid: 8b1017c9dcd3dc640bf95867e78be2f8, type: 2}
   - first:
@@ -84,6 +89,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: M_BrickRed
     second: {fileID: 2100000, guid: 1822a53094b753d4d830954ae55c3c92, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_CanGold
+    second: {fileID: 2100000, guid: 5f8c0e6489b4f954eb75ad2a71057dec, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_CanTop
+    second: {fileID: 2100000, guid: 4970c6cc4d53ebc48bbb5771cc04d499, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -202,6 +217,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: M_Paper
+    second: {fileID: 2100000, guid: 3af4d9091bd324948be820b5cd57635f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: M_Plant
     second: {fileID: 2100000, guid: 748d180fe1279394f8d97e61702fbcda, type: 2}
   - first:
@@ -224,6 +244,21 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: M_Purple
     second: {fileID: 2100000, guid: b6fa0516297ff084ea8b7d14f343849b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_RecyclerGreen
+    second: {fileID: 2100000, guid: 55e8e03c8f51d2c4b8357d01cef1b465, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_RecyclerLight
+    second: {fileID: 2100000, guid: d1b1e79a8d651414a9cc5a92fecdc630, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_RecyclerSign
+    second: {fileID: 2100000, guid: 97411a699068c204c83a31fe8b04d203, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

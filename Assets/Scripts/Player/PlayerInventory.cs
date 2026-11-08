@@ -8,7 +8,8 @@ using UnityEngine.InputSystem;
 namespace GoldenMile.Player
 {
     /// <summary>
-    /// The player's inventory: <see cref="Size"/> slots, each empty or holding one item
+    /// The player's inventory: <see cref="Size"/> slots, each empty or holding a stack of one kind of item
+    /// (up to <see cref="ItemData.MaxStack"/>, 10; a picked-up item joins a stack of its kind first)
     /// (<see cref="ItemData"/>, sent as its <see cref="ItemDatabase"/> id). Implements
     /// <see cref="IItemHolder"/>, so E on an <see cref="ItemPickup"/> puts the item here.
     ///
@@ -25,7 +26,7 @@ namespace GoldenMile.Player
     /// Throw (a ball): plays Throw (bool Throwing); at the release the owner sends the hand position
     /// and the velocity towards what the crosshair is on; the server takes the item out of the slot,
     /// spawns its world prefab and launches it (<see cref="ItemPickup.ServerLaunch"/>).
-    /// Q drops the item in the hand in front of the player. When the player leaves, the server drops
+    /// Q drops one item of the stack in the hand in front of the player; a throw uses one. When the player leaves, the server drops
     /// everything so nothing is lost.
     /// </summary>
     public class PlayerInventory : NetworkBehaviour, IItemHolder
@@ -82,20 +83,35 @@ namespace GoldenMile.Player
         public int Selected => selected.Value;
         public ItemDatabase Database => database;
         /// <summary>The item id in slot <paramref name="i"/>, or <see cref="ItemDatabase.None"/>.</summary>
-        public int SlotItem(int i) => i >= 0 && i < slots.Count ? slots[i] : ItemDatabase.None;
+        public int SlotItem(int i) => i >= 0 && i < slots.Count ? IdOf(slots[i]) : ItemDatabase.None;
+        /// <summary>How many items are stacked in slot <paramref name="i"/> (0 when empty).</summary>
+        public int SlotCount(int i) => i >= 0 && i < slots.Count ? CountIn(slots[i]) : 0;
+
+        // A slot is one int: the item id in the low 16 bits and the stack size above them, so the id
+        // and the count always arrive together. Empty = ItemDatabase.None.
+        const int CountShift = 16, IdMask = 0xFFFF;
+        static int Pack(int id, int count) => count <= 0 || id < 0 ? ItemDatabase.None : (count << CountShift) | id;
+        static int IdOf(int slot) => slot < 0 ? ItemDatabase.None : slot & IdMask;
+        static int CountIn(int slot) => slot < 0 ? 0 : slot >> CountShift;
         /// <summary>The item in the hand, or null.</summary>
         public ItemData Current => database != null ? database.Get(SlotItem(selected.Value)) : null;
         /// <summary>Owner: an item is being swung or thrown.</summary>
         public bool IsUsing => using_ != null;
 
-        public bool HasRoom
+        public bool HasRoomFor(ItemData item) => IsSpawned && database != null && FreeSlotFor(database.IdOf(item), item) >= 0;
+
+        /// <summary>The slot <paramref name="item"/> would go to: a stack of it with room (the one in the hand first), else an empty slot (the hand first); -1 if none.</summary>
+        int FreeSlotFor(int id, ItemData item)
         {
-            get
-            {
-                if (!IsSpawned) return false;
-                for (int i = 0; i < slots.Count; i++) if (slots[i] == ItemDatabase.None) return true;
-                return false;
-            }
+            if (id == ItemDatabase.None || item == null) return -1;
+            int sel = selected.Value;
+            if (sel >= 0 && sel < slots.Count && SlotItem(sel) == id && SlotCount(sel) < item.MaxStack) return sel;
+            for (int i = 0; i < slots.Count; i++)
+                if (SlotItem(i) == id && SlotCount(i) < item.MaxStack) return i;
+            if (sel >= 0 && sel < slots.Count && slots[sel] == ItemDatabase.None) return sel;
+            for (int i = 0; i < slots.Count; i++)
+                if (slots[i] == ItemDatabase.None) return i;
+            return -1;
         }
 
         bool Busy =>
@@ -143,7 +159,7 @@ namespace GoldenMile.Player
 
             // Leaving: everything carried falls where the player stood.
             if (IsServer && NetworkManager != null && !NetworkManager.ShutdownInProgress)
-                for (int i = 0; i < slots.Count; i++) ServerDropSlot(i);
+                for (int i = 0; i < slots.Count; i++) ServerDropSlot(i, default, all: true);
             ShowHeld(ItemDatabase.None);
         }
 
@@ -154,26 +170,58 @@ namespace GoldenMile.Player
             if (!IsServer || database == null) return false;
             int id = database.IdOf(item);
             if (id == ItemDatabase.None) { Debug.LogWarning($"[PlayerInventory] {item} is not in the item database.", this); return false; }
-            // Into the hand if it is empty, else the first free slot.
-            int slot = selected.Value >= 0 && selected.Value < slots.Count && slots[selected.Value] == ItemDatabase.None ? selected.Value : -1;
-            for (int i = 0; slot < 0 && i < slots.Count; i++)
-                if (slots[i] == ItemDatabase.None) slot = i;
+            int slot = FreeSlotFor(id, item);
             if (slot < 0) return false;
-            slots[slot] = id;
+            slots[slot] = Pack(id, SlotCount(slot) + 1);
             return true;
         }
 
-        /// <summary>Server: the item in <paramref name="slot"/> falls out in front of the player (with <paramref name="velocity"/>).</summary>
-        void ServerDropSlot(int slot, Vector3 velocity = default)
+        public int CountOf(ItemData item)
+        {
+            if (!IsSpawned || database == null || item == null) return 0;
+            int id = database.IdOf(item), n = 0;
+            for (int i = 0; i < slots.Count; i++) if (SlotItem(i) == id) n += SlotCount(i);
+            return n;
+        }
+
+        public int RemoveAll(ItemData item)
+        {
+            if (!IsServer || database == null || item == null) return 0;
+            int id = database.IdOf(item), n = 0;
+            for (int i = 0; i < slots.Count; i++)
+                if (SlotItem(i) == id) { n += SlotCount(i); slots[i] = ItemDatabase.None; }
+            return n;
+        }
+
+        /// <summary>Server: takes one item out of the stack in <paramref name="slot"/>.</summary>
+        void TakeOne(int slot) => slots[slot] = Pack(SlotItem(slot), SlotCount(slot) - 1);
+
+        /// <summary>Server: gives <paramref name="item"/> to the player; with no free slot it falls at their feet.</summary>
+        public void ServerGive(ItemData item)
+        {
+            if (!IsServer || item == null || TryAdd(item) || item.WorldPrefab == null) return;
+            var pickup = Instantiate(item.WorldPrefab, transform.TransformPoint(dropOffset), transform.rotation);
+            pickup.NetworkObject.Spawn(true);
+            pickup.ServerLaunch(transform.forward * 0.5f, transform, OwnerClientId);
+        }
+
+        /// <summary>Server: one item of the stack in <paramref name="slot"/> (all of them with <paramref name="all"/>)
+        /// falls out in front of the player (with <paramref name="velocity"/>).</summary>
+        void ServerDropSlot(int slot, Vector3 velocity = default, bool all = false)
         {
             var item = database != null ? database.Get(SlotItem(slot)) : null;
             if (item == null) return;
-            slots[slot] = ItemDatabase.None;
-            if (item.WorldPrefab == null) return;
-            Vector3 at = transform.TransformPoint(dropOffset);
-            var pickup = Instantiate(item.WorldPrefab, at, transform.rotation);
-            pickup.NetworkObject.Spawn(true);
-            pickup.ServerLaunch(velocity, transform, OwnerClientId);
+            int n = all ? SlotCount(slot) : 1;
+            for (int k = 0; k < n; k++)
+            {
+                TakeOne(slot);
+                if (item.WorldPrefab == null) continue;
+                // A pile spreads out a little instead of spawning inside itself.
+                Vector3 at = transform.TransformPoint(dropOffset + new Vector3((k % 3 - 1) * 0.15f, 0.12f * (k / 3), 0f));
+                var pickup = Instantiate(item.WorldPrefab, at, transform.rotation);
+                pickup.NetworkObject.Spawn(true);
+                pickup.ServerLaunch(velocity, transform, OwnerClientId);
+            }
         }
 
         [Rpc(SendTo.Server)]
@@ -235,7 +283,7 @@ namespace GoldenMile.Player
             if (item == null || item.Use != ItemUse.Throw || item.WorldPrefab == null || !ServerMayAct(item, origin)) return;
             if (velocity.magnitude > item.ThrowSpeed * 1.5f) velocity = velocity.normalized * item.ThrowSpeed;
 
-            slots[slot] = ItemDatabase.None;
+            TakeOne(slot);
             var pickup = Instantiate(item.WorldPrefab, origin, Random.rotation);
             pickup.NetworkObject.Spawn(true);
             pickup.ServerLaunch(velocity, transform, OwnerClientId);
@@ -277,7 +325,8 @@ namespace GoldenMile.Player
         void OnSlotsChanged(NetworkListEvent<int> change)
         {
             if (!IsOwner) return;
-            if (thrownSlot >= 0 && SlotItem(thrownSlot) == ItemDatabase.None) thrownSlot = -1;
+            // The server took the thrown item out of its stack: the next one of the stack shows in the hand.
+            if (thrownSlot >= 0 && change.Index == thrownSlot) thrownSlot = -1;
             // Picked something up with empty hands: take it in the hand.
             bool added = change.Type == NetworkListEvent<int>.EventType.Value && change.Value != ItemDatabase.None;
             if (added && !IsUsing && Current == null) selected.Value = change.Index;

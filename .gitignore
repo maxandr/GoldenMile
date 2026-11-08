@@ -147,5 +147,8 @@ steam_appid.txt
 # Claude Code
 /.claude/
 
+# Local Codex instructions
+/AGENTS.md
+
 # Blender scripts import each other (mesh_cleanup.py)
 __pycache__/

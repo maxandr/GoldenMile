@@ -11,7 +11,7 @@ namespace GoldenMile.EditorTools
     /// Builds a networked prefab for each car (VehicleSetup.Vehicles) in
     /// Assets/Prefabs/Vehicles/{name}.prefab and adds it to the network prefab list:
     ///   root  NetworkObject, NetworkTransform (Server), kinematic Rigidbody, BoxCollider,
-    ///         CarDriver (server drives it along the CarRoute), CarWheels (spins the wheels everywhere)
+    ///         CarDriver (server navigates across the town), CarWheels (spins the wheels everywhere)
     ///   child the car model (Body + Wheel_FL/FR/RL/RR).
     /// GoldenMile > Build Vehicle Prefabs; TownSceneBuilder calls it too.
     /// </summary>

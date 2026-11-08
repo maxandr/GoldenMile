@@ -28,6 +28,8 @@ namespace GoldenMile.Items
         [SerializeField] ItemUse use;
         [SerializeField] ItemPickup worldPrefab;
         [SerializeField] GameObject heldPrefab;
+        [Tooltip("How many of it fit in one inventory slot.")]
+        [Min(1)] [SerializeField] int maxStack = 10;
 
         [Header("Hold")]
         [Tooltip("Held with both hands: the item runs from the left fist through the right one (PlayerInventory).")]
@@ -66,6 +68,7 @@ namespace GoldenMile.Items
         public ItemUse Use => use;
         public ItemPickup WorldPrefab => worldPrefab;
         public GameObject HeldPrefab => heldPrefab;
+        public int MaxStack => Mathf.Max(1, maxStack);
         public bool TwoHanded => twoHanded;
         public float GripFromButt => gripFromButt;
         public float ButtOverhang => buttOverhang;

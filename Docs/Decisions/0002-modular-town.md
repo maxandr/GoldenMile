@@ -15,7 +15,7 @@ Split "what the town is" from "what it is made of":
   types are added by modelling them in the .blend as their own object and listing them in
   `TownKitBuilder`.
 - **Plan** (`TownPlan`): plain data — street segments, junctions, plots (kind, variant, position,
-  facing), props, boundary walls, car routes, spawn point. `TownPlanner.Plan(settings, seed)`
+  facing), props, boundary walls, spawn point. `TownPlanner.Plan(settings, seed)`
   computes it: a grid of avenues and cross streets, rows of 12 m plots, bars placed far apart,
   house variants, hydrants and the start bar all picked from the seed. Same seed → same town.
 - **Assembly** (`TownAssembler`): plan + kit → GameObjects, plus generated meshes for the
@@ -36,7 +36,7 @@ nothing changes for networking.
 3. Things that must be networked become prefabs spawned by the server at plan positions:
    the bartender (now in-scene, placed per bar by `TownSceneBuilder.AddBartender`) turns into a
    network prefab spawned at each bar's `NPC_Bartender`; spawn point, NPC NavMesh
-   (`NpcSpawner` already bakes at runtime) and car routes (`CarRoute.SetPoints`) come from the plan.
+   (`NpcSpawner` already bakes at runtime) come from the plan; traffic samples its own vehicle NavMesh (ADR 0003).
 4. The scene keeps only the camera, lights/atmosphere and the NetworkManager.
 5. Other location types (a harbour, a highway…) are other planners producing the same
    `TownPlan` data, or new plot/prop kinds in it.

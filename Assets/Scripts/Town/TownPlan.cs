@@ -60,7 +60,7 @@ namespace GoldenMile.Town
 
     /// <summary>
     /// Everything the town is made of, as data: streets, building plots, street furniture, the
-    /// boundary, car routes and the spawn point. <see cref="TownPlanner"/> computes it from a seed;
+    /// boundary and the spawn point. <see cref="TownPlanner"/> computes it from a seed;
     /// <see cref="TownAssembler"/> turns it into GameObjects from a <see cref="TownKit"/>.
     /// Keeping the plan separate from the geometry is what lets the town later be generated at
     /// runtime from a seed shared over the network (Docs/Decisions/0002-modular-town.md).
@@ -76,7 +76,6 @@ namespace GoldenMile.Town
         public const float RoadHeight = 0.02f;
         public const float CurbHeight = 0.17f;
         public const float SidewalkHeight = 0.15f;
-        public const float LaneOffset = 1.9f;
 
         public int seed;
         public Bounds bounds;
@@ -85,8 +84,6 @@ namespace GoldenMile.Town
         public List<Lot> lots = new();
         public List<Prop> props = new();
         public List<Wall> walls = new();
-        /// <summary>Closed loops for cars (world X/Z points, right-hand traffic).</summary>
-        public List<Vector3[]> carRoutes = new();
         public Vector3 spawnPoint;
         public float spawnYaw;
         /// <summary>Index in <see cref="lots"/> of the bar the players start in front of.</summary>

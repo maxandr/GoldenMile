@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e69747226f8554c46a6830de92153309, type: 3}
+  m_Name: EmptyCan
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Items.ItemData
+  displayName: Empty Can
+  hudColor: {r: 0.96, g: 0.66, b: 0.12, a: 1}
+  use: 1
+  worldPrefab: {fileID: 1506865912536260941, guid: d9e5f45551cc290439cbd0af0dd3cc0b, type: 3}
+  heldPrefab: {fileID: 4859102030362860256, guid: 92c5fd79801296b4496c2bc8237d4bdd, type: 3}
+  maxStack: 10
+  twoHanded: 0
+  gripFromButt: 0
+  buttOverhang: 0.1
+  useDuration: 1.3333334
+  actionTime: 0.6666667
+  damage: 0.02
+  reach: 1.7
+  sweepRadius: 0.45
+  knockdownSpeed: 4
+  pushSpeed: 4
+  impactSpeed: 14
+  throwSpeed: 16

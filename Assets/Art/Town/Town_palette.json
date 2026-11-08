@@ -86,6 +86,23 @@
    "tile": 1.0
   },
   {
+   "name": "M_BinGreen",
+   "color": [
+    0.2,
+    0.46,
+    0.34
+   ],
+   "smoothness": 0.45,
+   "emission": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "emissionStrength": 0.0,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
    "name": "M_BottleAmber",
    "color": [
     0.7215686175912797,
@@ -271,6 +288,40 @@
    "emissionStrength": 0.0,
    "texture": "T_Brick",
    "tile": 1.6
+  },
+  {
+   "name": "M_CanGold",
+   "color": [
+    0.96,
+    0.66,
+    0.12
+   ],
+   "smoothness": 0.8,
+   "emission": [
+    0.96,
+    0.66,
+    0.12
+   ],
+   "emissionStrength": 0.25,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
+   "name": "M_CanTop",
+   "color": [
+    0.78,
+    0.8,
+    0.84
+   ],
+   "smoothness": 0.85,
+   "emission": [
+    0.78,
+    0.8,
+    0.84
+   ],
+   "emissionStrength": 0.1,
+   "texture": "",
+   "tile": 1.0
   },
   {
    "name": "M_Candle",
@@ -664,6 +715,23 @@
    "tile": 1.0
   },
   {
+   "name": "M_Paper",
+   "color": [
+    0.92,
+    0.88,
+    0.78
+   ],
+   "smoothness": 0.1,
+   "emission": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "emissionStrength": 0.0,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
    "name": "M_Plant",
    "color": [
     0.2901960725767895,
@@ -745,6 +813,57 @@
     0.7843137324748333
    ],
    "emissionStrength": 1.0,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
+   "name": "M_RecyclerGreen",
+   "color": [
+    0.16,
+    0.55,
+    0.36
+   ],
+   "smoothness": 0.55,
+   "emission": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "emissionStrength": 0.0,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
+   "name": "M_RecyclerLight",
+   "color": [
+    0.35,
+    1.0,
+    0.45
+   ],
+   "smoothness": 0.6,
+   "emission": [
+    0.35,
+    1.0,
+    0.45
+   ],
+   "emissionStrength": 2.0,
+   "texture": "",
+   "tile": 1.0
+  },
+  {
+   "name": "M_RecyclerSign",
+   "color": [
+    1.0,
+    0.84,
+    0.3
+   ],
+   "smoothness": 0.4,
+   "emission": [
+    1.0,
+    0.84,
+    0.3
+   ],
+   "emissionStrength": 1.2,
    "texture": "",
    "tile": 1.0
   },

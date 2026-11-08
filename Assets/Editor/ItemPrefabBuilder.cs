@@ -35,6 +35,8 @@ namespace GoldenMile.EditorTools
 
         const string CueMesh = "PoolCue";
         const string BallMeshPrefix = "PoolBall_";
+        const string EmptyCanMesh = "BeerCan_Crushed";
+        public const string EmptyCanPath = DataDir + "/EmptyCan.asset";
         // Where the right fist holds the cue, from its butt (m).
         const float CueGripFromButt = 0.3f;
         const float HeldBallScale = 1.6f;
@@ -55,7 +57,7 @@ namespace GoldenMile.EditorTools
             var sources = new Dictionary<string, (Mesh mesh, Material[] mats)>();
             foreach (var t in town.GetComponentsInChildren<Transform>(true))
                 if (t.TryGetComponent(out MeshFilter mf) && mf.sharedMesh != null && t.TryGetComponent(out MeshRenderer mr)
-                    && (mf.sharedMesh.name == CueMesh || mf.sharedMesh.name.StartsWith(BallMeshPrefix)) && !sources.ContainsKey(mf.sharedMesh.name))
+                    && (mf.sharedMesh.name == CueMesh || mf.sharedMesh.name == EmptyCanMesh || mf.sharedMesh.name.StartsWith(BallMeshPrefix)) && !sources.ContainsKey(mf.sharedMesh.name))
                     sources[mf.sharedMesh.name] = (mf.sharedMesh, TownMaterials(mr.sharedMaterials));
 
             byMesh = new Dictionary<string, ItemData>();
@@ -65,6 +67,9 @@ namespace GoldenMile.EditorTools
             else Debug.LogWarning($"[GoldenMile] No {CueMesh} mesh in {TownModelPath}.");
             foreach (var name in sources.Keys.Where(n => n.StartsWith(BallMeshPrefix)).OrderBy(n => n))
                 items.Add(byMesh[name] = BuildBall(name, sources[name].mesh, sources[name].mats));
+            if (sources.TryGetValue(EmptyCanMesh, out var can))
+                items.Add(BuildEmptyCan(can.mesh, can.mats));
+            else Debug.LogWarning($"[GoldenMile] No {EmptyCanMesh} mesh in {TownModelPath} (Art/Blender/add_cans_recycler.py); no empty cans.");
 
             var db = AssetDatabase.LoadAssetAtPath<ItemDatabase>(DatabasePath);
             if (db == null) { db = ScriptableObject.CreateInstance<ItemDatabase>(); AssetDatabase.CreateAsset(db, DatabasePath); }
@@ -159,6 +164,31 @@ namespace GoldenMile.EditorTools
             Color colour = mats.Length > 0 && mats[0] != null && mats[0].HasProperty("_BaseColor") ? mats[0].GetColor("_BaseColor") : Color.white;
             SetItem(item, "Ball", colour, ItemUse.Throw, world, held,
                 CharacterSetup.ThrowDuration, CharacterSetup.ThrowReleaseTime, damage: 0.1f);
+            return item;
+        }
+
+        // ------------------------------------------------------------------ empty can
+
+        /// <summary>
+        /// The empty (crushed) beer can: left in the inventory by a drunk beer (DrinkData.Empty), worth
+        /// $1 at a CanRecycler, and throwable like a ball (it barely hurts).
+        /// </summary>
+        static ItemData BuildEmptyCan(Mesh mesh, Material[] mats)
+        {
+            Vector3 centre = mesh.bounds.center;
+            Vector3 ext = mesh.bounds.extents;
+            var item = AssetDatabase.LoadAssetAtPath<ItemData>(EmptyCanPath);
+            if (item == null) { item = ScriptableObject.CreateInstance<ItemData>(); AssetDatabase.CreateAsset(item, EmptyCanPath); }
+            var world = BuildWorld("EmptyCan", item, mesh, mats, Quaternion.identity, -centre, 0.05f, root =>
+            {
+                var col = root.AddComponent<CapsuleCollider>();
+                col.direction = 1;
+                col.radius = Mathf.Max(ext.x, ext.z) * 0.85f;
+                col.height = Mathf.Max(ext.y * 2f, col.radius * 2f);
+            }, range: 1.5f);
+            var held = BuildHeld("EmptyCan_Held", mesh, mats, Quaternion.identity, -centre, HeldBallScale);
+            SetItem(item, "Empty Can", new Color(0.96f, 0.66f, 0.12f), ItemUse.Throw, world, held,
+                CharacterSetup.ThrowDuration, CharacterSetup.ThrowReleaseTime, damage: 0.02f);
             return item;
         }
 

@@ -47,7 +47,7 @@ namespace GoldenMile.Items
         public override Vector3 InteractPoint => body != null ? body.worldCenterOfMass : transform.position;
 
         public override bool CanInteract(GameObject player) =>
-            item != null && player.TryGetComponent(out IItemHolder holder) && holder.HasRoom;
+            item != null && player.TryGetComponent(out IItemHolder holder) && holder.HasRoomFor(item);
 
         public override void Interact(GameObject player)
         {
