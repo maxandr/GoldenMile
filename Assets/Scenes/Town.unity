@@ -23454,7 +23454,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Vehicles.TrafficSpawner
   prefabs:
   - {fileID: 1517295768865119197, guid: 7d79f952f0b57f34a866d6df7f894b48, type: 3}
-  carCount: 4
+  carCount: 14
 --- !u!114 &902886767
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -23487,7 +23487,8 @@ MonoBehaviour:
   - {fileID: 5803120211167987440, guid: 31161693367df0440898766708c9d421, type: 3}
   town: {fileID: 1307695408}
   center: {fileID: 267788903}
-  radius: 71.04
+  radius: 130.15
+  count: 60
   agentRadius: 0.3
   agentHeight: 1.7
   agentClimb: 0.35

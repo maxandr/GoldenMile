@@ -40,6 +40,9 @@ namespace GoldenMile.EditorTools
 
         /// <summary>The town's seed. Fixed for now; a runtime generator will pick a new one per game (Docs/Decisions/0002-modular-town.md).</summary>
         public const int Seed = 1;
+        /// <summary>Wandering townsfolk and cars the host spawns over the whole town.</summary>
+        public const int NpcCount = 60;
+        public const int CarCount = 14;
         public static TownPlanSettings Settings => new() { avenues = 4, segments = 3, lotsPerRow = 5, bars = 8 };
 
         static TownSceneBuilder()
@@ -246,7 +249,9 @@ namespace GoldenMile.EditorTools
             for (int i = 0; i < npcPrefabs.Length; i++) prefabsProp.GetArrayElementAtIndex(i).objectReferenceValue = npcPrefabs[i];
             so.FindProperty("town").objectReferenceValue = town;
             so.FindProperty("center").objectReferenceValue = spawn;
-            so.FindProperty("radius").floatValue = Mathf.Max(25f, Mathf.Min(plan.bounds.extents.x, plan.bounds.extents.z) * 0.6f);
+            // Over the whole town, not just around the spawn.
+            so.FindProperty("radius").floatValue = Mathf.Max(25f, Mathf.Max(plan.bounds.extents.x, plan.bounds.extents.z) * 0.95f);
+            so.FindProperty("count").intValue = NpcCount;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             // Items: the host spawns the pool cues and balls at their spawn points.
@@ -264,6 +269,7 @@ namespace GoldenMile.EditorTools
             var prefabsProp = so.FindProperty("prefabs");
             prefabsProp.arraySize = cars.Length;
             for (int i = 0; i < cars.Length; i++) prefabsProp.GetArrayElementAtIndex(i).objectReferenceValue = cars[i];
+            so.FindProperty("carCount").intValue = CarCount;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 

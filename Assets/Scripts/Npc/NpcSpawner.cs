@@ -7,7 +7,7 @@ namespace GoldenMile.Npc
 {
     /// <summary>
     /// Server side: when a game is hosted, builds the town's NavMesh from its colliders and
-    /// spawns one networked copy of each townsfolk prefab at a random reachable spot around
+    /// spawns <see cref="count"/> networked townsfolk (the prefabs in turn) at random reachable spots around
     /// <see cref="center"/>. Clients get the NPCs through NGO and never need the NavMesh.
     /// Sits on the NetworkManager (TownSceneBuilder adds it); the prefabs come from NpcPrefabBuilder
     /// and must be in the network prefab list.
@@ -21,6 +21,8 @@ namespace GoldenMile.Npc
         [Tooltip("Centre of the area the NPCs spawn and wander in.")]
         [SerializeField] Transform center;
         [SerializeField] float radius = 25f;
+        [Tooltip("How many townsfolk to spawn in total; the prefabs are taken in turn.")]
+        [SerializeField, Min(0)] int count = 30;
 
         [Header("NavMesh agent")]
         [SerializeField] float agentRadius = 0.3f;
@@ -56,9 +58,13 @@ namespace GoldenMile.Npc
             }
             origin = hit.position;
 
-            foreach (var prefab in prefabs)
+            var valid = new List<GameObject>();
+            foreach (var p in prefabs) if (p != null) valid.Add(p);
+            if (valid.Count == 0) return;
+
+            for (int i = 0; i < count; i++)
             {
-                if (prefab == null) continue;
+                var prefab = valid[i % valid.Count];
                 NpcWander.TryRandomPoint(origin, radius, origin, out Vector3 pos);
                 var go = Instantiate(prefab, pos, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
                 if (go.TryGetComponent(out NpcWander wander))
