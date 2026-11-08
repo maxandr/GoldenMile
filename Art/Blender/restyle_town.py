@@ -19,6 +19,7 @@ import math
 import os
 import sys
 
+import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
@@ -43,6 +44,9 @@ NEW_MATERIALS = {
     "M_Soil": ((0.24, 0.16, 0.11), 0.05, 0.0),
     "M_EnamelGreen": ((0.2, 0.44, 0.3), 0.6, 0.0),
     "M_MugGlass": ((0.86, 0.9, 0.84), 0.9, 0.15),
+    "M_FeltCushion": ((0.07, 0.33, 0.2), 0.1, 0.0),
+    "M_PocketDark": ((0.02, 0.016, 0.014), 0.0, 0.0),
+    "M_PocketLeather": ((0.2, 0.11, 0.06), 0.35, 0.0),
 }
 
 FRONT = -math.pi / 2  # bar props face -Y (the room side of the back shelf and the counter)
@@ -452,34 +456,80 @@ def beer_taps(old, o):
 def pool_table(old, o):
     lo, hi = local_bounds(old)
     W, L = hi.x - lo.x, hi.y - lo.y
-    felt = material_verts(old, "M_Felt")
-    top = (max(v.z for v in felt) - lo.z) if felt else (hi.z - lo.z) - 0.05
+    # The felt is where the balls lie: the old felt's top edge would bury them (their spawn points
+    # come from these objects).
+    ball = bpy.data.objects["PoolBall_01"]
+    top = min((ball.matrix_world @ v.co).z for v in ball.data.vertices) - (o.matrix_world @ lo).z
     H = hi.z - lo.z
-    p = toon.Part()
     rail = 0.13
-    p.rbox((-W / 2 + rail - 0.02, -L / 2 + rail - 0.02, top - 0.08), (W / 2 - rail + 0.02, L / 2 - rail + 0.02, top),
-           "M_Felt", bevel=0.01, segs=1)
-    # Rails: dark wood with a rounded top and green cushions on the inside.
-    p.rbox((-W / 2, -L / 2, top - 0.17), (-W / 2 + rail, L / 2, H), "M_WoodDark", bevel=0.04)
-    p.rbox((W / 2 - rail, -L / 2, top - 0.17), (W / 2, L / 2, H), "M_WoodDark", bevel=0.04)
-    p.rbox((-W / 2, -L / 2, top - 0.17), (W / 2, -L / 2 + rail, H), "M_WoodDark", bevel=0.04)
-    p.rbox((-W / 2, L / 2 - rail, top - 0.17), (W / 2, L / 2, H), "M_WoodDark", bevel=0.04)
-    p.rbox((-W / 2 + 0.04, -L / 2 + 0.04, top - 0.3), (W / 2 - 0.04, L / 2 - 0.04, top - 0.12), "M_Wood", bevel=0.03)
-    # Pockets: dark cups on the corners and the middle of the long sides.
-    for x, y in ((-1, -1), (1, -1), (-1, 1), (1, 1), (-1, 0), (1, 0)):
-        c = Vector((x * (W / 2 - rail * 0.75), y * (L / 2 - rail * 0.75), H - 0.012))
-        p.lathe([(0, -0.06), (0.06, -0.06), (0.07, 0.006), (0.08, 0.01), (0.065, 0.013), (0, 0.004)], "M_LabelDark", seg=12,
-                matrix=Matrix.Translation(c))
+    In, Li = W / 2 - rail, L / 2 - rail  # half sizes of the playing field
+    R = 0.085  # pocket radius; a ball is 0.057 across
+    floor = top - 0.27  # bottom of the cups, inside the body
+    pockets = [(x * (In + 0.005), y * (Li + 0.005)) for x in (-1, 1) for y in (-1, 1)] + \
+              [(x * (In + 0.01), 0.0) for x in (-1, 1)]
+
+    def holes(corner, side):
+        bm = bmesh.new()
+        for x, y in pockets:
+            radius = side if y == 0 else corner
+            bmesh.ops.create_cone(bm, cap_ends=True, segments=24, radius1=radius, radius2=radius,
+                                  depth=H + 0.2 - floor,
+                                  matrix=Matrix.Translation((x, y, (floor + H + 0.2) / 2)))
+        return bm
+
+    # The cushions end in curved jaws behind the hole. Two cushions meet at a corner, so their jaws
+    # are cut wider there: this leaves a mouth of ~0.11 m between their noses, about two balls.
+    hole, jaw = holes(R, R), holes(0.135, R + 0.015)
+
+    def carved(p, x0, y0, z0, x1, y1, z1, mat, cutter, bevel):
+        q = toon.Part()
+        q.rbox((x0, y0, z0), (x1, y1, z1), mat, bevel=bevel, segs=1 if bevel < 0.02 else 2)
+        p.add(q.carve(cutter).bm, mat)
+
+    p = toon.Part()
+    # Real pockets: felt, cushions, rails and body are cut through (toon.Part.carve), so a ball drops
+    # into a closed cup under the hole; the table's MeshCollider gets the same holes.
+    carved(p, -In - 0.02, -Li - 0.02, top - 0.08, In + 0.02, Li + 0.02, top, "M_Felt", hole, 0.01)
+    carved(p, -W / 2 + 0.04, -L / 2 + 0.04, top - 0.3, W / 2 - 0.04, L / 2 - 0.04, top - 0.12, "M_Wood", hole, 0.03)
+    # Rails: dark wood with a rounded top.
+    carved(p, -W / 2, -L / 2, top - 0.17, -In, L / 2, H, "M_WoodDark", hole, 0.04)
+    carved(p, In, -L / 2, top - 0.17, W / 2, L / 2, H, "M_WoodDark", hole, 0.04)
+    carved(p, -W / 2, -L / 2, top - 0.17, W / 2, -Li, H, "M_WoodDark", hole, 0.04)
+    carved(p, -W / 2, Li, top - 0.17, W / 2, L / 2, H, "M_WoodDark", hole, 0.04)
+    # Cushions along the rails, broken by the pockets.
+    nose, cush = 0.04, 0.055
+    for x in (-1, 1):
+        carved(p, min(x * (In - nose), x * (In + 0.005)), -Li, top - 0.002,
+               max(x * (In - nose), x * (In + 0.005)), Li, top + cush, "M_FeltCushion", jaw, 0.012)
+    for y in (-1, 1):
+        carved(p, -In, min(y * (Li - nose), y * (Li + 0.005)), top - 0.002,
+               In, max(y * (Li - nose), y * (Li + 0.005)), top + cush, "M_FeltCushion", jaw, 0.012)
+    # A black cup from the felt down, and a leather liner with a lip on the rail. The liner is cut
+    # away over the playing field, where there is no rail to line.
+    field = bmesh.new()
+    bmesh.ops.create_cube(field, size=1.0, matrix=Matrix.LocRotScale(
+        Vector((0, 0, H / 2 + top / 2)), None, Vector((In * 2, Li * 2, H - top + 0.2))))
+    cup = [(0, floor), (R, floor), (R, top - 0.002), (R - 0.008, top - 0.002), (R - 0.008, floor + 0.012), (0, floor + 0.012)]
+    liner = [(R - 0.008, top - 0.001), (R + 0.002, top - 0.001), (R + 0.002, H - 0.006), (R + 0.022, H - 0.006),
+             (R + 0.022, H + 0.002), (R + 0.012, H + 0.008), (R - 0.008, H + 0.008)]
+    for x, y in pockets:
+        at = Matrix.Translation((x, y, 0))
+        p.lathe(cup, "M_PocketDark", seg=24, matrix=at)
+        q = toon.Part()
+        q.ring(liner, "M_PocketLeather", seg=24, matrix=at)
+        p.add(q.carve(field).bm, "M_PocketLeather")
+    for bm in (hole, jaw, field):
+        bm.free()
     # Chunky turned legs.
     leg = toon.smooth_profile([(0, 0), (0.1, 0), (0.11, 0.04), (0.08, 0.08), (0.09, 0.2), (0.07, 0.32),
                                (0.08, top - 0.36), (0.1, top - 0.3), (0, top - 0.29)], steps=2)
     for x, y in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
         p.lathe(leg, "M_WoodDark", seg=10, matrix=Matrix.Translation((x * (W / 2 - 0.2), y * (L / 2 - 0.25), 0)))
-    # Brass diamonds on the rails.
-    for y in (-0.5, -0.25, 0.25, 0.5):
+    # Brass diamonds on the rails, between the pockets.
+    for y in (-0.33, -0.17, 0.17, 0.33):
         for x in (-1, 1):
             p.lathe([(0, 0), (0.015, 0), (0, 0.006)], "M_Brass", seg=4,
-                    matrix=Matrix.Translation((x * (W / 2 - rail / 2), y * L / 2, H)))
+                    matrix=Matrix.Translation((x * (W / 2 - rail / 2), y * L, H)))
     return at_base(p, lo, hi)
 
 

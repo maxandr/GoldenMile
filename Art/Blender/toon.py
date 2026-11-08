@@ -165,6 +165,50 @@ class Part:
             f.smooth = True
         return self.add(bm, mat)
 
+    def ring(self, section, mat, seg=16, matrix=None):
+        """Revolves a closed (r, z) section around Z without caps: an open tube, a rim, a liner."""
+        bm = bmesh.new()
+        rings = []
+        for i in range(seg):
+            a = 2 * math.pi * i / seg
+            rings.append([bm.verts.new((r * math.cos(a), r * math.sin(a), z)) for r, z in section])
+        n = len(section)
+        for i in range(seg):
+            a, b = rings[i], rings[(i + 1) % seg]
+            for j in range(n):
+                bm.faces.new((a[j], b[j], b[(j + 1) % n], a[(j + 1) % n]))
+        for f in bm.faces:
+            f.smooth = True
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        return self.add(bm, mat, matrix)
+
+    def carve(self, cutter, op="DIFFERENCE"):
+        """Boolean of the whole part with `cutter` (a closed bmesh, left untouched): real holes
+        through bevelled pieces. Use it on a part holding one material, then add its .bm to the
+        final part."""
+        a, b = bpy.data.meshes.new("__carve_a"), bpy.data.meshes.new("__carve_b")
+        self.bm.to_mesh(a)
+        cutter.to_mesh(b)
+        oa, ob = bpy.data.objects.new("__carve_a", a), bpy.data.objects.new("__carve_b", b)
+        coll = bpy.context.scene.collection
+        coll.objects.link(oa)
+        coll.objects.link(ob)
+        mod = oa.modifiers.new("carve", "BOOLEAN")
+        mod.operation = op
+        mod.solver = "EXACT"
+        mod.object = ob
+        bpy.context.view_layer.update()
+        result = bpy.data.meshes.new_from_object(oa.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        self.bm.clear()
+        self.bm.from_mesh(result)
+        for f in self.bm.faces:
+            f.smooth = True
+        bpy.data.objects.remove(oa)
+        bpy.data.objects.remove(ob)
+        for me in (a, b, result):
+            bpy.data.meshes.remove(me)
+        return self
+
     def torus(self, center, R, r, mat, seg=16, rseg=6, matrix=None):
         bm = bmesh.new()
         rings = []

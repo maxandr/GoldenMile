@@ -167,6 +167,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: M_FeltCushion
+    second: {fileID: 2100000, guid: b47c1a9dea4e74840b92d93e1bf8381a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: M_Flower
     second: {fileID: 2100000, guid: 71d624e29dc266a4da24e8c467b3a155, type: 2}
   - first:
@@ -269,6 +274,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: M_PlasterWhite
     second: {fileID: 2100000, guid: b67fae8b5bf9d694fb965aeb4a40a8aa, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_PocketDark
+    second: {fileID: 2100000, guid: 58582fa98996d80488a90fa279c03e59, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_PocketLeather
+    second: {fileID: 2100000, guid: 9e3114f3c3d38d741b5c481178df57c9, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
