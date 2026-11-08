@@ -58,6 +58,7 @@ namespace GoldenMile.EditorTools
         {
             var palette = JsonUtility.FromJson<Palette>(File.ReadAllText(PalettePath));
             var materials = CreateMaterials(palette);
+            UseFootballPicture(materials);
             ConfigureModel(materials);
             Directory.CreateDirectory(PrefabDir);
 
@@ -324,6 +325,17 @@ namespace GoldenMile.EditorTools
             }
             AssetDatabase.SaveAssets();
             return result;
+        }
+
+        /// <summary>The bar TV's screen shows the football match (FootballTv.shader), not a colour from the palette.</summary>
+        static void UseFootballPicture(Dictionary<string, Material> materials)
+        {
+            if (!materials.TryGetValue("M_FootballTV", out var screen)) return;
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(ArtRoot + "/FootballTv.shader");
+            if (shader == null) { Debug.LogWarning("[GoldenMile] FootballTv.shader is missing; the TV shows a green screen."); return; }
+            screen.shader = shader;
+            EditorUtility.SetDirty(screen);
+            AssetDatabase.SaveAssets();
         }
 
         static void ConfigureModel(Dictionary<string, Material> materials)

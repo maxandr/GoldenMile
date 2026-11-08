@@ -194,8 +194,9 @@ namespace GoldenMile.EditorTools
         /// cup: the mug's axis runs along the knuckles (ring to index, so the thumb side is up) and
         /// its centre is the middle of the curled fingers.
         /// </summary>
-        static GameObject AddHeldMug(Animator animator)
+        internal static GameObject AddHeldMug(Animator animator, Vector3? mouthFromHead = null)
         {
+            Vector3 mouthOffset = mouthFromHead ?? MouthFromHead;
             Transform hand = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.LeftHand) : null;
             if (hand == null) { Debug.LogWarning("[PlayerPrefabBuilder] No LeftHand bone; no mug in the hand."); return null; }
             var holder = new GameObject("HeldMug").transform;
@@ -223,7 +224,7 @@ namespace GoldenMile.EditorTools
                 }
                 gripped = FitGrip(animator, holder, mugHeight);
                 if (head != null)
-                    mouthLocal = Quaternion.Inverse(head.rotation) * player.TransformDirection(MouthFromHead); // rotation only, like DrinkHandIK
+                    mouthLocal = Quaternion.Inverse(head.rotation) * player.TransformDirection(mouthOffset); // rotation only, like DrinkHandIK
             }
             finally
             {

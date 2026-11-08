@@ -197,6 +197,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: M_FootballTV
+    second: {fileID: 2100000, guid: 422421cb24a94054eb3df890673ad0e3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: M_Glass
     second: {fileID: 2100000, guid: d18f32739e50e1c49ae0e035f86cace3, type: 2}
   - first:

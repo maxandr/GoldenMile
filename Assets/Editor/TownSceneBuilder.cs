@@ -91,6 +91,11 @@ namespace GoldenMile.EditorTools
 
             var beer = DrinkPrefabBuilder.Build();
             foreach (var bar in town.bars) AddBartender(bar.transform, beer);
+            // Customers sitting in every bar, drinking and watching the football.
+            GameObject[] patronPrefabs = PatronBuilder.BuildPrefabs();
+            int patrons = 0;
+            for (int i = 0; i < town.bars.Count; i++) patrons += PatronBuilder.AddPatrons(town.bars[i].transform, patronPrefabs, Seed * 7000 + i);
+            Debug.Log($"[GoldenMile] {patrons} patrons in {town.bars.Count} bars.");
             // A can recycler (empty cans -> $1 each) and some litter in front of every bar.
             var recyclers = new List<GoldenMile.Items.CanRecycler>();
             for (int i = 0; i < town.bars.Count; i++) recyclers.Add(RecyclerBuilder.AddRecycler(town.bars[i].transform, Seed * 1000 + i));
@@ -248,6 +253,7 @@ namespace GoldenMile.EditorTools
 
             netGo.AddComponent<SessionMenu>();
             netGo.AddComponent<PlayerHud>();
+            netGo.AddComponent<GoldenMile.Gameplay.FootballBroadcast>();
             var map = netGo.AddComponent<TownMap>();
             so = new SerializedObject(map);
             so.FindProperty("barIcon").objectReferenceValue = LoadIcon(BarIconPath);

@@ -52,7 +52,10 @@ namespace GoldenMile.EditorTools
         }.Concat(Townsfolk.Select(n => (TownsfolkModelPath(n), "M_" + n, $"Assets/Art/Characters/{n}/{n}_Albedo.png"))).ToArray();
         const string AnimDir = "Assets/Art/Characters/Animations";
         static readonly string[] LoopingClips = { "Idle", "Walk", "Run", "Fall", "DrunkIdle", "DrunkIdle1", "WalkDrunk0", "WalkDrunk1", "WalkDrunk2", "WalkDrunk3", MeleeIdleClip,
-            "GrandmaIdle", "GrandmaWalk", "ShakeFist" };
+            "GrandmaIdle", "GrandmaWalk", "ShakeFist",
+            "SitIdle", "SitLook", "SitTalk", "SitCheer", "SitClap", "SitAngry", "SitYell" };
+
+        public const string PatronControllerPath = "Assets/Art/Characters/Patron.controller";
 
         // Anti-alcohol patrol grannies (GrandmaPatrol, PatrolGrandma.controller). GrandmaIdle / GrandmaWalk:
         // Mixamo "Old Man Idle" / "Old Man Walk" (slow shuffle, In Place); ShakeFist: "Shake Fist";
@@ -630,6 +633,47 @@ namespace GoldenMile.EditorTools
             s2e.AddCondition(AnimatorConditionMode.IfNot, 0, "Swinging");
             s2e.AddCondition(AnimatorConditionMode.IfNot, 0, "Alerted");
 
+            EditorUtility.SetDirty(ctrl);
+            AssetDatabase.SaveAssets();
+            return ctrl;
+        }
+
+        /// <summary>
+        /// Patrons sitting in the bars (BarPatron). Base layer: one sitting clip per value of the int
+        /// Activity, in BarPatron.Activity's order, with the IK pass on for PatronHead; WatchTv is plain
+        /// sitting with the head turned, Drink is plain sitting under the same upper-body Drink layer as the
+        /// player's. Mixamo, on X Bot: Sitting Still In A Chair, Sitting Looking Side To Side, Sitting Talking,
+        /// Cheering While Sitting, Sitting Ethusiastic Clap, Sitting Highly Aggravated, Yelling While Sitting Forward.
+        /// </summary>
+        [MenuItem("GoldenMile/Build Patron Animator")]
+        public static AnimatorController BuildPatronController()
+        {
+            var ctrl = ResetController(PatronControllerPath);
+            ctrl.AddParameter("Activity", AnimatorControllerParameterType.Int);
+            ctrl.AddParameter("Drinking", AnimatorControllerParameterType.Bool);
+
+            var layers = ctrl.layers;
+            layers[0].iKPass = true;
+            ctrl.layers = layers;
+
+            var sm = ctrl.layers[0].stateMachine;
+            string[] clips = { "SitIdle", "SitLook", "SitTalk", "SitIdle", "SitIdle", "SitCheer", "SitClap", "SitAngry", "SitYell" };
+            string[] names = { "Sit", "LookAround", "Talk", "Drink", "WatchTv", "Cheer", "Clap", "Angry", "Yell" };
+            for (int i = 0; i < clips.Length; i++)
+            {
+                var clip = LoadClip(clips[i]);
+                if (clip == null) Debug.LogWarning($"[CharacterSetup] {AnimDir}/{clips[i]}.fbx is missing; patrons have no {names[i]} clip.");
+                var state = sm.AddState(names[i], new Vector3(300, i * 60));
+                state.motion = clip;
+                if (i == 0) sm.defaultState = state;
+                var t = sm.AddAnyStateTransition(state);
+                t.hasExitTime = false;
+                t.hasFixedDuration = true;
+                t.duration = 0.4f;
+                t.canTransitionToSelf = false;
+                t.AddCondition(AnimatorConditionMode.Equals, i, "Activity");
+            }
+            BuildDrinkLayer(ctrl);
             EditorUtility.SetDirty(ctrl);
             AssetDatabase.SaveAssets();
             return ctrl;
