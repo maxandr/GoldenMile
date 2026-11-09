@@ -23,6 +23,7 @@ namespace GoldenMile.Npc
         const float ClipWalkSpeed = 1.4f * 1.25f;
         /// <summary>Directed: a walk that ends further than this from where it was meant to has failed.</summary>
         const float ArriveTolerance = 1.5f;
+        const float OffSidewalkCost = 12f;
 
         [SerializeField] Animator animator;
         [SerializeField] float walkSpeed = 1.2f;
@@ -121,6 +122,9 @@ namespace GoldenMile.Npc
             hasDestination = true;
             Failed = false;
             agent.areaMask = areaMask;
+            // A walk that may leave the sidewalks (into a bar, out of one) still prefers them: the road
+            // and the yards cost more, so it only cuts across them where a sidewalk path is far longer.
+            agent.SetAreaCost(0, areaMask == Pedestrians.Mask ? 1f : OffSidewalkCost);
             if (AgentActive && Time.time >= staggerUntil)
             {
                 agent.SetDestination(point);
