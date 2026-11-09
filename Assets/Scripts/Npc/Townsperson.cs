@@ -32,7 +32,7 @@ namespace GoldenMile.Npc
         /// <summary>The top of the stoop and its foot, out from the doorway.</summary>
         const float Landing = 0.4f, Foot = 1.3f;
         /// <summary>Walking pace through a doorway and up or down the stoop, as a share of the walk.</summary>
-        const float DoorPace = 0.8f;
+        const float DoorPace = 1f;
         /// <summary>A bar visit, and a wait at the hospital or the prison, end when no player is this close.</summary>
         const float BarPrivacy = 20f, CivicPrivacy = 25f;
         const float MaxLinger = 90f;
@@ -269,6 +269,8 @@ namespace GoldenMile.Npc
             script.Add(sill + outward * Landing);
             script.Add(sill);
             script.Add(sill - outward * InsideDepth);
+            // Keep walking a little further in, so the walk does not stop in the hall before they vanish.
+            script.Add(sill - outward * (InsideDepth + 0.9f));
             doorway.Value = (byte)Doorway.Entering;
             BeginScript(enter: true);
         }
@@ -319,9 +321,9 @@ namespace GoldenMile.Npc
 
             if (scriptEnter)
             {
-                wander.Animate(0f);
+                // Still mid-stride: gone at once (despawning closes the door on every machine).
                 doorway.Value = (byte)Doorway.Inside;
-                Enter(State.Leaving);
+                Despawn();
                 return;
             }
             doorway.Value = (byte)Doorway.None;
