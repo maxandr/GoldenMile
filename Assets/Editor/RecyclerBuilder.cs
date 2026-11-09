@@ -41,13 +41,8 @@ namespace GoldenMile.EditorTools
                 float minX = float.MaxValue, maxX = float.MinValue;
                 foreach (var r in rs)
                 {
-                    Bounds b = r.bounds;
-                    for (int i = 0; i < 8; i++)
-                    {
-                        var corner = new Vector3((i & 1) == 0 ? b.min.x : b.max.x, (i & 2) == 0 ? b.min.y : b.max.y, (i & 4) == 0 ? b.min.z : b.max.z);
-                        float x = bar.InverseTransformPoint(corner).x;
-                        minX = Mathf.Min(minX, x); maxX = Mathf.Max(maxX, x);
-                    }
+                    Bounds b = BarFrame.Bounds(r, bar);
+                    minX = Mathf.Min(minX, b.min.x); maxX = Mathf.Max(maxX, b.max.x);
                 }
                 halfWidth = Mathf.Min(-minX, maxX);
             }

@@ -17,8 +17,11 @@ namespace GoldenMile.Networking
     /// </summary>
     public class UnitySessionConnection : IConnectionService
     {
+        private const string SoloPlayerKey = "solo";
+
         private ISession _session;
         private bool _solo;
+        private string _lastSessionId;
 
         public int MaxPlayers { get; }
         public bool IsConnected => _session != null || _solo;
@@ -39,6 +42,9 @@ namespace GoldenMile.Networking
         {
             EnsureNotConnected();
             await EnsureSignedInAsync();
+            SetJoinTicket(AuthenticationService.Instance.PlayerId);
+
+            if (await TryReturnAsync()) return;
 
             // Timeout zero: try one quick join, and if no open game has room, create one at once.
             var quickJoin = new QuickJoinOptions { CreateSession = true };
@@ -52,6 +58,50 @@ namespace GoldenMile.Networking
             }
         }
 
+        /// <summary>
+        /// Back to the game this player was last in, if it is still going: one the backend still counts
+        /// them in (the connection dropped), or the one they left. A game that is over is simply skipped.
+        /// </summary>
+        private async Task<bool> TryReturnAsync()
+        {
+            try
+            {
+                foreach (string id in await MultiplayerService.Instance.GetJoinedSessionIdsAsync())
+                {
+                    Attach(await MultiplayerService.Instance.ReconnectToSessionAsync(id, new ReconnectSessionOptions()));
+                    return true;
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.Log($"[Connection] Could not reconnect to a joined game: {e.Message}");
+            }
+
+            if (string.IsNullOrEmpty(_lastSessionId))
+                return false;
+            try
+            {
+                Attach(await MultiplayerService.Instance.JoinSessionByIdAsync(_lastSessionId));
+                return true;
+            }
+            catch (Exception e)
+            {
+                Debug.Log($"[Connection] The last game is gone: {e.Message}");
+                _lastSessionId = null;
+                return false;
+            }
+        }
+
+        /// <summary>Tells the server who is connecting and which town this client has loaded (<see cref="JoinTicket"/>).</summary>
+        private static void SetJoinTicket(string playerKey)
+        {
+            var network = NetworkManager.Singleton;
+            if (network == null)
+                throw new ConnectionException("No NetworkManager in the scene.");
+            var town = Town.TownLayout.Current;
+            network.NetworkConfig.ConnectionData = JoinTicket.Encode(playerKey, town != null && town.Plan != null ? town.Plan.seed : 0);
+        }
+
         public Task PlaySoloAsync()
         {
             EnsureNotConnected();
@@ -59,6 +109,7 @@ namespace GoldenMile.Networking
             var network = NetworkManager.Singleton;
             if (network == null)
                 throw new ConnectionException("No NetworkManager in the scene.");
+            SetJoinTicket(SoloPlayerKey);
 
             // A previous online game leaves the transport set to Relay; switch it back to a direct
             // connection on localhost. Port 0 lets the OS pick a free port, so several editor
@@ -87,6 +138,7 @@ namespace GoldenMile.Networking
         {
             EnsureNotConnected();
             await EnsureSignedInAsync();
+            SetJoinTicket(AuthenticationService.Instance.PlayerId);
 
             try
             {
@@ -107,6 +159,7 @@ namespace GoldenMile.Networking
 
             EnsureNotConnected();
             await EnsureSignedInAsync();
+            SetJoinTicket(AuthenticationService.Instance.PlayerId);
 
             try
             {
@@ -197,6 +250,8 @@ namespace GoldenMile.Networking
         private void Attach(ISession session)
         {
             _session = session;
+            // A game we host ends when we leave; only someone else's can be returned to.
+            _lastSessionId = session.IsHost ? null : session.Id;
             _session.PlayerJoined += OnPlayerJoined;
             _session.PlayerHasLeft += OnPlayerLeft;
             _session.RemovedFromSession += OnLost;

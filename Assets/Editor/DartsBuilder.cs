@@ -63,17 +63,18 @@ namespace GoldenMile.EditorTools
             }
 
             // The board hangs on a wall: its thinnest horizontal side is the normal; it points into the room.
-            Bounds b = modelRenderer.bounds;
+            Bounds b = BarFrame.Bounds(modelRenderer, bar);
             bool alongX = b.size.x < b.size.z;
-            Vector3 normal = alongX ? Vector3.right : Vector3.forward;
+            Vector3 normal = bar.TransformDirection(alongX ? Vector3.right : Vector3.forward);
             float halfThickness = alongX ? b.extents.x : b.extents.z;
+            Vector3 center = bar.TransformPoint(b.center);
             Transform shell = FindChild(bar, "Bar_Shell");
             Vector3 inside = shell != null && shell.TryGetComponent(out Renderer shellRenderer) ? shellRenderer.bounds.center : bar.position;
-            if (Vector3.Dot(inside - b.center, normal) < 0f) normal = -normal;
+            if (Vector3.Dot(inside - center, normal) < 0f) normal = -normal;
             float faceRadius = Mathf.Max(b.size.y, alongX ? b.size.z : b.size.x) * 0.5f;
 
             var root = new GameObject("Dartboard_" + bar.name);
-            root.transform.SetPositionAndRotation(b.center + normal * (halfThickness + FaceGap), Quaternion.LookRotation(-normal, Vector3.up));
+            root.transform.SetPositionAndRotation(center + normal * (halfThickness + FaceGap), Quaternion.LookRotation(-normal, Vector3.up));
 
             var face = new GameObject("Face");
             face.transform.SetParent(root.transform, false);

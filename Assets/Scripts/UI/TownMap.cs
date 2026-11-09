@@ -88,7 +88,7 @@ namespace GoldenMile.UI
             title ??= new GUIStyle(GUI.skin.label) { fontSize = 16, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
             int bars = 0;
             foreach (var lot in plan.lots) if (lot.kind == LotKind.Bar) bars++;
-            GUI.Label(new Rect(rect.x, rect.y - 32f, rect.width, 26f), $"Golden Mile — bars: {bars}        [M] close", title);
+            GUI.Label(new Rect(rect.x, rect.y - 32f, rect.width, 26f), $"Golden Mile #{plan.seed} — bars: {bars}        [M] close", title);
             GUI.DrawTexture(rect, map);
 
             Vector2 ToScreen(Vector3 world)

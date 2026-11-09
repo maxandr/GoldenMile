@@ -175,6 +175,7 @@ MonoBehaviour:
   maxSpeed: 7
   acceleration: 2.5
   braking: 7
+  comfortBraking: 3.5
   wheelbase: 2.1805873
   halfSize: {x: 0.98652697, y: 1.9499999}
   lookAhead: 35
@@ -182,6 +183,7 @@ MonoBehaviour:
   maxSteer: 35
   lateralAcceleration: 2.5
   reverseSpeed: 2
+  patience: 3
 --- !u!114 &5129087882936919213
 MonoBehaviour:
   m_ObjectHideFlags: 0

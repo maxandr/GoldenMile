@@ -26,8 +26,8 @@ namespace GoldenMile.Player
     /// Throw (a ball): plays Throw (bool Throwing); at the release the owner sends the hand position
     /// and the velocity towards what the crosshair is on; the server takes the item out of the slot,
     /// spawns its world prefab and launches it (<see cref="ItemPickup.ServerLaunch"/>).
-    /// Q drops one item of the stack in the hand in front of the player; a throw uses one. When the player leaves, the server drops
-    /// everything so nothing is lost.
+    /// Q drops one item of the stack in the hand in front of the player; a throw uses one. When the player leaves,
+    /// <see cref="PlayerPersistence"/> keeps everything for their return (anything still here then falls where they stood).
     /// </summary>
     public class PlayerInventory : NetworkBehaviour, IItemHolder
     {
@@ -191,6 +191,25 @@ namespace GoldenMile.Player
             for (int i = 0; i < slots.Count; i++)
                 if (SlotItem(i) == id) { n += SlotCount(i); slots[i] = ItemDatabase.None; }
             return n;
+        }
+
+        /// <summary>Server: empties every slot and returns what they held (packed), to give back with <see cref="ServerRestore"/>.</summary>
+        public int[] ServerTakeAll()
+        {
+            var contents = new int[slots.Count];
+            for (int i = 0; i < contents.Length; i++)
+            {
+                contents[i] = slots[i];
+                if (IsServer) slots[i] = ItemDatabase.None;
+            }
+            return contents;
+        }
+
+        /// <summary>Server: the slots a returning player left with.</summary>
+        public void ServerRestore(int[] contents)
+        {
+            if (!IsServer || contents == null) return;
+            for (int i = 0; i < contents.Length && i < slots.Count; i++) slots[i] = contents[i];
         }
 
         /// <summary>Server: takes one item out of the stack in <paramref name="slot"/>.</summary>

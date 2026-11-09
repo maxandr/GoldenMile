@@ -140,8 +140,6 @@ namespace GoldenMile.Vehicles
     {
         /// <summary>Middle of a lane from the street's centre line: the middle of its half of the road.</summary>
         const float LaneOffset = TownPlan.RoadHalfWidth / 2f;
-        /// <summary>A lane ends this far from the junction's centre: the bumper of a waiting car stops before the zebra.</summary>
-        const float StopLine = TownPlan.SidewalkHalfWidth;
         /// <summary>A lane ends this far from a dead end, leaving room for a three-point turn.</summary>
         const float TurnaroundLength = 12f;
         /// <summary>Connectors whose centre lines come closer than this (m) cannot be driven together.</summary>
@@ -164,11 +162,16 @@ namespace GoldenMile.Vehicles
                 outgoing[i] = new List<TrafficLane>();
             }
 
-            foreach (var street in plan.streets)
+            for (int s = 0; s < plan.streets.Count; s++)
             {
-                int ja = JunctionAt(plan, street.a), jb = JunctionAt(plan, street.b);
-                var forward = StreetLane(street.a, street.b, ja >= 0, jb >= 0);
-                var backward = StreetLane(street.b, street.a, jb >= 0, ja >= 0);
+                StreetSegment street = plan.streets[s];
+                int ja = plan.JunctionAt(street.a), jb = plan.JunctionAt(street.b);
+                float startAtA = ja >= 0 ? plan.SetbackAt(s, true) : TurnaroundLength;
+                float startAtB = jb >= 0 ? plan.SetbackAt(s, false) : TurnaroundLength;
+                Vector3[] line = street.Points;
+                var forward = StreetLane(line, startAtA, startAtB);
+                System.Array.Reverse(line);
+                var backward = StreetLane(line, startAtB, startAtA);
                 forward.Opposite = backward;
                 backward.Opposite = forward;
                 streetLanes.Add(forward);
@@ -217,20 +220,14 @@ namespace GoldenMile.Vehicles
         static float Weight(TrafficLane from, TrafficLane connector) =>
             float.IsInfinity(connector.MinRadius) ? 2f : 1f;
 
-        static int JunctionAt(TownPlan plan, Vector3 point)
+        /// <summary>The right-hand lane along a centre line, from <paramref name="start"/> metres after its beginning to <paramref name="end"/> before its end.</summary>
+        static TrafficLane StreetLane(IReadOnlyList<Vector3> line, float start, float end)
         {
-            for (int i = 0; i < plan.junctions.Count; i++)
-                if ((plan.junctions[i].position - point).sqrMagnitude < 0.01f) return i;
-            return -1;
-        }
-
-        static TrafficLane StreetLane(Vector3 from, Vector3 to, bool fromJunction, bool toJunction)
-        {
-            Vector3 dir = (to - from).normalized;
-            Vector3 offset = Vector3.Cross(Vector3.up, dir) * LaneOffset + Vector3.up * TownPlan.RoadHeight;
-            float start = fromJunction ? StopLine : TurnaroundLength;
-            float end = toJunction ? StopLine : TurnaroundLength;
-            return new TrafficLane(from + dir * start + offset, to - dir * end + offset);
+            List<Vector3> part = PolyLine.Slice(line, start, PolyLine.Length(line) - end);
+            Vector3[] mitres = PolyLine.Mitres(part, false);
+            var points = new Vector3[part.Count];
+            for (int i = 0; i < points.Length; i++) points[i] = part[i] + mitres[i] * LaneOffset + Vector3.up * TownPlan.RoadHeight;
+            return new TrafficLane(points);
         }
 
         static void Turnaround(TrafficLane into, TrafficLane outOf, Vector3 streetEnd)

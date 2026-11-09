@@ -139,6 +139,7 @@ namespace GoldenMile.Town.Walls
             foreach (WallPath path in paths)
                 foreach (WallPath.Run run in path.runs)
                 {
+                    if (run.blind) continue;
                     float margin = run.isLoop ? 0f : EndMargin;
                     float usable = run.Length - 2f * margin;
                     int count = Mathf.FloorToInt(usable / Mathf.Max(bayWidth, 1f));
@@ -175,20 +176,46 @@ namespace GoldenMile.Town.Walls
             if (doors == null) return;
             foreach (Vector3 point in doors)
             {
-                int best = -1;
-                float bestDistance = float.MaxValue;
-                for (int i = 0; i < bays.Count; i++)
-                {
-                    if (!bays[i].flat) continue;
-                    bays[i].run.Sample(bays[i].s, out Vector3 p, out _);
-                    float d = (p - point).sqrMagnitude;
-                    if (d < bestDistance) { bestDistance = d; best = i; }
-                }
+                int best = DoorBay(bays, point);
                 if (best < 0) continue;
                 Bay bay = bays[best];
                 bay.door = true;
                 bays[best] = bay;
             }
+        }
+
+        static int DoorBay(List<Bay> bays, Vector3 point)
+        {
+            int best = -1;
+            float bestDistance = float.MaxValue;
+            for (int i = 0; i < bays.Count; i++)
+            {
+                if (!bays[i].flat) continue;
+                bays[i].run.Sample(bays[i].s, out Vector3 p, out _);
+                float d = (p - point).sqrMagnitude;
+                if (d < bestDistance) { bestDistance = d; best = i; }
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// Where <see cref="Build"/> will put the doors asked for at <paramref name="doors"/>: the
+        /// middle of each one's bay on the wall line (a door with no straight bay is left out). Asking
+        /// for doors at these points again gives the same bays.
+        /// </summary>
+        public static List<Vector3> DoorPlaces(IReadOnlyList<WallPath> paths, float bayWidth, IReadOnlyList<Vector3> doors)
+        {
+            var places = new List<Vector3>();
+            if (doors == null) return places;
+            var bays = LayOutBays(paths, bayWidth);
+            foreach (Vector3 point in doors)
+            {
+                int best = DoorBay(bays, point);
+                if (best < 0) continue;
+                bays[best].run.Sample(bays[best].s, out Vector3 p, out _);
+                if (!places.Contains(p)) places.Add(p);
+            }
+            return places;
         }
 
         static WallSection Pick(WallSection[] sections, Random random)

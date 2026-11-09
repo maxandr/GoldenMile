@@ -252,7 +252,7 @@ namespace GoldenMile.EditorTools
                     // Facing the counter, with the mug on its near edge.
                     Vector3 forward = -bar.forward;
                     if (counter != null)
-                        stools.Add(new Seat { name = t.name, position = top, forward = forward, mug = OnCounter(counter, top, forward) });
+                        stools.Add(new Seat { name = t.name, position = top, forward = forward, mug = OnCounter(bar, counter, top, forward) });
                     continue;
                 }
                 Transform table = Nearest(tableList, top);
@@ -289,17 +289,19 @@ namespace GoldenMile.EditorTools
             list.Add(new Seat { name = name, position = top, forward = forward, mug = mug, table = table });
         }
 
-        static Vector3 OnCounter(Transform counter, Vector3 top, Vector3 forward)
+        static Vector3 OnCounter(Transform bar, Transform counter, Vector3 top, Vector3 forward)
         {
-            var box = counter.GetComponent<Renderer>().bounds;
+            // In the bar's axes, where the counter's box is the counter whichever way the bar stands.
+            Bounds box = BarFrame.Bounds(counter.GetComponent<Renderer>(), bar);
+            Vector3 local = bar.InverseTransformPoint(top), localForward = bar.InverseTransformDirection(forward);
             // Where the seat's view line enters the counter's box, a little further in.
-            var from = new Vector3(top.x, box.center.y, top.z);
-            Vector3 mug = box.IntersectRay(new Ray(from, forward), out float dist)
-                ? from + forward * (dist + MugHeadroomFromEdge)
-                : from + forward * 0.6f;
-            mug += Vector3.Cross(forward, Vector3.up) * MugToTheLeft;
+            var from = new Vector3(local.x, box.center.y, local.z);
+            Vector3 mug = box.IntersectRay(new Ray(from, localForward), out float dist)
+                ? from + localForward * (dist + MugHeadroomFromEdge)
+                : from + localForward * 0.6f;
+            mug += Vector3.Cross(localForward, Vector3.up) * MugToTheLeft;
             mug.y = box.max.y;
-            Surface(counter, mug, out mug);
+            Surface(counter, bar.TransformPoint(mug), out mug);
             return mug;
         }
 

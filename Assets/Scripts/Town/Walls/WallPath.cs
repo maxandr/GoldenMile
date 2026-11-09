@@ -27,6 +27,8 @@ namespace GoldenMile.Town.Walls
             /// <summary>Distance along the run at each point.</summary>
             public float[] distances;
             public bool isLoop;
+            /// <summary>Plain brick: no windows or doors on this run (a side nobody sees).</summary>
+            public bool blind;
 
             public float Length => distances[^1];
 

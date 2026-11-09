@@ -122,6 +122,20 @@ namespace GoldenMile.Player
             Push();
         }
 
+        /// <summary>Server: the exact values, for keeping while the player is away.</summary>
+        public float ServerHealth => serverHealth;
+        public float ServerIntoxication => serverIntoxication;
+        public float ServerBladder => serverBladder;
+
+        /// <summary>Server: the values a returning player left with.</summary>
+        public void ServerRestore(float newHealth, float newIntoxication, float newBladder)
+        {
+            if (!IsServer) throw new InvalidOperationException("PlayerVitals.ServerRestore runs on the server.");
+            serverHealth = health.Value = Clamp(newHealth);
+            serverIntoxication = intoxication.Value = Clamp(newIntoxication);
+            serverBladder = bladder.Value = Clamp(newBladder);
+        }
+
         // ---------------------------------------------------------------- owner
 
         /// <summary>Owner: a car hit us at this speed (m/s). The owner detects knockdowns

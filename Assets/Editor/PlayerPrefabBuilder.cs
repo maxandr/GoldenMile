@@ -167,6 +167,7 @@ namespace GoldenMile.EditorTools
                 so.ApplyModifiedPropertiesWithoutUndo();
 
                 root.AddComponent<PlayerWallet>();
+                root.AddComponent<PlayerPersistence>();
 
                 var interactor = root.AddComponent<PlayerInteractor>();
                 so = new SerializedObject(interactor);

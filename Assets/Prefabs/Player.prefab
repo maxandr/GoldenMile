@@ -25,6 +25,7 @@ GameObject:
   - component: {fileID: 7829979802694989247}
   - component: {fileID: 1192898119609887520}
   - component: {fileID: 8010951922248644616}
+  - component: {fileID: 9117056080922454774}
   - component: {fileID: 8221253527217246390}
   m_Layer: 0
   m_Name: Player
@@ -463,6 +464,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Player.PlayerWallet
   ShowTopMostFoldoutHeaderGroup: 1
   startMoney: 100
+--- !u!114 &9117056080922454774
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1042039058564073675}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c4fc6d48db28707499600cc4501ca761, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Player.PlayerPersistence
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &8221253527217246390
 MonoBehaviour:
   m_ObjectHideFlags: 0

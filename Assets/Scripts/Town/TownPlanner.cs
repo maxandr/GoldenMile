@@ -93,12 +93,7 @@ namespace GoldenMile.Town
                 for (int j = 0; j < m - 1; j++)
                     plan.streets.Add(new StreetSegment { a = new Vector3(cx, 0f, avenueZ[j]), b = new Vector3(cx, 0f, avenueZ[j + 1]) });
                 for (int j = 0; j < m; j++)
-                {
-                    int arms = Junction.East | Junction.West;
-                    if (j > 0) arms |= Junction.South;
-                    if (j < m - 1) arms |= Junction.North;
-                    plan.junctions.Add(new Junction { position = new Vector3(cx, 0f, avenueZ[j]), arms = arms });
-                }
+                    plan.junctions.Add(new Junction { position = new Vector3(cx, 0f, avenueZ[j]) });
             }
 
             // Plots. Rows along each avenue: a row on its north side faces south (yaw 180), on its south side north (yaw 0).
@@ -289,7 +284,7 @@ namespace GoldenMile.Town
             }
         }
 
-        static void AddStreetFurniture(TownPlan plan, TownPlanSettings settings, Random rng)
+        internal static void AddStreetFurniture(TownPlan plan, TownPlanSettings settings, Random rng)
         {
             var bars = new List<Vector3>();
             var civic = new List<Lot>();
@@ -301,8 +296,14 @@ namespace GoldenMile.Town
 
             bool NearJunction(Vector3 p)
             {
-                foreach (var j in plan.junctions)
-                    if (Mathf.Abs(p.x - j.position.x) < S + 1f && Mathf.Abs(p.z - j.position.z) < S + 1f) return true;
+                for (int j = 0; j < plan.junctions.Count; j++)
+                {
+                    Vector3 center = plan.junctions[j].position;
+                    float reach = S + 1f;
+                    foreach (var arm in plan.ArmsAt(j)) reach = Mathf.Max(reach, arm.setback + 1f);
+                    // The corner of a right-angled junction reaches S + 1 along both axes of its arms.
+                    if (PolyLine.Flat(p - center).magnitude < reach * 1.42f && PolyLine.Contains(plan.JunctionOutline(j, S + 1f), p)) return true;
+                }
                 return false;
             }
             bool NearBar(Vector3 p)
@@ -316,31 +317,46 @@ namespace GoldenMile.Town
                 }
                 return false;
             }
+            // A line house's doors are where its walls have them (TownHouse.PlaceDoors); keep the
+            // stoop (about 1.5 m to either side) and a tree's crown off them.
+            var doors = new List<Vector3>();
+            if (plan.houses != null)
+                foreach (var house in plan.houses)
+                    if (house.doors != null) doors.AddRange(house.doors);
+            bool NearDoor(Vector3 p)
+            {
+                foreach (var d in doors) if (PolyLine.Flat(p - d).sqrMagnitude < 4.5f * 4.5f) return true;
+                return false;
+            }
+            bool Blocked(Vector3 p) => NearJunction(p) || NearBar(p) || NearDoor(p);
 
             foreach (var seg in plan.streets)
             {
-                Vector3 dir = seg.b - seg.a;
-                float len = dir.magnitude;
-                dir /= len;
-                Vector3 right = Vector3.Cross(Vector3.up, dir);
+                Vector3[] line = seg.Points;
+                float len = PolyLine.Length(line);
+                Vector3 Beside(float d, float distance, out Vector3 across)
+                {
+                    Vector3 point = PolyLine.At(line, d, out Vector3 dir);
+                    across = PolyLine.RightOf(dir);
+                    return point + across * distance;
+                }
                 for (int side = -1; side <= 1; side += 2)
                 {
-                    Vector3 across = right * side;
-                    float yaw = Quaternion.LookRotation(-across).eulerAngles.y; // facing the road
                     float offset = side > 0 ? 0f : settings.lampSpacing / 2f;
                     for (float d = 3f + offset; d < len - 3f; d += settings.lampSpacing)
                     {
-                        Vector3 along = seg.a + dir * d;
-                        Vector3 lamp = along + across * 4.7f;
-                        if (!NearJunction(lamp) && !NearBar(lamp))
+                        Vector3 lamp = Beside(d, side * 4.7f, out Vector3 across);
+                        float yaw = Quaternion.LookRotation(-across * side).eulerAngles.y; // facing the road
+                        if (!Blocked(lamp))
                             plan.props.Add(new Prop { kind = PropKind.StreetLamp, position = lamp, yaw = yaw });
-                        Vector3 tree = along + dir * (settings.lampSpacing / 2f) + across * 5.6f;
-                        if ((tree - seg.a).magnitude < len - 3f && !NearJunction(tree) && !NearBar(tree))
+                        float treeAt = d + settings.lampSpacing / 2f;
+                        Vector3 tree = Beside(treeAt, side * 5.6f, out _);
+                        if (treeAt < len - 3f && !Blocked(tree))
                             plan.props.Add(new Prop { kind = PropKind.Tree, position = tree, yaw = (float)rng.NextDouble() * 360f });
                         if (rng.NextDouble() < settings.hydrantChance)
                         {
-                            Vector3 hydrant = along + dir * 3f + across * 5f;
-                            if (!NearJunction(hydrant) && !NearBar(hydrant))
+                            Vector3 hydrant = Beside(d + 3f, side * 5f, out _);
+                            if (!Blocked(hydrant))
                                 plan.props.Add(new Prop { kind = PropKind.Hydrant, position = hydrant, yaw = yaw });
                         }
                     }

@@ -32,6 +32,13 @@ namespace GoldenMile.Player
 
         void OnMoneyChanged(int previous, int current) => Changed?.Invoke(previous, current);
 
+        /// <summary>Server: the money a returning player left with.</summary>
+        public void ServerSet(int amount)
+        {
+            if (!IsServer) { Debug.LogWarning("[PlayerWallet] ServerSet is server-only.", this); return; }
+            money.Value = Mathf.Max(0, amount);
+        }
+
         public void Add(int amount)
         {
             if (!IsServer) { Debug.LogWarning("[PlayerWallet] Add is server-only.", this); return; }

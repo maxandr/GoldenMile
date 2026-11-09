@@ -50,14 +50,14 @@ namespace GoldenMile.Town
         }
 
         /// <summary>A vertical face from <paramref name="a"/> to <paramref name="b"/>, facing to the right of a→b.</summary>
-        void Side(Material mat, Vector3 a, Vector3 b, float height)
+        public void Side(Material mat, Vector3 a, Vector3 b, float height)
         {
             Vector3 up = Vector3.up * height;
             Quad(mat, a, a + up, b + up, b);
         }
 
         /// <summary>A flat quad, clockwise seen from the front. UVs: planar, in metres.</summary>
-        void Quad(Material mat, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+        public void Quad(Material mat, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
         {
             Vector3 n = Vector3.Cross(b - a, c - a).normalized;
             if (n.sqrMagnitude < 0.5f) return;

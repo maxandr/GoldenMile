@@ -70,10 +70,37 @@ namespace GoldenMile.EditorTools
             settings.endBlockVariants = kit.endBlocks.Length;
             TownPlan plan = TownPlanner.Plan(settings, Seed);
 
+            Bake(plan, kit, null, new BakeOptions
+            {
+                scenePath = ScenePath, meshDir = GeneratedDir, npcs = NpcCount, squads = PatrolSquads, cars = CarCount,
+            });
+            ReloadPrefabs();
+            AddToBuildSettings(ScenePath, first: true);
+        }
+
+        /// <summary>Where a town scene goes and how busy it is.</summary>
+        public struct BakeOptions
+        {
+            public string scenePath, meshDir;
+            public int npcs, squads, cars;
+        }
+
+        /// <summary>A plan as a saved scene with everything in it: the town, the people in the bars, the camera and the NetworkManager.</summary>
+        public static GameObject Bake(TownPlan plan, TownKit kit, GoldenMile.Town.Walls.WallKit wallKit, BakeOptions options)
+        {
+            string ScenePath = options.scenePath;
+            int Seed = plan.seed;
+
+            // A new scene unloads assets nothing references any more: load the kits again after it.
+            string kitPath = AssetDatabase.GetAssetPath(kit), wallKitPath = wallKit != null ? AssetDatabase.GetAssetPath(wallKit) : null;
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var town = TownAssembler.Build(plan, kit, null, (prefab, parent) => (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent));
-            foreach (var t in town.root.GetComponentsInChildren<Transform>(true)) t.gameObject.isStatic = true;
-            SaveMeshes(town.meshes);
+            if (kit == null && !string.IsNullOrEmpty(kitPath)) kit = AssetDatabase.LoadAssetAtPath<TownKit>(kitPath);
+            if (wallKitPath != null) wallKit = AssetDatabase.LoadAssetAtPath<GoldenMile.Town.Walls.WallKit>(wallKitPath);
+            var town = TownAssembler.Build(plan, kit, null, (prefab, parent) => (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent), wallKit);
+            foreach (var t in town.root.GetComponentsInChildren<Transform>(true))
+                // A line house has its mesh only at runtime: nothing for static batching.
+                t.gameObject.isStatic = t.GetComponentInParent<TownHouse>(true) == null;
+            SaveMeshes(town.meshes, options.meshDir);
             // The plan stays in the scene for the map (and anything else that needs the layout at runtime).
             town.root.AddComponent<TownLayout>().Set(plan);
 
@@ -87,7 +114,7 @@ namespace GoldenMile.EditorTools
             int itemSpots = 0;
             foreach (var bar in town.bars) itemSpots += ItemPrefabBuilder.AddSpawnPoints(bar.transform);
             Debug.Log($"[GoldenMile] {itemSpots} item spawn points in {town.bars.Count} bars.");
-            AddPlayer(town.root.transform, spawn, lookAt, plan);
+            AddPlayer(town.root.transform, spawn, lookAt, plan, options);
 
             var beer = DrinkPrefabBuilder.Build();
             foreach (var bar in town.bars) AddBartender(bar.transform, beer);
@@ -109,10 +136,9 @@ namespace GoldenMile.EditorTools
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             HashInSceneNetworkObjects(scene);
-            ReloadPrefabs();
-            AddToBuildSettings();
-            Debug.Log($"[GoldenMile] Town scene built: {ScenePath} — {town.bars.Count} bars, {plan.lots.Count} plots, " +
+            Debug.Log($"[GoldenMile] Town scene built: {ScenePath} — {town.bars.Count} bars, {plan.lots.Count} plots, {plan.houses.Count} line houses, " +
                       $"{town.civic.Count} civic buildings, {plan.bounds.size.x:0} x {plan.bounds.size.z:0} m. Press Play.");
+            return town.root;
         }
 
         /// <summary>Litter moved by hand in front of the players' start bar: local X/Z in the bar (the height stays on the ground).</summary>
@@ -129,12 +155,13 @@ namespace GoldenMile.EditorTools
             can.position = new Vector3(world.x, can.position.y, world.z);
         }
 
-        static void SaveMeshes(List<Mesh> meshes)
+        static void SaveMeshes(List<Mesh> meshes, string directory)
         {
-            Directory.CreateDirectory(GeneratedDir);
+            Directory.CreateDirectory(directory);
+            AssetDatabase.Refresh();
             foreach (var mesh in meshes)
             {
-                string path = $"{GeneratedDir}/{mesh.name}.asset";
+                string path = $"{directory}/{mesh.name}.asset";
                 AssetDatabase.DeleteAsset(path);
                 AssetDatabase.CreateAsset(mesh, path);
             }
@@ -212,7 +239,7 @@ namespace GoldenMile.EditorTools
         /// client once a game is hosted or joined (SessionMenu). The scene has the camera, which
         /// follows the local player, and the NetworkManager with the spawn rules.
         /// </summary>
-        static void AddPlayer(Transform town, Transform spawn, Transform lookAt, TownPlan plan)
+        static void AddPlayer(Transform town, Transform spawn, Transform lookAt, TownPlan plan, BakeOptions options)
         {
             GameObject netGo = AddPlayerRig(PlayerPrefabBuilder.Build(), spawn, lookAt, out Camera cam);
             // The fog (SetupAtmosphere) leaves under 1% of anything beyond this.
@@ -238,17 +265,17 @@ namespace GoldenMile.EditorTools
             so.FindProperty("center").objectReferenceValue = spawn;
             // Over the whole town, corners included: a circle round its middle.
             so.FindProperty("radius").floatValue = Mathf.Max(25f, plan.bounds.extents.magnitude);
-            so.FindProperty("count").intValue = NpcCount;
+            so.FindProperty("count").intValue = options.npcs;
             // The anti-alcohol patrol: squads of grannies who beat up drunks.
             so.FindProperty("patrolPrefab").objectReferenceValue = GrandmaPatrolBuilder.Build();
-            so.FindProperty("squadCount").intValue = PatrolSquads;
+            so.FindProperty("squadCount").intValue = options.squads;
             so.FindProperty("squadSize").intValue = PatrolSquadSize;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             // Items: the host spawns the pool cues and balls at their spawn points.
             netGo.AddComponent<GoldenMile.Items.ItemSpawner>();
 
-            AddTraffic(netGo);
+            AddTraffic(netGo, options.cars);
         }
 
         /// <summary>
@@ -299,7 +326,7 @@ namespace GoldenMile.EditorTools
         }
 
         /// <summary>Cars spawn directly on the vehicle NavMesh.</summary>
-        static void AddTraffic(GameObject netGo)
+        static void AddTraffic(GameObject netGo, int carCount)
         {
             var traffic = netGo.AddComponent<TrafficSpawner>();
             var so = new SerializedObject(traffic);
@@ -307,7 +334,7 @@ namespace GoldenMile.EditorTools
             var prefabsProp = so.FindProperty("prefabs");
             prefabsProp.arraySize = cars.Length;
             for (int i = 0; i < cars.Length; i++) prefabsProp.GetArrayElementAtIndex(i).objectReferenceValue = cars[i];
-            so.FindProperty("carCount").intValue = CarCount;
+            so.FindProperty("carCount").intValue = carCount;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
@@ -362,12 +389,16 @@ namespace GoldenMile.EditorTools
             Vector3 servePos = spot.position + fwd * 0.9f + Vector3.up * 0.95f;
             if (counter != null && counter.TryGetComponent(out Renderer counterRenderer))
             {
-                Bounds b = counterRenderer.bounds;
+                // In the bar's axes, where the counter's box is the counter whichever way the bar stands.
+                Bounds b = BarFrame.Bounds(counterRenderer, bar);
+                Vector3 localSpot = bar.InverseTransformPoint(spot.position), localFwd = bar.InverseTransformDirection(fwd);
                 // Enter the counter's box from the customers' side, along the bartender's view line.
-                Vector3 from = new Vector3(spot.position.x, b.center.y, spot.position.z) + fwd * 10f;
-                if (b.IntersectRay(new Ray(from, -fwd), out float dist))
-                    servePos = from - fwd * dist - fwd * 0.15f;
-                servePos.y = b.max.y;
+                Vector3 from = new Vector3(localSpot.x, b.center.y, localSpot.z) + localFwd * 10f;
+                Vector3 local = bar.InverseTransformPoint(servePos);
+                if (b.IntersectRay(new Ray(from, -localFwd), out float dist))
+                    local = from - localFwd * dist - localFwd * 0.15f;
+                local.y = b.max.y;
+                servePos = bar.TransformPoint(local);
             }
             serveSpot.position = servePos;
             serveSpot.rotation = Quaternion.LookRotation(-fwd);
@@ -452,11 +483,14 @@ namespace GoldenMile.EditorTools
             return null;
         }
 
-        static void AddToBuildSettings()
+        /// <param name="first">The scene the game starts in; otherwise it just has to be listed for clients to be able to load it.</param>
+        public static void AddToBuildSettings(string scenePath, bool first)
         {
             var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
-            scenes.RemoveAll(s => s.path == ScenePath);
-            scenes.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
+            if (!first && scenes.Exists(s => s.path == scenePath)) return;
+            scenes.RemoveAll(s => s.path == scenePath);
+            if (first) scenes.Insert(0, new EditorBuildSettingsScene(scenePath, true));
+            else scenes.Add(new EditorBuildSettingsScene(scenePath, true));
             EditorBuildSettings.scenes = scenes.ToArray();
         }
     }

@@ -125,31 +125,7 @@ namespace GoldenMile.Npc
                 return false;
             }
 
-            var sources = new List<NavMeshBuildSource>();
-            NavMeshBuilder.CollectSources(town, ~0, NavMeshCollectGeometry.PhysicsColliders, 0,
-                new List<NavMeshBuildMarkup>(), sources);
-            var bounds = new Bounds(town.position, Vector3.zero);
-            foreach (var c in town.GetComponentsInChildren<Collider>()) bounds.Encapsulate(c.bounds);
-            bounds.Expand(2f);
-
-            // The sidewalks and zebras, at street level only (not the floors and roofs above them).
-            foreach (Bounds area in layout.Plan.PedestrianAreas())
-                sources.Add(new NavMeshBuildSource
-                {
-                    shape = NavMeshBuildSourceShape.ModifierBox,
-                    area = Pedestrians.Area,
-                    transform = Matrix4x4.Translate(area.center),
-                    size = new Vector3(area.size.x, 1f, area.size.z),
-                });
-
-            // Default agent type, sized to the characters so they fit through the bar door.
-            var settings = NavMesh.GetSettingsByID(0);
-            settings.agentRadius = agentRadius;
-            settings.agentHeight = agentHeight;
-            settings.agentClimb = agentClimb;
-            settings.agentSlope = agentSlope;
-
-            var data = NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
+            var data = TownNavMesh.Build(town, layout.Plan, agentRadius, agentHeight, agentClimb, agentSlope);
             if (data == null)
             {
                 Debug.LogWarning("[NpcSpawner] NavMesh build failed.");

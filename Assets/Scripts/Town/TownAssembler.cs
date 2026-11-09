@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GoldenMile.Town.Walls;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -26,7 +27,8 @@ namespace GoldenMile.Town
         }
 
         /// <param name="spawn">Instantiates a module under a parent; null uses Object.Instantiate (the editor passes PrefabUtility.InstantiatePrefab).</param>
-        public static Result Build(TownPlan plan, TownKit kit, Transform parent, Func<GameObject, Transform, GameObject> spawn = null)
+        /// <param name="wallKit">What the plan's <see cref="TownPlan.houses"/> are built from (a town without them needs none).</param>
+        public static Result Build(TownPlan plan, TownKit kit, Transform parent, Func<GameObject, Transform, GameObject> spawn = null, WallKit wallKit = null)
         {
             spawn ??= (prefab, p) => Object.Instantiate(prefab, p);
             var result = new Result { root = new GameObject("Town") };
@@ -79,6 +81,17 @@ namespace GoldenMile.Town
                 }
             }
 
+            if (plan.houses.Count > 0 && wallKit != null)
+            {
+                Transform lineHouses = Folder("LineHouses", buildings);
+                for (int i = 0; i < plan.houses.Count; i++)
+                {
+                    var house = new GameObject($"House_{i:000}", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
+                    house.transform.SetParent(lineHouses, false);
+                    house.AddComponent<TownHouse>().Set(plan.houses[i], wallKit);
+                }
+            }
+
             foreach (var prop in plan.props)
             {
                 GameObject prefab = prop.kind switch
@@ -122,53 +135,79 @@ namespace GoldenMile.Town
             box.size = new Vector3(b.size.x, 1f, b.size.z);
         }
 
+        /// <summary>A band along a line, <paramref name="c0"/>..<paramref name="c1"/> to its right, with its sides unless <paramref name="topOnly"/>.</summary>
+        static void Band(MeshBuilder mb, Material mat, IReadOnlyList<Vector3> line, float c0, float c1, float top, bool topOnly = false)
+        {
+            Vector3[] mitres = PolyLine.Mitres(line, false);
+            Vector3 up = Vector3.up * top;
+            for (int i = 0; i + 1 < line.Count; i++)
+            {
+                Vector3 a0 = line[i] + mitres[i] * c0, a1 = line[i] + mitres[i] * c1;
+                Vector3 b0 = line[i + 1] + mitres[i + 1] * c0, b1 = line[i + 1] + mitres[i + 1] * c1;
+                mb.Quad(mat, a0 + up, b0 + up, b1 + up, a1 + up);
+                if (topOnly) continue;
+                mb.Side(mat, a1, b1, top);
+                mb.Side(mat, b0, a0, top);
+            }
+            if (topOnly) return;
+            mb.Side(mat, line[0] + mitres[0] * c0, line[0] + mitres[0] * c1, top);
+            mb.Side(mat, line[^1] + mitres[^1] * c1, line[^1] + mitres[^1] * c0, top);
+        }
+
+        static void Polygon(MeshBuilder mb, Material mat, List<Vector3> points, float top)
+        {
+            Vector3 up = Vector3.up * top;
+            List<int> triangles = PolyLine.Triangulate(points);
+            for (int i = 0; i + 2 < triangles.Count; i += 3)
+                mb.Triangle(mat, points[triangles[i]] + up, points[triangles[i + 1]] + up, points[triangles[i + 2]] + up, Vector3.up);
+        }
+
         static void BuildStreets(TownPlan plan, TownKit kit, Transform root, Result result)
         {
             const float R = TownPlan.RoadHalfWidth, C = TownPlan.CurbHalfWidth, S = TownPlan.SidewalkHalfWidth;
             var mb = new MeshBuilder();
 
-            foreach (var seg in plan.streets)
+            for (int s = 0; s < plan.streets.Count; s++)
             {
-                Vector3 dir = seg.b - seg.a;
-                float len = dir.magnitude;
-                dir /= len;
-                float t0 = plan.IsJunction(seg.a) ? S : 0f;
-                float t1 = plan.IsJunction(seg.b) ? len - S : len;
+                Vector3[] points = plan.streets[s].Points;
+                float length = PolyLine.Length(points);
+                float t0 = plan.SetbackAt(s, true), t1 = length - plan.SetbackAt(s, false);
                 if (t1 <= t0) continue;
-                mb.Slab(kit.asphalt, seg.a, dir, t0, t1, -R, R, TownPlan.RoadHeight, topOnly: true);
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    mb.Slab(kit.curb, seg.a, dir, t0, t1, Mathf.Min(side * R, side * C), Mathf.Max(side * R, side * C), TownPlan.CurbHeight);
-                    mb.Slab(kit.sidewalk, seg.a, dir, t0, t1, Mathf.Min(side * C, side * S), Mathf.Max(side * C, side * S), TownPlan.SidewalkHeight);
-                }
+                List<Vector3> line = PolyLine.Slice(points, t0, t1);
+                Band(mb, kit.asphalt, line, -R, R, TownPlan.RoadHeight, topOnly: true);
+                Band(mb, kit.curb, line, R, C, TownPlan.CurbHeight);
+                Band(mb, kit.curb, line, -C, -R, TownPlan.CurbHeight);
+                Band(mb, kit.sidewalk, line, C, S, TownPlan.SidewalkHeight);
+                Band(mb, kit.sidewalk, line, -S, -C, TownPlan.SidewalkHeight);
                 // Dashed centre line: 2 m dash, 2 m gap.
                 for (float t = t0 + 1f; t + 2f <= t1 - 1f; t += 4f)
-                    mb.Slab(kit.laneLine, seg.a, dir, t, t + 2f, -0.08f, 0.08f, TownPlan.RoadHeight + 0.01f, topOnly: true);
+                    Band(mb, kit.laneLine, PolyLine.Slice(points, t, t + 2f), -0.08f, 0.08f, TownPlan.RoadHeight + 0.01f, topOnly: true);
             }
 
-            var dirs = new[] { Vector3.right, Vector3.forward, Vector3.left, Vector3.back };
-            var bits = new[] { Junction.East, Junction.North, Junction.West, Junction.South };
-            foreach (var j in plan.junctions)
+            for (int j = 0; j < plan.junctions.Count; j++)
             {
-                Vector3 p = j.position;
-                mb.Slab(kit.asphalt, p, Vector3.forward, -R, R, -R, R, TownPlan.RoadHeight, topOnly: true);
-                for (int i = 0; i < 4; i++)
+                Vector3 center = plan.junctions[j].position;
+                var arms = plan.ArmsAt(j);
+                Polygon(mb, kit.asphalt, plan.JunctionOutline(j, R), TownPlan.RoadHeight);
+                for (int i = 0; i < arms.Count; i++)
                 {
-                    Vector3 d = dirs[i];
-                    if ((j.arms & bits[i]) != 0)
-                    {
-                        mb.Slab(kit.asphalt, p, d, R, S, -R, R, TownPlan.RoadHeight, topOnly: true);
-                        // Zebra crossing over the arm.
-                        for (float c = -R + 0.5f; c + 0.45f <= R - 0.3f; c += 0.9f)
-                            mb.Slab(kit.laneLine, p, d, R + TownPlan.ZebraInset, S - TownPlan.ZebraInset, c, c + 0.45f, TownPlan.RoadHeight + 0.01f, topOnly: true);
-                    }
-                    else
-                    {
-                        mb.Slab(kit.curb, p, d, R, C, -R, R, TownPlan.CurbHeight);
-                        mb.Slab(kit.sidewalk, p, d, C, S, -R, R, TownPlan.SidewalkHeight);
-                    }
-                    // The corner to the right of this arm.
-                    mb.Slab(kit.sidewalk, p, d, R, S, R, S, TownPlan.SidewalkHeight);
+                    JunctionArm arm = arms[i], next = arms[(i + 1) % arms.Count];
+                    Vector3 right = PolyLine.RightOf(arm.direction), nextRight = PolyLine.RightOf(next.direction);
+
+                    // Zebra crossing over the arm.
+                    float z0 = arm.setback - (S - R) + TownPlan.ZebraInset, z1 = arm.setback - TownPlan.ZebraInset;
+                    for (float c = -R + 0.5f; c + 0.45f <= R - 0.3f; c += 0.9f)
+                        mb.Slab(kit.laneLine, center, arm.direction, z0, z1, c, c + 0.45f, TownPlan.RoadHeight + 0.01f, topOnly: true);
+
+                    // The corner of sidewalk between this arm and the next one round, on the arm's left.
+                    Vector3 end = center + arm.direction * arm.setback, nextEnd = center + next.direction * next.setback;
+                    Vector3 innerCorner = TownPlan.CornerBetween(center, arm, next, R), outerCorner = TownPlan.CornerBetween(center, arm, next, S);
+                    var corner = new List<Vector3> { end - right * R, end - right * S, outerCorner, nextEnd + nextRight * S, nextEnd + nextRight * R, innerCorner };
+                    Polygon(mb, kit.sidewalk, Distinct(corner), TownPlan.SidewalkHeight);
+                    mb.Side(kit.curb, nextEnd + nextRight * R, innerCorner, TownPlan.SidewalkHeight);
+                    mb.Side(kit.curb, innerCorner, end - right * R, TownPlan.SidewalkHeight);
+                    mb.Side(kit.sidewalk, end - right * S, outerCorner, TownPlan.SidewalkHeight);
+                    mb.Side(kit.sidewalk, outerCorner, nextEnd + nextRight * S, TownPlan.SidewalkHeight);
                 }
             }
 
@@ -176,6 +215,15 @@ namespace GoldenMile.Town
             result.meshes.Add(mesh);
             var go = MeshObject("Streets", root, mesh, mb.Materials);
             go.AddComponent<MeshCollider>().sharedMesh = mesh;
+        }
+
+        static List<Vector3> Distinct(List<Vector3> points)
+        {
+            var result = new List<Vector3>(points.Count);
+            foreach (Vector3 p in points)
+                if (result.Count == 0 || (p - result[^1]).sqrMagnitude > 1e-4f) result.Add(p);
+            while (result.Count > 1 && (result[0] - result[^1]).sqrMagnitude <= 1e-4f) result.RemoveAt(result.Count - 1);
+            return result;
         }
 
         static void BuildWalls(TownPlan plan, TownKit kit, Transform root, Result result)
