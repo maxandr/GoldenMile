@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
 
 namespace GoldenMile.Town
@@ -200,77 +199,6 @@ namespace GoldenMile.Town
             var mesh = mb.ToMesh("Walls");
             result.meshes.Add(mesh);
             MeshObject("WallMesh", folder, mesh, mb.Materials);
-        }
-
-        /// <summary>Collects quads per material into one mesh with a submesh per material.</summary>
-        class MeshBuilder
-        {
-            readonly List<Vector3> vertices = new();
-            readonly List<Vector3> normals = new();
-            readonly List<Vector2> uvs = new();
-            readonly List<Material> materials = new();
-            readonly List<List<int>> triangles = new();
-
-            public Material[] Materials => materials.ToArray();
-
-            /// <summary>
-            /// A box standing on y = 0 in the frame of a line from <paramref name="origin"/> along
-            /// <paramref name="dir"/>: <paramref name="t0"/>..<paramref name="t1"/> along it,
-            /// <paramref name="c0"/>..<paramref name="c1"/> to its right, <paramref name="top"/> high.
-            /// With <paramref name="topOnly"/> just the top face.
-            /// </summary>
-            public void Slab(Material mat, Vector3 origin, Vector3 dir, float t0, float t1, float c0, float c1, float top, bool topOnly = false)
-            {
-                Vector3 right = Vector3.Cross(Vector3.up, dir);
-                Vector3 P(float t, float c, float y) => origin + dir * t + right * c + Vector3.up * y;
-                Quad(mat, P(t0, c0, top), P(t1, c0, top), P(t1, c1, top), P(t0, c1, top));
-                if (topOnly) return;
-                Side(mat, P(t0, c1, 0f), P(t1, c1, 0f), top);
-                Side(mat, P(t1, c1, 0f), P(t1, c0, 0f), top);
-                Side(mat, P(t1, c0, 0f), P(t0, c0, 0f), top);
-                Side(mat, P(t0, c0, 0f), P(t0, c1, 0f), top);
-            }
-
-            /// <summary>A vertical face from <paramref name="a"/> to <paramref name="b"/>, facing to the right of a→b.</summary>
-            void Side(Material mat, Vector3 a, Vector3 b, float height)
-            {
-                Vector3 up = Vector3.up * height;
-                Quad(mat, a, a + up, b + up, b);
-            }
-
-            /// <summary>A quad, clockwise seen from the front. UVs: planar, in metres.</summary>
-            void Quad(Material mat, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
-            {
-                Vector3 n = Vector3.Cross(b - a, c - a).normalized;
-                if (n.sqrMagnitude < 0.5f) return;
-                int sub = materials.IndexOf(mat);
-                if (sub < 0) { sub = materials.Count; materials.Add(mat); triangles.Add(new List<int>()); }
-                Vector3 tangent = Mathf.Abs(n.y) > 0.5f ? Vector3.right : Vector3.Cross(Vector3.up, n).normalized;
-                Vector2 Uv(Vector3 p) => Mathf.Abs(n.y) > 0.5f ? new Vector2(p.x, p.z) : new Vector2(Vector3.Dot(p, tangent), p.y);
-                int i = vertices.Count;
-                foreach (var p in new[] { a, b, c, d })
-                {
-                    vertices.Add(p);
-                    normals.Add(n);
-                    uvs.Add(Uv(p));
-                }
-                var tris = triangles[sub];
-                tris.Add(i); tris.Add(i + 1); tris.Add(i + 2);
-                tris.Add(i); tris.Add(i + 2); tris.Add(i + 3);
-            }
-
-            public Mesh ToMesh(string name)
-            {
-                var mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
-                mesh.SetVertices(vertices);
-                mesh.SetNormals(normals);
-                mesh.SetUVs(0, uvs);
-                mesh.subMeshCount = triangles.Count;
-                for (int s = 0; s < triangles.Count; s++) mesh.SetTriangles(triangles[s], s);
-                mesh.RecalculateBounds();
-                mesh.RecalculateTangents();
-                return mesh;
-            }
         }
     }
 }

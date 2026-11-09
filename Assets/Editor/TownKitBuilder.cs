@@ -24,7 +24,7 @@ namespace GoldenMile.EditorTools
         const string MaterialDir = ArtRoot + "/Materials";
         const string PrefabDir = "Assets/Prefabs/Town";
         public const string KitPath = PrefabDir + "/TownKit.asset";
-        const float LightIntensityScale = 4f;
+        public const float LightIntensityScale = 4f;
 
         // Blender town (in Unity axes): the street runs along X at Z = 0; north buildings (Unity -Z)
         // face +Z, south ones -Z, with their fronts on the building line Z = ±6.45.
@@ -50,7 +50,7 @@ namespace GoldenMile.EditorTools
         static readonly Color IrishLightTint = new(1f, 0.86f, 0.7f);
 
         [Serializable] class MatDef { public string name; public float[] color; public float smoothness; public float[] emission; public float emissionStrength; public string texture; public float tile; }
-        [Serializable] class LightDef { public string name; public float[] color; public float range; public float intensity; }
+        [Serializable] internal class LightDef { public string name; public float[] color; public float range; public float intensity; }
         [Serializable] class Palette { public MatDef[] materials; public LightDef[] lights; }
 
         [MenuItem("GoldenMile/Build Town Kit")]
@@ -59,7 +59,7 @@ namespace GoldenMile.EditorTools
             var palette = JsonUtility.FromJson<Palette>(File.ReadAllText(PalettePath));
             var materials = CreateMaterials(palette);
             UseFootballPicture(materials);
-            ConfigureModel(materials);
+            ConfigureModel(ModelPath, materials, addCollider: true);
             Directory.CreateDirectory(PrefabDir);
 
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
@@ -110,6 +110,7 @@ namespace GoldenMile.EditorTools
             kit.wall = M("M_BrickDark");
             EditorUtility.SetDirty(kit);
             AssetDatabase.SaveAssets();
+            WallKitBuilder.Build(); // the materials it refers to have just been recreated
             Debug.Log($"[GoldenMile] Town kit built: {kit.houses.Length} houses, {kit.endBlocks.Length} end blocks, bar {kit.bar != null}, hospital {kit.hospital != null}, prison {kit.prison != null}");
             return kit;
         }
@@ -339,14 +340,26 @@ namespace GoldenMile.EditorTools
             AssetDatabase.SaveAssets();
         }
 
-        static void ConfigureModel(Dictionary<string, Material> materials)
+        /// <summary>The palette's materials as they are now, without recreating them.</summary>
+        public static Dictionary<string, Material> LoadPaletteMaterials()
         {
-            var importer = (ModelImporter)AssetImporter.GetAtPath(ModelPath);
+            var result = new Dictionary<string, Material>();
+            foreach (var def in JsonUtility.FromJson<Palette>(File.ReadAllText(PalettePath)).materials)
+                if (AssetDatabase.LoadAssetAtPath<Material>($"{MaterialDir}/{def.name}.mat") is { } mat) result[def.name] = mat;
+            return result;
+        }
+
+        public static LightDef FindLight(string name) =>
+            Array.Find(JsonUtility.FromJson<Palette>(File.ReadAllText(PalettePath)).lights, d => d.name == name);
+
+        public static void ConfigureModel(string modelPath, Dictionary<string, Material> materials, bool addCollider)
+        {
+            var importer = (ModelImporter)AssetImporter.GetAtPath(modelPath);
             importer.globalScale = 1f;
             importer.useFileScale = true;
-            // The FBX is exported Y-up with the axis conversion already baked in (export_town_fbx.py).
+            // The FBX is exported Y-up with the axis conversion already baked in (fbx_bake_fix.py).
             importer.bakeAxisConversion = false;
-            importer.addCollider = true;
+            importer.addCollider = addCollider;
             // NpcSpawner builds the NavMesh from these meshes at runtime, which needs CPU access to them.
             importer.isReadable = true;
             importer.importCameras = false;

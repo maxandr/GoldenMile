@@ -214,16 +214,54 @@ namespace GoldenMile.EditorTools
         /// </summary>
         static void AddPlayer(Transform town, Transform spawn, Transform lookAt, TownPlan plan)
         {
-            var actions = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ActionsPath);
-            GameObject playerPrefab = PlayerPrefabBuilder.Build();
-
-            var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
-            var cam = camGo.AddComponent<Camera>();
-            cam.nearClipPlane = 0.05f;
+            GameObject netGo = AddPlayerRig(PlayerPrefabBuilder.Build(), spawn, lookAt, out Camera cam);
             // The fog (SetupAtmosphere) leaves under 1% of anything beyond this.
             cam.farClipPlane = 180f;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.1f, 0.07f, 0.2f);
+
+            var map = netGo.AddComponent<TownMap>();
+            var so = new SerializedObject(map);
+            so.FindProperty("barIcon").objectReferenceValue = LoadIcon(BarIconPath);
+            so.FindProperty("hospitalIcon").objectReferenceValue = LoadIcon(HospitalIconPath);
+            so.FindProperty("prisonIcon").objectReferenceValue = LoadIcon(PrisonIconPath);
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            // Townsfolk: the host builds the NavMesh and spawns the wandering NPCs over the whole town.
+            var npcs = netGo.AddComponent<NpcSpawner>();
+            so = new SerializedObject(npcs);
+            GameObject[] npcPrefabs = NpcPrefabBuilder.Build();
+            var prefabsProp = so.FindProperty("prefabs");
+            prefabsProp.arraySize = npcPrefabs.Length;
+            for (int i = 0; i < npcPrefabs.Length; i++) prefabsProp.GetArrayElementAtIndex(i).objectReferenceValue = npcPrefabs[i];
+            so.FindProperty("town").objectReferenceValue = town;
+            so.FindProperty("center").objectReferenceValue = spawn;
+            // Over the whole town, corners included: a circle round its middle.
+            so.FindProperty("radius").floatValue = Mathf.Max(25f, plan.bounds.extents.magnitude);
+            so.FindProperty("count").intValue = NpcCount;
+            // The anti-alcohol patrol: squads of grannies who beat up drunks.
+            so.FindProperty("patrolPrefab").objectReferenceValue = GrandmaPatrolBuilder.Build();
+            so.FindProperty("squadCount").intValue = PatrolSquads;
+            so.FindProperty("squadSize").intValue = PatrolSquadSize;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            // Items: the host spawns the pool cues and balls at their spawn points.
+            netGo.AddComponent<GoldenMile.Items.ItemSpawner>();
+
+            AddTraffic(netGo);
+        }
+
+        /// <summary>
+        /// What any scene needs for a player to run around in it: the camera following the local
+        /// player and the NetworkManager with the spawn rules, the menu and the HUD.
+        /// </summary>
+        public static GameObject AddPlayerRig(GameObject playerPrefab, Transform spawn, Transform lookAt, out Camera cam)
+        {
+            var actions = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ActionsPath);
+
+            var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
+            cam = camGo.AddComponent<Camera>();
+            cam.nearClipPlane = 0.05f;
             camGo.AddComponent<AudioListener>();
             camGo.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
             // Until the local player spawns, the camera shows the start bar from the spawn point.
@@ -257,35 +295,7 @@ namespace GoldenMile.EditorTools
             netGo.AddComponent<SessionMenu>();
             netGo.AddComponent<PlayerHud>();
             netGo.AddComponent<GoldenMile.Gameplay.FootballBroadcast>();
-            var map = netGo.AddComponent<TownMap>();
-            so = new SerializedObject(map);
-            so.FindProperty("barIcon").objectReferenceValue = LoadIcon(BarIconPath);
-            so.FindProperty("hospitalIcon").objectReferenceValue = LoadIcon(HospitalIconPath);
-            so.FindProperty("prisonIcon").objectReferenceValue = LoadIcon(PrisonIconPath);
-            so.ApplyModifiedPropertiesWithoutUndo();
-
-            // Townsfolk: the host builds the NavMesh and spawns the wandering NPCs over the whole town.
-            var npcs = netGo.AddComponent<NpcSpawner>();
-            so = new SerializedObject(npcs);
-            GameObject[] npcPrefabs = NpcPrefabBuilder.Build();
-            var prefabsProp = so.FindProperty("prefabs");
-            prefabsProp.arraySize = npcPrefabs.Length;
-            for (int i = 0; i < npcPrefabs.Length; i++) prefabsProp.GetArrayElementAtIndex(i).objectReferenceValue = npcPrefabs[i];
-            so.FindProperty("town").objectReferenceValue = town;
-            so.FindProperty("center").objectReferenceValue = spawn;
-            // Over the whole town, corners included: a circle round its middle.
-            so.FindProperty("radius").floatValue = Mathf.Max(25f, plan.bounds.extents.magnitude);
-            so.FindProperty("count").intValue = NpcCount;
-            // The anti-alcohol patrol: squads of grannies who beat up drunks.
-            so.FindProperty("patrolPrefab").objectReferenceValue = GrandmaPatrolBuilder.Build();
-            so.FindProperty("squadCount").intValue = PatrolSquads;
-            so.FindProperty("squadSize").intValue = PatrolSquadSize;
-            so.ApplyModifiedPropertiesWithoutUndo();
-
-            // Items: the host spawns the pool cues and balls at their spawn points.
-            netGo.AddComponent<GoldenMile.Items.ItemSpawner>();
-
-            AddTraffic(netGo);
+            return netGo;
         }
 
         /// <summary>Cars spawn directly on the vehicle NavMesh.</summary>

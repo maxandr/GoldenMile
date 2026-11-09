@@ -14,6 +14,7 @@
     "com.unity.pipeline": "0.10.0-exp.1",
     "com.unity.render-pipelines.universal": "17.6.0",
     "com.unity.services.multiplayer": "2.4.1",
+    "com.unity.splines": "2.9.2",
     "com.unity.transport": "6.6.0",
     "com.unity.ugui": "2.6.0",
     "com.unity.modules.accessibility": "1.0.0",
