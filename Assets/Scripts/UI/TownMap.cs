@@ -1,3 +1,5 @@
+using GoldenMile.Drinks;
+using GoldenMile.Npc;
 using GoldenMile.Player;
 using GoldenMile.Town;
 using UnityEngine;
@@ -27,7 +29,10 @@ namespace GoldenMile.UI
         InputAction toggleAction;   // Hud/ToggleMap (M) of the project-wide actions
         bool open;
         TownLayout layout;
-        Texture2D map, arrow;
+        Texture2D map, arrow, dot;
+        // NPC transforms with their dot colours/sizes, refreshed a few times a second (OnGUI runs several times per frame).
+        readonly System.Collections.Generic.List<(Transform t, Color color, float size)> npcs = new();
+        float npcsAt = -1f;
         GUIStyle title;
 
         void OnEnable()
@@ -48,6 +53,7 @@ namespace GoldenMile.UI
         {
             if (map != null) Destroy(map);
             if (arrow != null) Destroy(arrow);
+            if (dot != null) Destroy(dot);
         }
 
         void OnToggle(InputAction.CallbackContext _) => open = !open;
@@ -73,6 +79,7 @@ namespace GoldenMile.UI
             TownPlan plan = layout.Plan;
             if (map == null) map = TownMapTexture.Render(plan);
             if (arrow == null) arrow = MakeArrow(32);
+            if (dot == null) dot = MakeDot(16);
 
             float scale = Mathf.Max(1f, Screen.height / 720f);
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
@@ -120,11 +127,51 @@ namespace GoldenMile.UI
                 }
             }
 
+            // NPCs: dots under the players' arrows (townsfolk, patrol grannies, bar patrons, bartenders).
+            RefreshNpcs();
+            foreach (var (t, color, size) in npcs)
+            {
+                if (t == null) continue;
+                Vector2 p = ToScreen(t.position);
+                Color prev = GUI.color;
+                GUI.color = color;
+                GUI.DrawTexture(new Rect(p.x - size / 2f, p.y - size / 2f, size, size), dot);
+                GUI.color = prev;
+            }
+
             // Players: arrows pointing where they face; the local one bigger and coloured.
             var local = PlayerNetwork.Local;
             foreach (var player in FindObjectsByType<PlayerNetwork>())
                 if (player != local && player.IsSpawned) Arrow(ToScreen(player.transform.position), player.transform.eulerAngles.y, 16f, OtherColor, scale);
             if (local != null) Arrow(ToScreen(local.transform.position), local.transform.eulerAngles.y, 22f, LocalColor, scale);
+        }
+
+        void RefreshNpcs()
+        {
+            if (Time.unscaledTime - npcsAt < 0.25f) return;
+            npcsAt = Time.unscaledTime;
+            npcs.Clear();
+            foreach (var n in FindObjectsByType<Townsperson>()) if (n.IsSpawned) npcs.Add((n.transform, new Color(1f, 0.85f, 0.2f), 7f));
+            foreach (var n in FindObjectsByType<GrandmaPatrol>()) if (n.IsSpawned) npcs.Add((n.transform, new Color(1f, 0.25f, 0.25f), 9f));
+            foreach (var n in FindObjectsByType<BarPatron>()) if (n.IsSpawned) npcs.Add((n.transform, new Color(1f, 0.55f, 0.15f), 5f));
+            foreach (var n in FindObjectsByType<Bartender>()) if (n.IsSpawned) npcs.Add((n.transform, new Color(0.3f, 0.9f, 0.4f), 7f));
+        }
+
+        static Texture2D MakeDot(int n)
+        {
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = "MapDot", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            float r = n / 2f;
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(r, r));
+                byte a = (byte)(Mathf.Clamp01((r - d) * 1.5f) * 255f);
+                px[y * n + x] = d > r * 0.72f ? new Color32(20, 20, 20, a) : new Color32(255, 255, 255, a);
+            }
+            tex.SetPixels32(px);
+            tex.Apply(false, true);
+            return tex;
         }
 
         void Arrow(Vector2 at, float yaw, float size, Color color, float scale)
