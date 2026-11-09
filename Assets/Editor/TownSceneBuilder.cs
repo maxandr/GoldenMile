@@ -254,18 +254,24 @@ namespace GoldenMile.EditorTools
             so.FindProperty("prisonIcon").objectReferenceValue = LoadIcon(PrisonIconPath);
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            // Townsfolk: the host builds the NavMesh and spawns the wandering NPCs over the whole town.
-            var npcs = netGo.AddComponent<NpcSpawner>();
-            so = new SerializedObject(npcs);
+            // Townsfolk: they come out of doors and go in again round the players (TownsfolkDirector).
+            var townsfolk = netGo.AddComponent<TownsfolkDirector>();
+            so = new SerializedObject(townsfolk);
             GameObject[] npcPrefabs = NpcPrefabBuilder.Build();
             var prefabsProp = so.FindProperty("prefabs");
             prefabsProp.arraySize = npcPrefabs.Length;
             for (int i = 0; i < npcPrefabs.Length; i++) prefabsProp.GetArrayElementAtIndex(i).objectReferenceValue = npcPrefabs[i];
+            // options.npcs is how busy the whole town would be; only the players' surroundings are kept alive.
+            so.FindProperty("maxTownsfolk").intValue = Mathf.Clamp(options.npcs / 2, 8, 50);
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            // The host builds the NavMesh, starts the townsfolk and spawns the patrol.
+            var npcs = netGo.AddComponent<NpcSpawner>();
+            so = new SerializedObject(npcs);
             so.FindProperty("town").objectReferenceValue = town;
             so.FindProperty("center").objectReferenceValue = spawn;
             // Over the whole town, corners included: a circle round its middle.
             so.FindProperty("radius").floatValue = Mathf.Max(25f, plan.bounds.extents.magnitude);
-            so.FindProperty("count").intValue = options.npcs;
             // The anti-alcohol patrol: squads of grannies who beat up drunks.
             so.FindProperty("patrolPrefab").objectReferenceValue = GrandmaPatrolBuilder.Build();
             so.FindProperty("squadCount").intValue = options.squads;

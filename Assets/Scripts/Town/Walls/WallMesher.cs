@@ -27,6 +27,25 @@ namespace GoldenMile.Town.Walls
         /// <summary>Plain faces to walk along: the wall a little in front of its details, roof, door steps.</summary>
         public Mesh collision;
         public readonly List<Vector3> lamps = new();
+        /// <summary>The doors that open: where their leaves hang and what is behind them.</summary>
+        public readonly List<DoorPlace> doors = new();
+    }
+
+    /// <summary>A door of a wall that can swing open (<see cref="HouseDoor"/>), in the wall's space.</summary>
+    public sealed class DoorPlace
+    {
+        /// <summary>The leaf's hinge and its turn when shut.</summary>
+        public Vector3 hinge;
+        public Quaternion rotation;
+        public Mesh leaf;
+        public Material[] leafMaterials;
+        /// <summary>Out of the house, horizontal.</summary>
+        public Vector3 outward;
+        /// <summary>The middle of the doorway on the wall's face, at the height of its sill (the top of the stoop).</summary>
+        public Vector3 sill;
+        public bool hasLight;
+        /// <summary>The vestibule's ceiling lamp.</summary>
+        public Vector3 light;
     }
 
     /// <summary>
@@ -45,6 +64,12 @@ namespace GoldenMile.Town.Walls
         const float CollisionOffset = 0.15f;
         /// <summary>Half the width of a window's or door's panels, and how far they may be from the curve: the glass stands 3 cm in front of the wall.</summary>
         const float PanelHalfWidth = 0.65f, MaxPanelSag = 0.03f;
+        /// <summary>
+        /// The doorway cut through the wall's face behind a door leaf (make_wall_kit.py: DOOR_W, DOOR_H,
+        /// DOOR_FLOOR_Z), above the floor of the bay. Only the visible face is cut: the collider stays
+        /// whole, so nobody walks in (townsfolk go through it by script, <see cref="HouseDoor"/>).
+        /// </summary>
+        public const float DoorHalfWidth = 0.6f, DoorBottom = 0.75f, DoorTop = 3.15f;
 
         struct Bay
         {
@@ -71,14 +96,36 @@ namespace GoldenMile.Town.Walls
             var bays = LayOutBays(paths, spec.bayWidth);
             MarkDoors(bays, doors);
 
+            // A kit with vestibules has doors that open: the face is cut open over each doorway.
+            bool openDoors = kit.vestibules is { Length: > 0 } && kit.doors is { Length: > 0 };
+            var doorways = new Dictionary<WallPath.Run, List<float>>();
+            if (openDoors)
+                foreach (Bay bay in bays)
+                {
+                    if (!bay.door || !bay.flat) continue;
+                    if (!doorways.TryGetValue(bay.run, out var list)) doorways[bay.run] = list = new List<float>();
+                    list.Add(bay.s);
+                }
+
             foreach (WallPath path in paths)
             {
                 float y = path.BaseY;
                 foreach (WallPath.Run run in path.runs)
                 {
-                    Sweep(visual, brick, run, y, path.IsClosed
-                        ? new[] { P(0f, 0f), P(0f, top), P(-Thickness, top), P(-Thickness, top - 0.05f) }
-                        : new[] { P(0f, 0f), P(0f, top), P(-Thickness, top), P(-Thickness, 0f) });
+                    Vector2[] body, below, above;
+                    if (path.IsClosed)
+                    {
+                        body = new[] { P(0f, 0f), P(0f, top), P(-Thickness, top), P(-Thickness, top - 0.05f) };
+                        below = new[] { P(0f, 0f), P(0f, DoorBottom), P(-Thickness, DoorBottom) };
+                        above = new[] { P(-Thickness, DoorTop), P(0f, DoorTop), P(0f, top), P(-Thickness, top), P(-Thickness, top - 0.05f) };
+                    }
+                    else
+                    {
+                        body = new[] { P(0f, 0f), P(0f, top), P(-Thickness, top), P(-Thickness, 0f) };
+                        below = new[] { P(0f, 0f), P(0f, DoorBottom), P(-Thickness, DoorBottom), P(-Thickness, 0f) };
+                        above = new[] { P(-Thickness, DoorTop), P(0f, DoorTop), P(0f, top), P(-Thickness, top), P(-Thickness, DoorTop) };
+                    }
+                    SweepBody(visual, brick, run, y, body, below, above, doorways.TryGetValue(run, out var cut) ? cut : null);
                     Sweep(solid, null, run, y, path.IsClosed
                         ? new[] { P(CollisionOffset, 0f), P(CollisionOffset, top), P(0f, top) }
                         : new[] { P(CollisionOffset, 0f), P(CollisionOffset, top), P(-Thickness, top), P(-Thickness, 0f) });
@@ -105,8 +152,9 @@ namespace GoldenMile.Town.Walls
             }
 
             var cache = new Dictionary<Mesh, MeshData>();
-            foreach (Bay bay in bays)
+            for (int b = 0; b < bays.Count; b++)
             {
+                Bay bay = bays[b];
                 float y = bay.run.points[0].y;
                 for (int floor = 0; floor < floors; floor++)
                 {
@@ -122,6 +170,7 @@ namespace GoldenMile.Town.Walls
                     if (section.collision != null)
                         Place(solid, section.collision, new Material[section.collision.subMeshCount], bay, level, cache);
                     if (section.hasLamp) result.lamps.Add(Bend(bay, section.lamp, level, out _));
+                    if (openDoors && section == door) AddDoorway(result, visual, kit, brick, spec, b, bay, door, level, cache);
                 }
             }
 
@@ -241,7 +290,124 @@ namespace GoldenMile.Town.Walls
         /// Sweeps a profile (offset outward, height) along a run. The profile runs anticlockwise with
         /// the outside on the right: up the outer face, inward over the top.
         /// </summary>
-        static void Sweep(MeshBuilder mb, Material mat, WallPath.Run run, float y, Vector2[] profile)
+        static void Sweep(MeshBuilder mb, Material mat, WallPath.Run run, float y, Vector2[] profile) =>
+            Sweep(mb, mat, run, y, profile, !run.isLoop, !run.isLoop);
+
+        /// <summary>
+        /// The vestibule behind a door that opens (picked from the bay's own seed, so the windows'
+        /// draws stay as they were) and the leaf's place for <see cref="HouseDoor"/>.
+        /// </summary>
+        static void AddDoorway(WallGeometry result, MeshBuilder visual, WallKit kit, Material brick, WallSpec spec,
+                               int bayIndex, Bay bay, WallSection door, float level, Dictionary<Mesh, MeshData> cache)
+        {
+            WallSection vestibule = Pick(kit.vestibules, new Random(unchecked(spec.seed * 7919 + bayIndex * 104729)));
+            if (vestibule?.mesh != null) Place(visual, vestibule.mesh, InWallBrick(vestibule, kit, brick), bay, level, cache);
+            if (door.leaf == null) return;
+
+            Vector3 hinge = Bend(bay, door.leafHinge, level, out Vector3 outward);
+            result.doors.Add(new DoorPlace
+            {
+                hinge = hinge,
+                rotation = Quaternion.LookRotation(outward, Vector3.up) * door.leafRotation,
+                leaf = door.leaf,
+                leafMaterials = door.leafMaterials,
+                outward = outward,
+                sill = Bend(bay, new Vector3(0f, DoorBottom, 0f), level, out _),
+                hasLight = vestibule != null && vestibule.hasLamp,
+                light = vestibule != null && vestibule.hasLamp ? Bend(bay, vestibule.lamp, level, out _) : default,
+            });
+        }
+
+        /// <summary>
+        /// The brick body of a run, open over its doorways (<paramref name="doors"/>: the middles of the
+        /// door bays): the whole profile between them, only <paramref name="below"/> and
+        /// <paramref name="above"/> across each doorway. The vestibule's casing hides the cut edges.
+        /// </summary>
+        static void SweepBody(MeshBuilder mb, Material mat, WallPath.Run run, float y, Vector2[] body,
+                              Vector2[] below, Vector2[] above, List<float> doors)
+        {
+            if (doors == null || doors.Count == 0)
+            {
+                Sweep(mb, mat, run, y, body);
+                return;
+            }
+            doors.Sort();
+            float length = run.Length;
+            void Doorway(float s)
+            {
+                SweepSpan(mb, mat, run, y, below, s - DoorHalfWidth, s + DoorHalfWidth, false, false);
+                SweepSpan(mb, mat, run, y, above, s - DoorHalfWidth, s + DoorHalfWidth, false, false);
+            }
+
+            if (run.isLoop)
+            {
+                for (int i = 0; i < doors.Count; i++)
+                {
+                    float next = i + 1 < doors.Count ? doors[i + 1] : doors[0] + length;
+                    SweepSpan(mb, mat, run, y, body, doors[i] + DoorHalfWidth, next - DoorHalfWidth, false, false);
+                    Doorway(doors[i]);
+                }
+                return;
+            }
+            float from = 0f;
+            foreach (float s in doors)
+            {
+                SweepSpan(mb, mat, run, y, body, from, s - DoorHalfWidth, from <= 0f, false);
+                Doorway(s);
+                from = s + DoorHalfWidth;
+            }
+            SweepSpan(mb, mat, run, y, body, from, length, false, true);
+        }
+
+        /// <summary>Sweeps a profile along the part of a run from <paramref name="a"/> to <paramref name="b"/> (a loop's may wrap past its end).</summary>
+        static void SweepSpan(MeshBuilder mb, Material mat, WallPath.Run run, float y, Vector2[] profile,
+                              float a, float b, bool capStart, bool capEnd)
+        {
+            if (b - a < 1e-4f) return;
+            float length = run.Length;
+            var stations = new List<(float s, Vector3 point, Vector3 normal, Vector3 mitre)>();
+            void Cut(float s)
+            {
+                bool start = !run.isLoop && s <= 0f, end = !run.isLoop && s >= length;
+                if (start || end)
+                {
+                    int i = start ? 0 : run.points.Length - 1;
+                    stations.Add((s, run.points[i], run.normals[i], run.mitres[i]));
+                    return;
+                }
+                run.Sample(s, out Vector3 p, out Vector3 n);
+                stations.Add((s, p, n, n));
+            }
+
+            Cut(a);
+            int count = run.isLoop ? run.points.Length - 1 : run.points.Length;
+            for (int i = 0; i < count; i++)
+                for (int lap = 0; lap < (run.isLoop ? 2 : 1); lap++)
+                {
+                    float d = run.distances[i] + lap * length;
+                    if (d > a + 1e-4f && d < b - 1e-4f) stations.Add((d, run.points[i], run.normals[i], run.mitres[i]));
+                }
+            Cut(b);
+            stations.Sort((p, q) => p.s.CompareTo(q.s));
+
+            var span = new WallPath.Run
+            {
+                points = new Vector3[stations.Count],
+                normals = new Vector3[stations.Count],
+                mitres = new Vector3[stations.Count],
+                distances = new float[stations.Count],
+            };
+            for (int i = 0; i < stations.Count; i++)
+            {
+                span.points[i] = stations[i].point;
+                span.normals[i] = stations[i].normal;
+                span.mitres[i] = stations[i].mitre;
+                span.distances[i] = stations[i].s;
+            }
+            Sweep(mb, mat, span, y, profile, capStart, capEnd);
+        }
+
+        static void Sweep(MeshBuilder mb, Material mat, WallPath.Run run, float y, Vector2[] profile, bool capStart, bool capEnd)
         {
             Vector3 Point(int i, Vector2 p) => run.points[i] + run.mitres[i] * p.x + Vector3.up * (y - run.points[i].y + p.y);
 
@@ -261,11 +427,10 @@ namespace GoldenMile.Town.Walls
                 }
             }
 
-            if (run.isLoop) return;
             // Ends: hidden under the next run or the pillar at a corner, seen at the open end of a wall.
-            Cap(mb, mat, run, 0, y, profile, run.points[0] - run.points[1]);
             int last = run.points.Length - 1;
-            Cap(mb, mat, run, last, y, profile, run.points[last] - run.points[last - 1]);
+            if (capStart) Cap(mb, mat, run, 0, y, profile, run.points[0] - run.points[1]);
+            if (capEnd) Cap(mb, mat, run, last, y, profile, run.points[last] - run.points[last - 1]);
         }
 
         static void Cap(MeshBuilder mb, Material mat, WallPath.Run run, int i, float y, Vector2[] profile, Vector3 facing)

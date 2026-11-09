@@ -7,26 +7,22 @@ using UnityEngine.AI;
 namespace GoldenMile.Npc
 {
     /// <summary>
-    /// Server side: when a game is hosted, builds the town's NavMesh from its colliders and
-    /// spawns <see cref="count"/> networked townsfolk (the prefabs in turn) at random spots on the
-    /// sidewalks, reachable from <see cref="center"/>. The sidewalks and zebras are their own NavMesh
-    /// area (<see cref="Pedestrians"/>), marked from the town plan. Clients get the NPCs through NGO
-    /// and never need the NavMesh.
-    /// Sits on the NetworkManager (TownSceneBuilder adds it); the prefabs come from NpcPrefabBuilder
-    /// and must be in the network prefab list.
+    /// Server side: when a game is hosted, builds the town's NavMesh from its colliders, starts the
+    /// <see cref="TownsfolkDirector"/> (townsfolk come and go round the players) and spawns the
+    /// anti-alcohol patrol. The sidewalks and zebras are their own NavMesh area
+    /// (<see cref="Pedestrians"/>), marked from the town plan; everything is reachable from
+    /// <see cref="center"/>. Clients get the NPCs through NGO and never need the NavMesh.
+    /// Sits on the NetworkManager (TownSceneBuilder adds it).
     /// </summary>
     [RequireComponent(typeof(NetworkManager))]
     public class NpcSpawner : MonoBehaviour
     {
-        [SerializeField] GameObject[] prefabs;
         [Tooltip("Root of the town geometry; its colliders become the NavMesh.")]
         [SerializeField] Transform town;
         [Tooltip("A spot on a sidewalk: everywhere the NPCs go can be walked to from here.")]
         [SerializeField] Transform center;
-        [Tooltip("How far from the middle of the town the NPCs spawn and wander.")]
+        [Tooltip("How far from the middle of the town the patrol spawns and walks.")]
         [SerializeField] float radius = 25f;
-        [Tooltip("How many townsfolk to spawn in total; the prefabs are taken in turn.")]
-        [SerializeField, Min(0)] int count = 30;
 
         [Header("Anti-alcohol patrol")]
         [Tooltip("The patrol granny (GrandmaPatrol); several make a squad.")]
@@ -70,27 +66,13 @@ namespace GoldenMile.Npc
             }
             origin = hit.position;
 
-            // Spots are picked over the whole town, not around the players' start.
-            Vector3 middle = town.GetComponent<TownLayout>().Plan.bounds.center;
+            TownPlan plan = town.GetComponent<TownLayout>().Plan;
+            // The townsfolk come and go round the players.
+            if (TryGetComponent(out TownsfolkDirector townsfolk)) townsfolk.Begin(plan, origin);
+
+            // The patrol's spots are picked over the whole town, not around the players' start.
+            Vector3 middle = plan.bounds.center;
             middle.y = origin.y;
-
-            var valid = new List<GameObject>();
-            foreach (var p in prefabs) if (p != null) valid.Add(p);
-            if (valid.Count == 0) return;
-
-            for (int i = 0; i < count; i++)
-            {
-                var prefab = valid[i % valid.Count];
-                NpcWander.TryRandomPoint(middle, radius, origin, out Vector3 pos);
-                var go = Instantiate(prefab, pos, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
-                if (go.TryGetComponent(out NpcWander wander))
-                {
-                    wander.Home = middle;
-                    wander.WanderRadius = radius;
-                }
-                go.GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
-            }
-
             SpawnSquads(middle, origin);
         }
 

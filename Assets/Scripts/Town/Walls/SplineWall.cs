@@ -38,6 +38,8 @@ namespace GoldenMile.Town.Walls
         [SerializeField] List<Door> doors = new();
 
         Mesh mesh, collision;
+        /// <summary>Door leaves and hall lights: unsaved, made again on every build.</summary>
+        readonly List<GameObject> doorObjects = new();
 
         public IList<Door> Doors => doors;
         public WallKit Kit { get => kit; set => kit = value; }
@@ -69,6 +71,7 @@ namespace GoldenMile.Town.Walls
 #endif
             if (TryGetComponent(out MeshFilter filter)) filter.sharedMesh = null;
             if (TryGetComponent(out MeshCollider solid)) solid.sharedMesh = null;
+            ClearDoors();
             Release(ref mesh);
             Release(ref collision);
         }
@@ -134,6 +137,7 @@ namespace GoldenMile.Town.Walls
             Release(ref collision);
 
             var lamps = new List<Vector3>();
+            ClearDoors();
             if (kit != null && kit.bricks is { Length: > 0 } && paths.Count > 0)
             {
                 WallGeometry geometry = WallMesher.Build(paths, spec, doorPoints, kit);
@@ -144,6 +148,12 @@ namespace GoldenMile.Town.Walls
                 GetComponent<MeshRenderer>().sharedMaterials = geometry.materials;
                 if (collision.vertexCount > 0) solid.sharedMesh = collision;
                 lamps = geometry.lamps;
+                foreach (DoorPlace place in geometry.doors)
+                {
+                    HouseDoor door = HouseDoor.Create(transform, place, kit);
+                    doorObjects.Add(door.gameObject);
+                    if (door.HallLight != null) doorObjects.Add(door.HallLight);
+                }
             }
             UpdateLamps(lamps, removeExtraLamps);
         }
@@ -193,6 +203,17 @@ namespace GoldenMile.Town.Walls
             for (int i = positions.Count; i < existing.Count; i++)
                 if (Application.isPlaying) Destroy(existing[i].gameObject);
                 else DestroyImmediate(existing[i].gameObject);
+        }
+
+        void ClearDoors()
+        {
+            foreach (GameObject go in doorObjects)
+                if (go != null)
+                {
+                    if (Application.isPlaying) Destroy(go);
+                    else DestroyImmediate(go);
+                }
+            doorObjects.Clear();
         }
 
         static void Release(ref Mesh m)

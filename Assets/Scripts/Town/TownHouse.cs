@@ -20,7 +20,7 @@ namespace GoldenMile.Town
         [SerializeField] WallKit kit;
 
         Mesh mesh, collision;
-        readonly List<GameObject> lamps = new();
+        readonly List<GameObject> lamps = new(); // and door leaves, hall lights
 
         public int VertexCount => mesh != null ? mesh.vertexCount : 0;
 
@@ -63,6 +63,13 @@ namespace GoldenMile.Town
                 lamp.intensity = kit.lampIntensity;
                 lamp.shadows = LightShadows.None;
                 lamps.Add(go);
+            }
+
+            foreach (DoorPlace place in geometry.doors)
+            {
+                HouseDoor door = HouseDoor.Create(transform, place, kit);
+                lamps.Add(door.gameObject);
+                if (door.HallLight != null) lamps.Add(door.HallLight);
             }
         }
 

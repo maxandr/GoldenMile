@@ -12,7 +12,8 @@ namespace GoldenMile.EditorTools
     /// Builds a networked prefab for each townsperson (CharacterSetup.Townsfolk) in
     /// Assets/Prefabs/Townsfolk/{name}.prefab and adds it to the network prefab list:
     ///   root  NetworkObject, NetworkTransform (Server), NetworkAnimator (Server),
-    ///         NavMeshAgent (disabled; NpcWander enables it on the server), CapsuleCollider, NpcWander
+    ///         NavMeshAgent (disabled; NpcWander enables it on the server), CapsuleCollider, NpcWander,
+    ///         Townsperson, HitReaction, NpcHits
     ///   child the character model with its Animator (Mariner.controller, shared by all humanoids).
     /// GoldenMile > Build NPC Prefabs; TownSceneBuilder calls it too.
     /// </summary>
@@ -79,6 +80,8 @@ namespace GoldenMile.EditorTools
                 so.FindProperty("walkSpeed").floatValue = agent.speed;
                 so.FindProperty("animatorWalkSpeed").floatValue = CharacterSetup.WalkSpeed;
                 so.ApplyModifiedPropertiesWithoutUndo();
+                // Their life: out of a door, an errand, in at a door (TownsfolkDirector).
+                root.AddComponent<Townsperson>();
 
                 // Blows: the body flinches on every client, the server shoves the NPC back.
                 AddHitReaction(root, animator);

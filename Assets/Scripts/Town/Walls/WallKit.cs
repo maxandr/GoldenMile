@@ -19,6 +19,14 @@ namespace GoldenMile.Town.Walls
         public float weight = 1f;
         public bool hasLamp;
         public Vector3 lamp;
+
+        [Header("Door leaf (doors only)")]
+        [Tooltip("The leaf that swings open, modelled about its hinge.")]
+        public Mesh leaf;
+        public Material[] leafMaterials;
+        [Tooltip("The hinge, in the section's space.")]
+        public Vector3 leafHinge;
+        public Quaternion leafRotation = Quaternion.identity;
     }
 
     /// <summary>The pieces walls are made of. Built by GoldenMile > Build Wall Kit (Assets/Prefabs/Town/WallKit.asset).</summary>
@@ -35,6 +43,8 @@ namespace GoldenMile.Town.Walls
         public WallSection[] groundWindows;
         public WallSection[] upperWindows;
         public WallSection[] doors;
+        [Tooltip("The little hall behind a door (the wall is cut open over the doorway); its lamp is the hall's light.")]
+        public WallSection[] vestibules;
         [Tooltip("A pillar 1 m tall, stretched to the wall's height at corners and open ends.")]
         public WallSection corner;
 
@@ -42,5 +52,10 @@ namespace GoldenMile.Town.Walls
         public Color lampColor = Color.white;
         public float lampRange = 6f;
         public float lampIntensity = 4f;
+
+        [Header("Vestibule light (on while the door is open)")]
+        public Color hallLightColor = new(1f, 0.82f, 0.6f);
+        public float hallLightRange = 4f;
+        public float hallLightIntensity = 2.5f;
     }
 }

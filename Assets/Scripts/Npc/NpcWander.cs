@@ -5,11 +5,13 @@ using UnityEngine.AI;
 namespace GoldenMile.Npc
 {
     /// <summary>
-    /// A townsperson that strolls around: walks by the sidewalks and zebras (<see cref="Pedestrians"/>)
-    /// to a random reachable spot near its home, stands there for a while, picks another one.
-    /// Server-authoritative: the NavMeshAgent only runs on
-    /// the server (the NavMesh is only built there, see NpcSpawner); clients just show what
-    /// NetworkTransform and NetworkAnimator (both in Server mode) replicate.
+    /// A townsperson's legs: walks by the sidewalks and zebras (<see cref="Pedestrians"/>) on a
+    /// server-only NavMeshAgent. On its own it strolls to a random reachable spot near its home, stands
+    /// there for a while and picks another one; a <see cref="Townsperson"/> sets <see cref="Directed"/>,
+    /// and then it only walks where it is told (<see cref="WalkTo"/>) while the townsperson decides the
+    /// rest (errands, doors). Server-authoritative: the NavMeshAgent only runs on the server (the
+    /// NavMesh is only built there, see NpcSpawner); clients just show what NetworkTransform and
+    /// NetworkAnimator (both in Server mode) replicate.
     /// Drives the shared character controller's Speed parameter (CharacterSetup).
     /// </summary>
     [RequireComponent(typeof(NavMeshAgent))]
@@ -19,6 +21,8 @@ namespace GoldenMile.Npc
         // (1.4 m/s) times its time scale in the blend tree (CharacterSetup.WalkTimeScale, 1.25).
         // The animation is sped up or slowed down so each character's feet match its own speed.
         const float ClipWalkSpeed = 1.4f * 1.25f;
+        /// <summary>Directed: a walk that ends further than this from where it was meant to has failed.</summary>
+        const float ArriveTolerance = 1.5f;
 
         [SerializeField] Animator animator;
         [SerializeField] float walkSpeed = 1.2f;
@@ -36,6 +40,22 @@ namespace GoldenMile.Npc
 
         public float WanderRadius { get => wanderRadius; set => wanderRadius = value; }
 
+        /// <summary>Server: walks only where it is told (<see cref="WalkTo"/>), no wandering of its own. Set before spawning.</summary>
+        public bool Directed { get; set; }
+
+        /// <summary>Server: spawned off the NavMesh (inside a doorway); the agent stays off until <see cref="SetAgentActive"/>. Set before spawning.</summary>
+        public bool SpawnOffMesh { get; set; }
+
+        /// <summary>Directed: reached the last <see cref="WalkTo"/>, or gave up on it (<see cref="Failed"/>).</summary>
+        public bool HasArrived => !hasDestination;
+
+        /// <summary>Directed: the last <see cref="WalkTo"/> could not be reached.</summary>
+        public bool Failed { get; private set; }
+
+        public float WalkSpeed => walkSpeed;
+
+        public bool AgentActive => agent != null && agent.enabled && agent.isOnNavMesh;
+
         [Header("Stagger")]
         [Tooltip("How long a shove lasts (s) and how fast it can be (m/s).")]
         [SerializeField] float staggerTime = 0.4f;
@@ -45,6 +65,8 @@ namespace GoldenMile.Npc
         bool waiting = true;
         float waitUntil, staggerUntil;
         Vector3 staggerVelocity;
+        Vector3 destination;
+        bool hasDestination;
 
         void Awake()
         {
@@ -64,11 +86,10 @@ namespace GoldenMile.Npc
             if (!IsServer) return;
             agent.speed = walkSpeed;
             agent.areaMask = Pedestrians.Mask;
-            agent.enabled = true;
-            if (!agent.isOnNavMesh && NavMesh.SamplePosition(transform.position, out var hit, 3f, Pedestrians.Filter(agent.agentTypeID)))
-                agent.Warp(hit.position);
             Home ??= transform.position;
-            Wait();
+            if (SpawnOffMesh) return;
+            SetAgentActive(true);
+            if (!Directed) Wait();
         }
 
         public override void OnNetworkDespawn()
@@ -76,9 +97,55 @@ namespace GoldenMile.Npc
             if (agent != null) agent.enabled = false;
         }
 
+        /// <summary>
+        /// Server: switches the agent off (the townsperson moves the body itself, through a doorway) or
+        /// back on where the body now stands, snapped to the nearest walkable spot.
+        /// </summary>
+        public void SetAgentActive(bool active)
+        {
+            if (!IsServer) return;
+            if (!active)
+            {
+                agent.enabled = false;
+                return;
+            }
+            agent.enabled = true;
+            if (!agent.isOnNavMesh && NavMesh.SamplePosition(transform.position, out var hit, 3f, new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = NavMesh.AllAreas }))
+                agent.Warp(hit.position);
+        }
+
+        /// <summary>Server, directed: walk to <paramref name="point"/> on the areas of <paramref name="areaMask"/>; <see cref="HasArrived"/> tells when it is there.</summary>
+        public void WalkTo(Vector3 point, int areaMask = Pedestrians.Mask)
+        {
+            destination = point;
+            hasDestination = true;
+            Failed = false;
+            agent.areaMask = areaMask;
+            if (AgentActive && Time.time >= staggerUntil)
+            {
+                agent.SetDestination(point);
+                waiting = false;
+            }
+            else waiting = true;
+        }
+
+        /// <summary>Server, directed: stand where it is.</summary>
+        public void Halt()
+        {
+            hasDestination = false;
+            if (AgentActive) agent.ResetPath();
+        }
+
+        /// <summary>Server: sets the walk animation for moving at <paramref name="metresPerSecond"/> while the agent is off.</summary>
+        public void Animate(float metresPerSecond)
+        {
+            if (animator != null)
+                animator.SetFloat(SpeedId, metresPerSecond / walkSpeed * animatorWalkSpeed, 0.1f, Time.deltaTime);
+        }
+
         void Update()
         {
-            if (!IsServer || !agent.enabled || !agent.isOnNavMesh) return;
+            if (!IsServer || !AgentActive) return;
 
             if (Time.time < staggerUntil)
             {
@@ -89,6 +156,37 @@ namespace GoldenMile.Npc
                 return;
             }
 
+            if (Directed) UpdateDirected();
+            else UpdateWandering();
+
+            if (animator != null)
+                animator.SetFloat(SpeedId, agent.velocity.magnitude / walkSpeed * animatorWalkSpeed, 0.15f, Time.deltaTime);
+        }
+
+        void UpdateDirected()
+        {
+            if (!hasDestination) return;
+            if (waiting)
+            {
+                // After a shove: go on to where it was going.
+                if (Time.time < waitUntil) return;
+                agent.SetDestination(destination);
+                waiting = false;
+                return;
+            }
+            if (agent.pathPending) return;
+            bool invalid = agent.pathStatus == NavMeshPathStatus.PathInvalid;
+            if (invalid || agent.remainingDistance <= agent.stoppingDistance + 0.05f)
+            {
+                hasDestination = false;
+                Vector3 off = transform.position - destination;
+                off.y = 0f;
+                Failed = invalid || off.magnitude > ArriveTolerance;
+            }
+        }
+
+        void UpdateWandering()
+        {
             if (waiting)
             {
                 if (Time.time >= waitUntil)
@@ -106,20 +204,17 @@ namespace GoldenMile.Npc
             {
                 Wait();
             }
-
-            if (animator != null)
-                animator.SetFloat(SpeedId, agent.velocity.magnitude / walkSpeed * animatorWalkSpeed, 0.15f, Time.deltaTime);
         }
 
         /// <summary>
         /// Server: knocked back by a blow (<see cref="NpcHits"/>): stops, slides back along
         /// <paramref name="push"/> (m/s, horizontal, dying away within a few tenths of a second; the
         /// feet do not walk and the body does not turn, so it reads as a shove, not as running off)
-        /// and stands a moment before wandering on.
+        /// and stands a moment before walking on. Not while the agent is off (going through a doorway).
         /// </summary>
         public void Stagger(Vector3 push)
         {
-            if (!IsServer || !agent.enabled || !agent.isOnNavMesh) return;
+            if (!IsServer || !AgentActive) return;
             push.y = 0f;
             agent.ResetPath();
             agent.velocity = Vector3.zero;

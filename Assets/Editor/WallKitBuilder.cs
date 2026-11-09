@@ -55,6 +55,10 @@ namespace GoldenMile.EditorTools
                 Section(root, "Door_Green", 1f), Section(root, "Door_Blue", 1f),
                 Section(root, "Door_Red", 1f), Section(root, "Door_Dark", 1f),
             };
+            kit.vestibules = new[]
+            {
+                Section(root, "Vestibule_Stairs", 1f), Section(root, "Vestibule_Hall", 1f), Section(root, "Vestibule_Green", 1f),
+            };
             kit.corner = Section(root, "Corner", 1f);
 
             if (TownKitBuilder.FindLight(LampLight) is { } lamp)
@@ -89,6 +93,13 @@ namespace GoldenMile.EditorTools
             {
                 section.hasLamp = true;
                 section.lamp = root.transform.InverseTransformPoint(lamp.position);
+            }
+            if (t.Find($"{name}_Leaf") is { } leaf)
+            {
+                section.leaf = leaf.GetComponent<MeshFilter>().sharedMesh;
+                section.leafMaterials = leaf.GetComponent<MeshRenderer>().sharedMaterials;
+                section.leafHinge = root.transform.InverseTransformPoint(leaf.position);
+                section.leafRotation = Quaternion.Inverse(root.transform.rotation) * leaf.rotation;
             }
             return section;
         }

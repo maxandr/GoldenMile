@@ -1,0 +1,349 @@
+using System.Collections.Generic;
+using GoldenMile.Town.Walls;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace GoldenMile.Npc
+{
+    /// <summary>
+    /// A townsperson's life (Docs/Decisions/0007-townsfolk-lifecycle.md): comes out of a house door (or,
+    /// at the start of a game, is already out walking), runs one errand (a stroll with a few stops and
+    /// then another house, a bar, or now and then the hospital or the prison) and goes in, which is
+    /// where it leaves the game. <see cref="TownsfolkDirector"/> decides who appears where and drops
+    /// whoever is too far from every player. Server-driven; the walking itself is
+    /// <see cref="NpcWander"/> in its directed mode.
+    /// Through a door that opens (<see cref="HouseDoor"/>) the body is moved by script with the agent
+    /// off (the wall's collider is not cut). The phase is replicated (<see cref="Doorway"/>), and each
+    /// machine swings its own copy of the door from it.
+    /// </summary>
+    [RequireComponent(typeof(NpcWander))]
+    public class Townsperson : NetworkBehaviour
+    {
+        public enum Doorway : byte { None, Exiting, Entering, Inside }
+
+        enum Errand { Stroll, Bar, Civic }
+        enum State { Idle, ThroughDoor, Walking, Pausing, Lingering, Leaving }
+
+        /// <summary>The door opens this long before the townsperson starts through it.</summary>
+        const float OpenLead = 0.5f;
+        /// <summary>How deep into the vestibule they stand when the door shuts.</summary>
+        const float InsideDepth = 1.0f;
+        /// <summary>The top of the stoop and its foot, out from the doorway.</summary>
+        const float Landing = 0.4f, Foot = 1.3f;
+        /// <summary>Walking pace through a doorway and up or down the stoop, as a share of the walk.</summary>
+        const float DoorPace = 0.8f;
+        /// <summary>A bar visit, and a wait at the hospital or the prison, end when no player is this close.</summary>
+        const float BarPrivacy = 20f, CivicPrivacy = 25f;
+        const float MaxLinger = 90f;
+
+        readonly NetworkVariable<byte> doorway = new();
+
+        NpcWander wander;
+        HouseDoor door; // on every machine: the one this townsperson swings
+
+        // Server
+        TownsfolkDirector director;
+        State state;
+        Errand errand;
+        Entrance goal, through;
+        readonly List<Vector3> stops = new();
+        readonly List<Vector3> script = new();
+        int scriptLeg;
+        float stateTime, scriptDelay;
+        bool scriptEnter;
+        int failures;
+        Doorway pendingDoorway;
+
+        public Doorway Phase => (Doorway)doorway.Value;
+
+        /// <summary>Server: away from every player since then (Time.time), or -1. The director's bookkeeping.</summary>
+        public float FarSince { get; set; } = -1f;
+
+        void Awake() => wander = GetComponent<NpcWander>();
+
+        /// <summary>
+        /// Server, before spawning: comes out of <paramref name="from"/> (a door that opens: from
+        /// inside its vestibule) or, with null, is already out on the sidewalk where it was put.
+        /// </summary>
+        public void Prepare(TownsfolkDirector owner, Entrance from)
+        {
+            director = owner;
+            wander.Directed = true;
+            through = from;
+            bool scripted = from?.houseDoor != null;
+            wander.SpawnOffMesh = scripted;
+            pendingDoorway = scripted ? Doorway.Exiting : Doorway.None;
+        }
+
+        public override void OnNetworkSpawn()
+        {
+            if (IsServer) doorway.Value = (byte)pendingDoorway;
+            doorway.OnValueChanged += OnDoorwayChanged;
+            ApplyDoorway(Phase);
+            if (!IsServer) return;
+            if (through?.houseDoor != null) StartExit(through);
+            else NextErrand();
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            doorway.OnValueChanged -= OnDoorwayChanged;
+            if (door != null) door.Close();
+            door = null;
+            if (IsServer && director != null) director.Forget(this);
+        }
+
+        void OnDoorwayChanged(byte previous, byte current) => ApplyDoorway((Doorway)current);
+
+        void ApplyDoorway(Doorway phase)
+        {
+            switch (phase)
+            {
+                case Doorway.Exiting:
+                case Doorway.Entering:
+                    door = HouseDoor.Nearest(transform.position, 3f);
+                    if (door != null) door.Open();
+                    break;
+                default:
+                    if (door != null) door.Close();
+                    door = null;
+                    break;
+            }
+        }
+
+        // ------------------------------------------------------------ server
+
+        void Update()
+        {
+            if (!IsServer || !IsSpawned) return;
+            stateTime += Time.deltaTime;
+            switch (state)
+            {
+                case State.ThroughDoor: UpdateScript(); break;
+                case State.Walking:
+                    if (!wander.HasArrived) break;
+                    if (wander.Failed) { Replan(); break; }
+                    Arrived();
+                    break;
+                case State.Pausing:
+                    if (stateTime >= scriptDelay) NextStop();
+                    break;
+                case State.Lingering:
+                    if (stateTime < 1f) break;
+                    float privacy = errand == Errand.Bar ? BarPrivacy : CivicPrivacy;
+                    if (!director.AnyPlayerWithin(goal.door, privacy)) Despawn();
+                    else if ((scriptDelay += stateTime) > MaxLinger) LeaveAgain();
+                    stateTime = 0f;
+                    break;
+                case State.Leaving:
+                    if (stateTime >= HouseDoor.SwingTime + 0.35f) Despawn();
+                    break;
+            }
+        }
+
+        void NextErrand()
+        {
+            float roll = Random.value * director.ErrandWeightTotal;
+            errand = roll < director.strollWeight ? Errand.Stroll
+                : roll < director.strollWeight + director.barWeight ? Errand.Bar
+                : Errand.Civic;
+            goal = errand switch
+            {
+                Errand.Bar => director.PickEntrance(transform.position, director.errandRange, e => e.kind == EntranceKind.Bar),
+                Errand.Civic => director.PickEntrance(transform.position, director.errandRange * 2f,
+                    e => e.kind is EntranceKind.Hospital or EntranceKind.Prison),
+                _ => null,
+            };
+            if (goal == null) errand = Errand.Stroll;
+
+            stops.Clear();
+            int count = errand == Errand.Stroll ? Random.Range(2, 5) : Random.Range(0, 2);
+            Vector3 at = transform.position;
+            for (int i = 0; i < count; i++)
+                if (NpcWander.TryRandomPoint(at, 35f, at, out Vector3 stop))
+                {
+                    stops.Add(stop);
+                    at = stop;
+                }
+            if (errand == Errand.Stroll)
+                goal = director.PickEntrance(at, director.errandRange, e => e.kind == EntranceKind.House && e != through);
+            NextStop();
+        }
+
+        void NextStop()
+        {
+            if (stops.Count > 0)
+            {
+                wander.WalkTo(stops[0]);
+                stops.RemoveAt(0);
+                Enter(State.Walking);
+                return;
+            }
+            if (goal == null)
+            {
+                // Nowhere to go in: keep strolling until the director drops them.
+                NextErrand();
+                return;
+            }
+            wander.WalkTo(errand == Errand.Bar ? goal.inside : goal.street, errand == Errand.Bar ? NavMesh.AllAreas : Pedestrians.Mask);
+            Enter(State.Walking);
+        }
+
+        void Arrived()
+        {
+            failures = 0;
+            if (stops.Count > 0 || goal == null || !AtGoal())
+            {
+                // A stop on a stroll: stand a moment.
+                scriptDelay = Random.Range(1.5f, 5f);
+                Enter(State.Pausing);
+                return;
+            }
+            switch (errand)
+            {
+                case Errand.Bar:
+                case Errand.Civic:
+                    scriptDelay = 0f;
+                    Enter(State.Lingering);
+                    break;
+                default:
+                    if (goal.houseDoor != null && !goal.IsBusy) StartEnter(goal);
+                    else if (goal.houseDoor != null) { scriptDelay = 1f; Enter(State.Pausing); }
+                    else Despawn(); // a door that does not open: gone at the door
+                    break;
+            }
+        }
+
+        bool AtGoal()
+        {
+            Vector3 target = errand == Errand.Bar ? goal.inside : goal.street;
+            Vector3 off = transform.position - target;
+            off.y = 0f;
+            return off.magnitude < 2f;
+        }
+
+        void Replan()
+        {
+            if (++failures >= 3) { Despawn(); return; }
+            NextErrand();
+        }
+
+        /// <summary>Waited too long in the bar or at the gate with players about: out again, on a new errand.</summary>
+        void LeaveAgain()
+        {
+            stops.Clear();
+            stops.Add(goal.street);
+            errand = Errand.Stroll;
+            goal = director.PickEntrance(goal.street, director.errandRange, e => e.kind == EntranceKind.House);
+            // Out of a bar by any floor; on the sidewalk again from the first stop.
+            wander.WalkTo(stops[0], NavMesh.AllAreas);
+            stops.RemoveAt(0);
+            Enter(State.Walking);
+        }
+
+        void StartExit(Entrance from)
+        {
+            from.busyUntil = Time.time + 8f;
+            Vector3 outward = from.outward, sill = from.houseDoor.Sill;
+            script.Clear();
+            script.Add(sill - outward * InsideDepth);
+            script.Add(sill);
+            script.Add(sill + outward * Landing);
+            script.Add(new Vector3(0f, from.street.y, 0f) + Flat(sill + outward * Foot));
+            script.Add(from.street);
+            transform.SetPositionAndRotation(script[0], Quaternion.LookRotation(outward));
+            BeginScript(enter: false);
+        }
+
+        void StartEnter(Entrance to)
+        {
+            to.busyUntil = Time.time + 8f;
+            Vector3 outward = to.outward, sill = to.houseDoor.Sill;
+            wander.Halt();
+            wander.SetAgentActive(false);
+            script.Clear();
+            script.Add(transform.position);
+            script.Add(to.street);
+            script.Add(new Vector3(0f, to.street.y, 0f) + Flat(sill + outward * Foot));
+            script.Add(sill + outward * Landing);
+            script.Add(sill);
+            script.Add(sill - outward * InsideDepth);
+            doorway.Value = (byte)Doorway.Entering;
+            BeginScript(enter: true);
+        }
+
+        void BeginScript(bool enter)
+        {
+            scriptEnter = enter;
+            scriptLeg = 0;
+            scriptDelay = OpenLead;
+            Enter(State.ThroughDoor);
+        }
+
+        /// <summary>Walks the doorway's points at a steady pace after the door has had time to open.</summary>
+        void UpdateScript()
+        {
+            if (stateTime < scriptDelay)
+            {
+                wander.Animate(0f);
+                return;
+            }
+            float step = wander.WalkSpeed * DoorPace * Time.deltaTime;
+            Vector3 position = transform.position;
+            while (step > 0f && scriptLeg < script.Count - 1)
+            {
+                Vector3 target = script[scriptLeg + 1];
+                Vector3 to = target - position;
+                float distance = to.magnitude;
+                if (distance <= step)
+                {
+                    position = target;
+                    step -= distance;
+                    scriptLeg++;
+                    continue;
+                }
+                position += to / distance * step;
+                step = 0f;
+            }
+            Vector3 heading = Flat(script[Mathf.Min(scriptLeg + 1, script.Count - 1)] - position);
+            Quaternion rotation = heading.sqrMagnitude > 1e-4f
+                ? Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(heading), 1f - Mathf.Exp(-10f * Time.deltaTime))
+                : transform.rotation;
+            transform.SetPositionAndRotation(position, rotation);
+            wander.Animate(wander.WalkSpeed * DoorPace);
+
+            // Out past the stoop: the door can shut behind them.
+            if (!scriptEnter && scriptLeg >= 3 && Phase == Doorway.Exiting) doorway.Value = (byte)Doorway.None;
+            if (scriptLeg < script.Count - 1) return;
+
+            if (scriptEnter)
+            {
+                wander.Animate(0f);
+                doorway.Value = (byte)Doorway.Inside;
+                Enter(State.Leaving);
+                return;
+            }
+            doorway.Value = (byte)Doorway.None;
+            wander.SetAgentActive(true);
+            NextErrand();
+        }
+
+        void Enter(State next)
+        {
+            state = next;
+            stateTime = 0f;
+        }
+
+        void Despawn()
+        {
+            if (IsSpawned) NetworkObject.Despawn();
+        }
+
+        static Vector3 Flat(Vector3 v)
+        {
+            v.y = 0f;
+            return v;
+        }
+    }
+}

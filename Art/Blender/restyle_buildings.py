@@ -176,9 +176,12 @@ def flower_box(p, s, x, z, w, m=None):
                seed=rnd.random() * 50)
 
 
-def front_door(p, s, xd, zb, stoop=True, w=1.2, h=2.4):
-    """Panelled door with a stone surround, transom and hood; returns the lamp position."""
+def front_door(p, s, xd, zb, stoop=True, w=1.2, h=2.4, leaf=None):
+    """Panelled door with a stone surround, transom and hood; returns the lamp position.
+    leaf: a separate toon.Part for the door leaf itself (panels, glass, knob), so it can swing
+    (make_wall_kit.py); by default the leaf goes into p with the rest."""
     d = s.door
+    q = leaf if leaf is not None else p
     if stoop:
         for i in range(3):
             box(p, xd - 0.95, xd + 0.95, -1.12 + 0.34 * i, 0.0, 0.0, zb - 0.4 + 0.2 * i, s.stone, bevel=0.04)
@@ -187,12 +190,14 @@ def front_door(p, s, xd, zb, stoop=True, w=1.2, h=2.4):
             box(p, xd + sx * 0.92, xd + sx * 1.23, -1.15, 0.03, zb + 0.15, zb + 0.27, s.stone, bevel=0.04)
     else:
         box(p, xd - 0.8, xd + 0.8, -0.3, 0.0, 0.0, zb, s.stone, bevel=0.03)
-    box(p, xd - w / 2, xd + w / 2, -0.05, 0.02, zb, zb + h, d, bevel=0.02)
+    box(q, xd - w / 2, xd + w / 2, -0.05, 0.02, zb, zb + h, d, bevel=0.02)
     for cx in (xd - w / 4, xd + w / 4):
-        box(p, cx - w / 4 + 0.09, cx + w / 4 - 0.09, -0.1, -0.04, zb + 0.15, zb + h * 0.42, d, bevel=0.03)
-        box(p, cx - w / 4 + 0.09, cx + w / 4 - 0.09, -0.08, -0.04, zb + h * 0.5, zb + h - 0.15, "M_Window", bevel=0.02)
-    box(p, xd - 0.03, xd + 0.03, -0.1, -0.04, zb + h * 0.5, zb + h - 0.12, d, bevel=0.0)
-    p.cyl((xd + w / 2 - 0.16, -0.05, zb + 1.05), (xd + w / 2 - 0.16, -0.15, zb + 1.05), 0.045, "M_Brass", seg=8, bevel=0.015)
+        box(q, cx - w / 4 + 0.09, cx + w / 4 - 0.09, -0.1, -0.04, zb + 0.15, zb + h * 0.42, d, bevel=0.03)
+        box(q, cx - w / 4 + 0.09, cx + w / 4 - 0.09, -0.08, -0.04, zb + h * 0.5, zb + h - 0.15, "M_Window", bevel=0.02)
+    box(q, xd - 0.03, xd + 0.03, -0.1, -0.04, zb + h * 0.5, zb + h - 0.12, d, bevel=0.0)
+    q.cyl((xd + w / 2 - 0.16, -0.05, zb + 1.05), (xd + w / 2 - 0.16, -0.15, zb + 1.05), 0.045, "M_Brass", seg=8, bevel=0.015)
+    if leaf is not None:  # the knob inside too
+        q.cyl((xd + w / 2 - 0.16, 0.02, zb + 1.05), (xd + w / 2 - 0.16, 0.12, zb + 1.05), 0.045, "M_Brass", seg=8, bevel=0.015)
     # Surround: pilasters, transom light, hood on two brackets.
     for sx in (-1, 1):
         box(p, xd + sx * (w / 2), xd + sx * (w / 2 + 0.3), -0.17, 0.02, zb - 0.02, zb + h + 0.5, s.stone, bevel=0.04)

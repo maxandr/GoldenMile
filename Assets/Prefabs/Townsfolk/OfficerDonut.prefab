@@ -15,6 +15,7 @@ GameObject:
   - component: {fileID: 4651014955631393820}
   - component: {fileID: 7847151193411961410}
   - component: {fileID: 3118485342040448077}
+  - component: {fileID: 5100204881369967681}
   - component: {fileID: 6971878207203156968}
   - component: {fileID: 2756948352947242960}
   m_Layer: 0
@@ -230,6 +231,19 @@ MonoBehaviour:
   wanderRadius: 25
   staggerTime: 0.4
   maxStaggerSpeed: 2.5
+--- !u!114 &5100204881369967681
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5834873886304964051}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c468806fa2c70342a57a220763c29e8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Npc.Townsperson
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &6971878207203156968
 MonoBehaviour:
   m_ObjectHideFlags: 0
