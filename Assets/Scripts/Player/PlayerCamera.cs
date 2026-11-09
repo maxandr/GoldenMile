@@ -67,6 +67,15 @@ namespace GoldenMile.Player
         /// <summary>The camera this component moves.</summary>
         public Camera Camera => cam;
 
+        /// <summary>True while following a player.</summary>
+        public bool HasTarget => target != null;
+
+        /// <summary>The camera stays where it is and ignores the look input (<see cref="DebugFreeCam"/>).</summary>
+        public bool Frozen { get; set; }
+
+        /// <summary>Beyond this many metres the Interior layer is not drawn.</summary>
+        public float InteriorDrawDistance => interiorDrawDistance;
+
         /// <summary>Starts following <paramref name="newTarget"/> facing its way; null stops and frees the cursor.</summary>
         public void SetTarget(Transform newTarget)
         {
@@ -144,7 +153,7 @@ namespace GoldenMile.Player
 
         void LateUpdate()
         {
-            if (target == null) return;
+            if (target == null || Frozen) return;
 
             Vector2 delta = look.ReadValue<Vector2>();
             bool fromMouse = look.activeControl != null && look.activeControl.device is Pointer;

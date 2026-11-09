@@ -719,6 +719,15 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
+                },
+                {
+                    "name": "DetachCamera",
+                    "type": "Button",
+                    "id": "5d1c8e0a-3b7f-4c52-9a64-1e2f7b8c9d03",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
                 }
             ],
             "bindings": [
@@ -763,6 +772,17 @@
                     "processors": "",
                     "groups": ";Keyboard&Mouse",
                     "action": "TimeScaleReset",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "a7e94b16-2d08-4f3a-8c51-6b0d3e9f1a27",
+                    "path": "<Keyboard>/f8",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Keyboard&Mouse",
+                    "action": "DetachCamera",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

@@ -18,6 +18,9 @@ namespace GoldenMile.Town
         [Tooltip("Seconds between checks. Walking this long moves too little for the fade to show steps.")]
         [SerializeField] float interval = 0.1f;
 
+        /// <summary>Lights further than this from the camera are off (m).</summary>
+        public float DrawDistance => drawDistance;
+
         Light[] lights;
         Vector3[] positions;
         float[] intensities;
