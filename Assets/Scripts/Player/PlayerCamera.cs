@@ -103,6 +103,7 @@ namespace GoldenMile.Player
                     cam.layerCullDistances = distances;
                     cam.layerCullSpherical = true;
                 }
+                if (!TryGetComponent(out DistantLights _)) gameObject.AddComponent<DistantLights>();
             }
             look =actions.FindActionMap("Player", true).FindAction("Look", true);
             var cameraMap = actions.FindActionMap("Camera", true);

@@ -24,7 +24,11 @@ namespace GoldenMile.Player
         [Tooltip("The server allows this much more distance than the range (the owner's position reaches it late).")]
         [SerializeField] float serverSlack = 1f;
 
+        /// <summary>Seconds between searches for the focus: the town has hundreds of interactables.</summary>
+        const float FocusInterval = 0.1f;
+
         InputAction interact;
+        float nextFocus;
 
         /// <summary>What E would use now (owner only; null if nothing).</summary>
         public Interactable Focus { get; private set; }
@@ -44,12 +48,14 @@ namespace GoldenMile.Player
 
         void OnInteract(InputAction.CallbackContext _)
         {
+            Focus = FindFocus(); // the prompt may be up to one FocusInterval old
             if (Focus != null) InteractRpc(new NetworkBehaviourReference(Focus));
         }
 
         void Update()
         {
-            if (!IsSpawned || !IsOwner) return;
+            if (!IsSpawned || !IsOwner || Time.unscaledTime < nextFocus) return;
+            nextFocus = Time.unscaledTime + FocusInterval;
             Focus = FindFocus();
         }
 
