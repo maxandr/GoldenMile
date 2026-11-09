@@ -62,6 +62,7 @@ namespace GoldenMile.Town
                 lamp.range = kit.lampRange;
                 lamp.intensity = kit.lampIntensity;
                 lamp.shadows = LightShadows.None;
+                DistantLights.Register(lamp);
                 lamps.Add(go);
             }
 

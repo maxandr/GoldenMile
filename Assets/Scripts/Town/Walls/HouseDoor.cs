@@ -78,8 +78,9 @@ namespace GoldenMile.Town.Walls
                 light.range = kit.hallLightRange;
                 light.intensity = kit.hallLightIntensity;
                 light.shadows = LightShadows.None;
-                // Inactive, not just disabled: DistantLights only takes lights that are on when it starts.
+                // Off until the door opens (DistantLights tracks inactive lights too).
                 lightGo.SetActive(false);
+                DistantLights.Register(light);
                 door.hallLight = lightGo;
             }
             return door;

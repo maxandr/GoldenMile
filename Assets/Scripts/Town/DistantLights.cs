@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace GoldenMile.Town
@@ -7,7 +8,8 @@ namespace GoldenMile.Town
     /// the town has about a thousand of them, and every enabled light costs URP time on the main
     /// thread each frame even when it lights nothing in view. Local to this client, changes nothing
     /// that is networked. Sits on the player's camera (<see cref="GoldenMile.Player.PlayerCamera"/>
-    /// adds it). The town's lights are found once, on start, and are assumed not to move.
+    /// adds it). Lights present on start are found once; lights created later (houses built after
+    /// the camera, door hall lights) must call <see cref="Register"/>. Lights are assumed not to move.
     /// </summary>
     public class DistantLights : MonoBehaviour
     {
@@ -21,29 +23,45 @@ namespace GoldenMile.Town
         /// <summary>Lights further than this from the camera are off (m).</summary>
         public float DrawDistance => drawDistance;
 
-        Light[] lights;
-        Vector3[] positions;
-        float[] intensities;
-        float[] applied;
+        static DistantLights instance;
+        static readonly List<Light> late = new();
+
+        readonly List<Light> lights = new();
+        readonly List<Vector3> positions = new();
+        readonly List<float> intensities = new();
+        readonly List<float> applied = new();
+        readonly HashSet<Light> known = new();
         float nextCheck;
+
+        /// <summary>Hands a light created at runtime to the distance culling (safe before the camera exists).</summary>
+        public static void Register(Light light)
+        {
+            if (light == null || light.type == LightType.Directional) return;
+            if (instance != null) instance.Add(light); else late.Add(light);
+        }
+
+        void Add(Light l)
+        {
+            if (l == null || !known.Add(l)) return;
+            lights.Add(l);
+            positions.Add(l.transform.position);
+            intensities.Add(l.intensity);
+            applied.Add(1f);
+        }
 
         void Start()
         {
-            var all = FindObjectsByType<Light>(FindObjectsInactive.Exclude);
-            int count = 0;
-            foreach (var l in all) if (l.type != LightType.Directional) all[count++] = l;
+            instance = this;
+            // Inactive ones too: hall lights are switched on later, when a door opens (we only toggle the component).
+            foreach (var l in FindObjectsByType<Light>(FindObjectsInactive.Include))
+                if (l.type != LightType.Directional) Add(l);
+            foreach (var l in late) Add(l);
+            late.Clear();
+        }
 
-            lights = new Light[count];
-            positions = new Vector3[count];
-            intensities = new float[count];
-            applied = new float[count];
-            for (int i = 0; i < count; i++)
-            {
-                lights[i] = all[i];
-                positions[i] = all[i].transform.position;
-                intensities[i] = all[i].intensity;
-                applied[i] = 1f;
-            }
+        void OnDestroy()
+        {
+            if (instance == this) instance = null;
         }
 
         void Update()
@@ -55,7 +73,7 @@ namespace GoldenMile.Town
             float far = drawDistance * drawDistance;
             float nearDistance = drawDistance - fadeDistance;
             float near = nearDistance * nearDistance;
-            for (int i = 0; i < lights.Length; i++)
+            for (int i = 0; i < lights.Count; i++)
             {
                 float d = (positions[i] - eye).sqrMagnitude;
                 float scale = d >= far ? 0f
