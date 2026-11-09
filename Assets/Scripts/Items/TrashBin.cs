@@ -24,6 +24,8 @@ namespace GoldenMile.Items
 
         readonly NetworkVariable<double> searchableAt = new();
 
+        void Awake() => NavBlocker.Block(gameObject);
+
         public override Vector3 InteractPoint => transform.TransformPoint(mouth);
 
         bool Searchable => NetworkManager == null || NetworkManager.ServerTime.Time >= searchableAt.Value;

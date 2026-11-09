@@ -20,6 +20,8 @@ namespace GoldenMile.Items
         [Tooltip("Where the player looks and walks up to: the slot, relative to the machine.")]
         [SerializeField] Vector3 slot = new(0f, 1.1f, 0.35f);
 
+        void Awake() => NavBlocker.Block(gameObject);
+
         public override Vector3 InteractPoint => transform.TransformPoint(slot);
 
         public override string Prompt
