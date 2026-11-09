@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using GoldenMile.Gameplay;
+using GoldenMile.Town;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
@@ -6,46 +8,57 @@ using UnityEngine.AI;
 namespace GoldenMile.Vehicles
 {
     /// <summary>
-    /// Drives a car around the town on the vehicle NavMesh (<see cref="TrafficNavigation"/>).
+    /// Drives a car along the lanes of <see cref="TrafficNetwork"/>, always in the right-hand lane.
     /// Server-authoritative: the server moves the car and NetworkTransform (Server mode) replicates
     /// it; on clients this component does nothing (CarWheels spins the wheels everywhere from the
     /// replicated motion).
-    /// The NavMesh only gives a path to a random destination; the car steers along it like a car:
-    /// pure pursuit of a point ahead on the path, kept to the right of it (right-hand traffic),
-    /// bicycle model turning about the rear axle with a limited steering angle, never sideways.
-    /// The middle of the car stays on the NavMesh (it slides along its edge). It slows down for
-    /// turns, brakes for players, NPCs and other cars in front of it, backs up when the path turns
-    /// round behind it or when it has been stuck, then picks another destination.
-    /// Knocks players down (<see cref="IKnockdownSource"/>).
+    /// Steers like a car: pure pursuit of a point ahead on the lane, bicycle model turning about the
+    /// rear axle with a limited steering angle. Cars see each other through the lanes they are on,
+    /// junctions through their <see cref="TrafficZone"/> (wait at the stop line for one's turn and
+    /// for room on the way out), people through box casts along the route. A dead end is a
+    /// three-point turn. Passes on the left, when the other lane is free, whoever has been standing
+    /// in the lane. Knocks players down (<see cref="IKnockdownSource"/>).
     /// </summary>
     public class CarDriver : NetworkBehaviour, IKnockdownSource
     {
+        const float RouteHorizon = 50f;
+        const float ProbeStep = 3f;
+        const int MaxProbes = 4;
+        const float OvertakeShift = 3f;
+        const float OvertakeSpeed = 4f;
+        const float KerbMargin = 0.6f;
+        /// <summary>Gap ahead a car needs to steer out of its lane past someone (m).</summary>
+        const float PullOutRoom = 5.5f;
+        /// <summary>How far before a dead end's turning area the next car waits for its turn (m).</summary>
+        const float TurnaroundWait = 8f;
+
         [SerializeField] float maxSpeed = 7f;
         [SerializeField] float acceleration = 2.5f;
+        [Tooltip("Most the speed can drop per second (m/s²).")]
         [SerializeField] float braking = 7f;
+        [Tooltip("Deceleration planned for when approaching anything (m/s²).")]
+        [SerializeField] float comfortBraking = 3.5f;
         [Tooltip("Distance between the front and rear axles (m); the body turns about the rear one.")]
         [SerializeField] float wheelbase = 2.2f;
-        [Tooltip("Half the car's width and length (m), for the look-ahead check.")]
+        [Tooltip("Half the car's width and length (m).")]
         [SerializeField] Vector2 halfSize = new(1f, 2f);
-        [Tooltip("How far ahead the driver watches for people and cars (m).")]
-        [SerializeField] float lookAhead = 8f;
+        [Tooltip("How far ahead the driver watches for other cars (m).")]
+        [SerializeField] float lookAhead = 35f;
         [Tooltip("Gap kept to an obstacle when stopped (m).")]
         [SerializeField] float stopGap = 1.2f;
         [Tooltip("Largest steering angle of the front wheels (degrees).")]
         [SerializeField] float maxSteer = 35f;
         [Tooltip("Sideways acceleration allowed in turns (m/s²); sets the speed in curves.")]
         [SerializeField] float lateralAcceleration = 2.5f;
-        [Tooltip("Most the middle of the car keeps from the right edge of the road (m) on wide ground.")]
-        [SerializeField] float laneOffset = 1.5f;
         [SerializeField] float reverseSpeed = 2f;
+        [Tooltip("Seconds standing behind someone before passing them.")]
+        [SerializeField] float patience = 3f;
 
         public float Wheelbase => wheelbase;
-        /// <summary>How far the middle of the car keeps from curbs and walls (the vehicle NavMesh radius).</summary>
-        public float Clearance => halfSize.x + 0.35f;
         /// <summary>Half the car's length (m).</summary>
         public float HalfLength => halfSize.y;
-        /// <summary>The vehicle NavMesh (server only; set by TrafficSpawner before spawning).</summary>
-        public TrafficNavigation Navigation { get; set; }
+        /// <summary>Where the rear axle is on the current lane (m, server only).</summary>
+        public float LaneDistance => s;
 
         /// <summary>
         /// World velocity of the car as this instance sees it (server and clients alike, measured
@@ -53,24 +66,46 @@ namespace GoldenMile.Vehicles
         /// </summary>
         public Vector3 Velocity { get; private set; }
 
+        TrafficNetwork network;
+        readonly List<TrafficLane> route = new();
+        TrafficLane Lane => route[0];
+        float s;                  // rear axle along the current lane
         float speed;              // signed: < 0 when backing up
         float steer;              // current steering angle (degrees, + = right)
-        Vector3[] corners;
-        int segment;
-        NavMeshPath path;
-        float repathAt;
-        float reverseUntil;
-        float forwardLegUntil;
-        bool wasReversing;
-        bool repathAfterReverse;
-        float stuckTime;
+        TrafficLane holding;      // the connector whose zone this car holds
+        float standing;           // seconds held up by someone not moving
+        bool overtaking;
+        bool backingUp;
+        bool roomMade;            // backed up far enough to steer round who it is passing
+        float overtakeEnd;
+        int turnLeg = 1;          // three-point turn: +1 forward, -1 backward
         Vector3 lastPosition;
-        readonly RaycastHit[] hits = new RaycastHit[16];
+        readonly RaycastHit[] hits = new RaycastHit[32];
+
+        float Front => wheelbase / 2f + halfSize.y;
+        float RearBumper => s - (halfSize.y - wheelbase / 2f);
+        bool Stalled => standing > 2f || (overtaking && !roomMade);
+
+        /// <summary>Puts the car on a lane before it is spawned (server only).</summary>
+        public void PlaceOn(TrafficNetwork lanes, TrafficLane lane, float distance)
+        {
+            network = lanes;
+            route.Clear();
+            route.Add(lane);
+            s = distance;
+        }
 
         public override void OnNetworkSpawn()
         {
-            if (IsServer) path = new NavMeshPath();
             lastPosition = transform.position;
+            if (IsServer && route.Count > 0) Lane.Cars.Add(this);
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            if (route.Count > 0) Lane.Cars.Remove(this);
+            holding?.Zone.Release(this);
+            holding = null;
         }
 
         void LateUpdate()
@@ -86,7 +121,7 @@ namespace GoldenMile.Vehicles
 
         void Update()
         {
-            if (!IsServer || !IsSpawned || Navigation == null || !Navigation.Valid) return;
+            if (!IsServer || !IsSpawned || network == null) return;
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
 
@@ -94,245 +129,384 @@ namespace GoldenMile.Vehicles
             Vector3 fwd = Flat(transform.forward);
             Vector3 rear = pos - fwd * (wheelbase / 2f);
 
-            // The next destination is picked before the car gets to this one, preferably ahead of it,
-            // so it drives on instead of stopping and turning round.
-            bool arriving = corners != null && Remaining(pos) < 12f;
-            if ((!HasPath(pos) || arriving) && Time.time >= repathAt && Time.time >= reverseUntil)
+            float targetSpeed, targetSteer;
+            if (Lane.IsTurnaround)
             {
-                repathAt = Time.time + (arriving ? 1f : 2f);
-                // Still driving to this one: switch only to a path that carries straight on.
-                if (Navigation.TryDestination(pos, path, fwd)
-                    && (!arriving || Remaining(pos) < 3f || Vector3.Angle(fwd, TrafficNavigation.Departure(path.corners)) < 75f))
-                {
-                    corners = Widen(path.corners);
-                    segment = 0;
-                }
+                ThreePointTurn(rear, fwd, out targetSpeed, out targetSteer);
             }
-
-            float targetSpeed = 0f, targetSteer = 0f;
-            bool reversing = Time.time < reverseUntil;
-            if (HasPath(pos))
+            else
             {
-                Advance(pos);
-                Vector3 aim = Lane(PointAhead(pos, Mathf.Max(4f, Mathf.Abs(speed) * 0.8f + 3f)));
-                float alpha = Vector3.SignedAngle(fwd, Flat(aim - rear), Vector3.up);
-
-                // The path turns round behind the car: a three-point turn. Stop, back up on opposite
-                // lock (the nose swings towards the path) until it is ahead enough, then a forward
-                // leg on full lock; again if needed.
-                if (reversing && !repathAfterReverse && Mathf.Abs(alpha) < 70f) reverseUntil = 0f;
-                if (!reversing && Mathf.Abs(alpha) > 100f && Time.time >= forwardLegUntil && Mathf.Abs(speed) < 0.3f)
-                    StartReverse(3.5f, false);
-                reversing = Time.time < reverseUntil;
-
-                if (reversing)
+                FollowLane(rear);
+                Vector3 aim = Ahead(Mathf.Max(3f, Mathf.Abs(speed) * 0.6f + 1.5f));
+                Vector3 toAim = Flat(aim - rear);
+                float alpha = toAim.sqrMagnitude > 1e-4f ? Vector3.SignedAngle(fwd, toAim, Vector3.up) : 0f;
+                float distance = Mathf.Max(1f, toAim.magnitude);
+                targetSteer = Mathf.Atan(2f * wheelbase * Mathf.Sin(alpha * Mathf.Deg2Rad) / distance) * Mathf.Rad2Deg;
+                targetSteer = Mathf.Clamp(targetSteer, -maxSteer, maxSteer);
+                targetSpeed = TargetSpeed(dt);
+                if (backingUp)
                 {
                     targetSpeed = -reverseSpeed;
-                    targetSteer = -Mathf.Sign(alpha) * maxSteer;
+                    targetSteer = 0f;
                 }
-                else if (Mathf.Abs(alpha) > 100f)
-                {
-                    bool leg = Time.time < forwardLegUntil;
-                    targetSpeed = leg ? 1.5f : 0f;
-                    targetSteer = Mathf.Sign(alpha) * maxSteer;
-                }
-                else
-                {
-                    // Pure pursuit: the steering angle that puts the rear axle on an arc through the aim point.
-                    float ld = Mathf.Max(1f, Flat(aim - rear).magnitude);
-                    targetSteer = Mathf.Atan(2f * wheelbase * Mathf.Sin(alpha * Mathf.Deg2Rad) / ld) * Mathf.Rad2Deg;
-                    targetSteer = Mathf.Clamp(targetSteer, -maxSteer, maxSteer);
-                    {
-                        // Slow down for the turn ahead (the sharper of now and a bit further on).
-                        float far = Vector3.Angle(fwd, Flat(Lane(PointAhead(pos, 10f)) - pos));
-                        float curve = Mathf.Max(Mathf.Abs(targetSteer) / maxSteer, Mathf.Clamp01(far / 90f));
-                        float radius = wheelbase / Mathf.Max(0.05f, Mathf.Tan(curve * maxSteer * Mathf.Deg2Rad));
-                        targetSpeed = Mathf.Min(maxSpeed, Mathf.Max(1.5f, Mathf.Sqrt(lateralAcceleration * radius)));
-                        // Stop at the end of the path.
-                        targetSpeed = Mathf.Min(targetSpeed, Mathf.Sqrt(2f * braking * 0.5f * Remaining(pos)) + 0.3f);
-                    }
-                }
-            }
-
-            // People and cars in the way.
-            float obstacle = ObstacleDistance(reversing ? -1f : 1f);
-            if (obstacle < lookAhead)
-            {
-                float limit = (reversing ? reverseSpeed : maxSpeed) * Mathf.Clamp01((obstacle - stopGap) / (lookAhead - stopGap));
-                if (reversing && limit <= 0f) reverseUntil = 0f;
-                targetSpeed = Mathf.Sign(targetSpeed) * Mathf.Min(Mathf.Abs(targetSpeed), limit);
             }
 
             bool speedingUp = Mathf.Abs(targetSpeed) > Mathf.Abs(speed) && targetSpeed * speed >= 0f;
             speed = Mathf.MoveTowards(speed, targetSpeed, (speedingUp ? acceleration : braking) * dt);
             steer = Mathf.MoveTowards(steer, targetSteer, 90f * dt);
-
-            Drive(pos, rear, fwd, dt);
-
-            // A reverse leg just ended: the next leg goes forward.
-            if (wasReversing && Time.time >= reverseUntil) forwardLegUntil = Time.time + 3f;
-            wasReversing = Time.time < reverseUntil;
-
-            // Stuck (blocked by someone, or against the edge of the road): back up, then go elsewhere.
-            float moved = Flat(transform.position - pos).magnitude / dt;
-            stuckTime = moved < 0.3f && HasPath(pos) ? stuckTime + dt : 0f;
-            if (stuckTime > 5f + NetworkObjectId % 4)
-            {
-                stuckTime = 0f;
-                StartReverse(2f, true);
-            }
-            if (repathAfterReverse && Time.time >= reverseUntil)
-            {
-                repathAfterReverse = false;
-                corners = null;
-                repathAt = Time.time + (NetworkObjectId % 5) * 0.3f;
-            }
+            Drive(rear, fwd, dt);
         }
 
-        /// <summary>Bicycle model about the rear axle; the middle of the car stays on the NavMesh.</summary>
-        void Drive(Vector3 pos, Vector3 rear, Vector3 fwd, float dt)
+        /// <summary>Bicycle model about the rear axle.</summary>
+        void Drive(Vector3 rear, Vector3 fwd, float dt)
         {
             float yaw = transform.eulerAngles.y + speed * Mathf.Tan(steer * Mathf.Deg2Rad) / wheelbase * Mathf.Rad2Deg * dt;
             Quaternion rotation = Quaternion.Euler(0f, yaw, 0f);
             Vector3 next = rear + fwd * (speed * dt) + rotation * Vector3.forward * (wheelbase / 2f);
-
-            // A little past the edge is fine (the mesh keeps a margin from the curb); further, slide along it.
-            if (Navigation.Raycast(pos, next, out var edge) && !Navigation.Sample(next, out _, 0.3f))
-            {
-                // Slide along the edge of the road instead of stopping dead.
-                Vector3 move = next - pos;
-                Vector3 n = Flat(edge.normal).normalized;
-                Vector3 slide = move - n * Mathf.Min(0f, Vector3.Dot(move, n));
-                next = edge.position + slide;
-                if (Navigation.Raycast(edge.position, next, out var again)) next = again.position;
-                speed *= 1f - Mathf.Clamp01(4f * dt);
-                // A car does not slide sideways: it turns along the edge instead.
-                Vector3 along = Flat(next - pos) * Mathf.Sign(speed);
-                if (along.sqrMagnitude > 1e-6f)
-                    rotation = Quaternion.RotateTowards(rotation, Quaternion.LookRotation(along), 120f * dt);
-            }
-            if (Navigation.Sample(next, out var ground, 1f)) next.y = ground.y;
             transform.SetPositionAndRotation(next, rotation);
         }
 
-        void StartReverse(float duration, bool thenRepath)
+        /// <summary>Tracks the rear axle along the route and moves on to the next lane past the end of this one.</summary>
+        void FollowLane(Vector3 rear)
         {
-            reverseUntil = Time.time + duration;
-            repathAfterReverse |= thenRepath;
+            s = Lane.Project(rear, out float overrun);
+            if (overrun > 0f && route.Count > 1)
+            {
+                MoveToNextLane();
+                s = Lane.Project(rear, out _);
+            }
+            if (holding != null && !Lane.IsConnector && Lane == holding.Exit && s > ReleaseDistance(holding))
+            {
+                holding.Zone.Release(this);
+                holding = null;
+            }
+            ExtendRoute();
+        }
+
+        float ReleaseDistance(TrafficLane connector) => connector.IsTurnaround ? 4f : 1.5f;
+
+        void MoveToNextLane()
+        {
+            Lane.Cars.Remove(this);
+            route.RemoveAt(0);
+            Lane.Cars.Add(this);
+            overtaking = false;
+            ExtendRoute();
+        }
+
+        void ExtendRoute()
+        {
+            float length = -s;
+            foreach (var lane in route) length += lane.Length;
+            while (length < RouteHorizon)
+            {
+                var next = network.Choose(route[^1]);
+                route.Add(next);
+                length += next.Length;
+            }
+        }
+
+        /// <summary>The point <paramref name="distance"/> metres ahead of the rear axle on the route (passing: beside the lane).</summary>
+        Vector3 Ahead(float distance)
+        {
+            float d = s + distance;
+            foreach (var lane in route)
+            {
+                if (d <= lane.Length)
+                {
+                    Vector3 p = lane.PointAt(d);
+                    if (overtaking && lane == Lane) p -= Vector3.Cross(Vector3.up, lane.TangentAt(d)) * OvertakeShift;
+                    return p;
+                }
+                d -= lane.Length;
+            }
+            return route[^1].PointAt(route[^1].Length);
+        }
+
+        float TargetSpeed(float dt)
+        {
+            float limit = overtaking ? OvertakeSpeed : maxSpeed;
+            limit = Mathf.Min(limit, CurveLimit());
+            limit = Mathf.Min(limit, StopLineLimit());
+
+            CarDriver lead = NearestCarAhead(out float leadGap);
+            if (lead != null && !overtaking)
+                limit = Mathf.Min(limit, Approach(leadGap, Mathf.Max(0f, lead.speed)));
+            limit = Mathf.Min(limit, OncomingLimit());
+
+            float personGap = NearestPerson();
+            limit = Mathf.Min(limit, Approach(personGap, 0f));
+
+            bool heldUp = !overtaking && Mathf.Abs(speed) < 0.3f
+                          && (personGap < stopGap + 1f || (lead != null && leadGap < stopGap + 2f && lead.Stalled));
+            standing = heldUp ? standing + dt : 0f;
+            // The one in front has found a way round: wait for it, then see for oneself.
+            if (overtaking && !roomMade && lead != null && lead.overtaking && lead.roomMade) overtaking = false;
+            UpdateOvertaking(lead, leadGap);
+            backingUp = false;
+            if (overtaking && !roomMade)
+            {
+                if (GapStraightAhead(lead, leadGap) >= PullOutRoom) roomMade = true;
+                else
+                {
+                    backingUp = FreeBehind();
+                    limit = 0f; // no room to steer round them yet
+                }
+            }
+            return limit;
+        }
+
+        float GapStraightAhead(CarDriver lead, float leadGap)
+        {
+            Vector3 origin = transform.position + Vector3.up * 0.9f + transform.forward * (halfSize.y - 0.2f);
+            float person = NearestPersonOn(origin, transform.forward, PullOutRoom + 0.2f);
+            return Mathf.Min(person, lead != null ? leadGap : float.PositiveInfinity);
+        }
+
+        bool FreeBehind()
+        {
+            foreach (var car in Lane.Cars)
+                if (car != this && car.s < s && RearBumper - car.s - car.Front < stopGap + 0.5f) return false;
+            Vector3 back = -transform.forward;
+            Vector3 origin = transform.position + Vector3.up * 0.9f + back * (halfSize.y - 0.2f);
+            return float.IsInfinity(NearestPersonOn(origin, back, stopGap + 1f));
+        }
+
+        /// <summary>The speed from which the car can stop <see cref="stopGap"/> short of something that many metres away and moving at that speed.</summary>
+        float Approach(float gap, float otherSpeed)
+        {
+            if (float.IsInfinity(gap)) return float.PositiveInfinity;
+            float room = gap - stopGap;
+            return room <= 0f ? 0f : Mathf.Sqrt(otherSpeed * otherSpeed + 2f * comfortBraking * room);
+        }
+
+        /// <summary>Slows down for the curves on this lane and ahead.</summary>
+        float CurveLimit()
+        {
+            float limit = float.PositiveInfinity, distance = -s - Front;
+            foreach (var lane in route)
+            {
+                if (!float.IsInfinity(lane.MinRadius))
+                {
+                    float inCurve = Mathf.Max(1.5f, Mathf.Sqrt(lateralAcceleration * lane.MinRadius));
+                    limit = Mathf.Min(limit, Mathf.Sqrt(inCurve * inCurve + 2f * comfortBraking * Mathf.Max(0f, distance)));
+                }
+                distance += lane.Length;
+            }
+            return limit;
+        }
+
+        /// <summary>Asks the next junction for its turn near the stop line; until granted, the car stops there.</summary>
+        float StopLineLimit()
+        {
+            if (Lane.IsConnector || route.Count < 2) return float.PositiveInfinity;
+            var next = route[1];
+            if (holding == next) return float.PositiveInfinity;
+            float gap = Lane.Length - s - Front;
+            // A turning car comes back out across this lane: wait well clear of it.
+            if (next.IsTurnaround && holding != next) gap -= TurnaroundWait;
+            if (gap < speed * speed / (2f * comfortBraking) + 6f && FirstOnLane())
+            {
+                if (!overtaking && HasRoom(next.Exit))
+                {
+                    if (next.Zone.TryEnter(this, next))
+                    {
+                        holding = next;
+                        return float.PositiveInfinity;
+                    }
+                }
+                else next.Zone.Withdraw(this);
+            }
+            return gap <= 0f ? 0f : Mathf.Sqrt(2f * comfortBraking * gap);
+        }
+
+        bool FirstOnLane()
+        {
+            foreach (var car in Lane.Cars)
+                if (car != this && car.s > s) return false;
+            return true;
+        }
+
+        /// <summary>Is there room to clear the junction on the way out? Otherwise the car would block it.</summary>
+        bool HasRoom(TrafficLane exit)
+        {
+            float needed = Front + stopGap + ReleaseDistance(route[1]);
+            foreach (var car in exit.Cars)
+                if (car.RearBumper < needed) return false;
+            return true;
+        }
+
+        /// <summary>The nearest car ahead on the route, and the gap between the bumpers.</summary>
+        CarDriver NearestCarAhead(out float gap)
+        {
+            float start = -s - Front;
+            bool first = true;
+            foreach (var lane in route)
+            {
+                CarDriver nearest = null;
+                float best = float.PositiveInfinity;
+                foreach (var car in lane.Cars)
+                {
+                    if (car == this || (first && car.s <= s)) continue;
+                    float g = start + car.RearBumper;
+                    if (g < best) { best = g; nearest = car; }
+                }
+                if (nearest != null)
+                {
+                    gap = best;
+                    return best < lookAhead ? nearest : null;
+                }
+                start += lane.Length;
+                first = false;
+                if (start > lookAhead) break;
+            }
+            gap = float.PositiveInfinity;
+            return null;
+        }
+
+        /// <summary>Waits for a car passing someone in the other lane, coming this way.</summary>
+        float OncomingLimit()
+        {
+            var opposite = Lane.Opposite;
+            if (opposite == null) return float.PositiveInfinity;
+            float limit = float.PositiveInfinity;
+            foreach (var car in opposite.Cars)
+            {
+                if (!car.overtaking) continue;
+                float gap = opposite.Length - car.s - s - Front;
+                if (gap > -2f && gap < 25f) limit = Mathf.Min(limit, Approach(gap, 0f));
+            }
+            return limit;
+        }
+
+        /// <summary>Decides to pass who is standing in the lane, and when to go back into it.</summary>
+        void UpdateOvertaking(CarDriver lead, float leadGap)
+        {
+            if (Lane.IsConnector || Lane.Opposite == null) { overtaking = false; return; }
+            float lastPoint = Lane.Length - 6f;
+            if (overtaking)
+            {
+                foreach (var car in Lane.Cars)
+                    if (car != this && Mathf.Abs(car.s - s) < 8f) overtakeEnd = Mathf.Max(overtakeEnd, s + 3f);
+                if (s >= overtakeEnd || s >= lastPoint || OncomingWithin(12f))
+                    overtaking = false;
+            }
+            else if (standing > patience)
+            {
+                float passed = (lead != null && leadGap < stopGap + 2f ? leadGap + 2f * halfSize.y : 2f) + 6f;
+                if (s + passed < lastPoint && !OncomingWithin(40f))
+                {
+                    overtaking = true;
+                    roomMade = false;
+                    overtakeEnd = s + passed + PullOutRoom;
+                    standing = 0f;
+                }
+            }
+        }
+
+        bool OncomingWithin(float distance)
+        {
+            var opposite = Lane.Opposite;
+            foreach (var car in opposite.Cars)
+            {
+                float ahead = opposite.Length - car.s - s;
+                if (ahead > -5f && ahead < distance) return true;
+            }
+            return false;
         }
 
         /// <summary>
-        /// NavMesh path corners lie on the edge of the mesh, on the inside of every turn; a car
-        /// cutting the corner would leave the road. Each inner corner is moved out of the turn
-        /// (along the bisector, up to 2.5 m, as far as the mesh allows).
+        /// Distance from the front bumper to the nearest person on the route, or infinity. Short box
+        /// casts along it, so a car turning at a junction watches the way it is going.
         /// </summary>
-        Vector3[] Widen(Vector3[] points)
+        float NearestPerson()
         {
-            var result = (Vector3[])points.Clone();
-            for (int i = 1; i < points.Length - 1; i++)
+            float needed = speed * speed / (2f * comfortBraking) + stopGap + 2f;
+            int probes = Mathf.Clamp(Mathf.CeilToInt(needed / ProbeStep), 1, MaxProbes);
+            Vector3 from = transform.position + transform.forward * (halfSize.y - 0.2f);
+            float travelled = -0.2f;
+            for (int i = 1; i <= probes; i++)
             {
-                Vector3 toPrev = Flat(points[i - 1] - points[i]), toNext = Flat(points[i + 1] - points[i]);
-                if (toPrev.sqrMagnitude < 1e-4f || toNext.sqrMagnitude < 1e-4f) continue;
-                Vector3 inside = toPrev.normalized + toNext.normalized;
-                if (inside.sqrMagnitude < 1e-4f) continue;          // straight on
-                Vector3 outward = -inside.normalized;
-                Vector3 target = points[i] + outward * 2.5f;
-                result[i] = Navigation.Raycast(points[i], target, out var hit)
-                    ? Vector3.Lerp(points[i], hit.position, 0.6f)
-                    : target;
+                Vector3 to = Ahead(Front + i * ProbeStep);
+                to.y = from.y;
+                Vector3 dir = to - from;
+                float length = dir.magnitude;
+                if (length < 0.01f) break;
+                dir /= length;
+                float nearest = NearestPersonOn(from + Vector3.up * 0.9f, dir, length);
+                if (!float.IsInfinity(nearest)) return Mathf.Max(0f, travelled + nearest);
+                travelled += length;
+                from = to;
             }
-            return result;
+            return float.PositiveInfinity;
         }
 
-        bool HasPath(Vector3 pos) => corners != null && corners.Length >= 2 && Remaining(pos) > 1.5f;
-
-        /// <summary>Moves on to the next path segment once the car is past the current one.</summary>
-        void Advance(Vector3 pos)
+        float NearestPersonOn(Vector3 origin, Vector3 direction, float length)
         {
-            while (segment < corners.Length - 2)
-            {
-                Vector3 a = corners[segment], b = corners[segment + 1];
-                Vector3 ab = Flat(b - a);
-                float t = ab.sqrMagnitude > 1e-4f ? Vector3.Dot(Flat(pos - a), ab) / ab.sqrMagnitude : 1f;
-                if (t < 1f && Flat(b - pos).magnitude > 2f) break;
-                segment++;
-            }
-        }
-
-        /// <summary>The point <paramref name="distance"/> metres along the path from the car's projection on it.</summary>
-        Vector3 PointAhead(Vector3 pos, float distance)
-        {
-            Vector3 p = Project(pos, segment);
-            for (int i = segment; i < corners.Length - 1; i++)
-            {
-                Vector3 b = corners[i + 1];
-                float d = Flat(b - p).magnitude;
-                if (d >= distance) return p + (b - p) * (distance / d);
-                distance -= d;
-                p = b;
-            }
-            return corners[^1];
-        }
-
-        float Remaining(Vector3 pos)
-        {
-            int s = Mathf.Min(segment, corners.Length - 2);
-            Vector3 p = Project(pos, s);
-            float d = 0f;
-            for (int i = s; i < corners.Length - 1; i++) { d += Flat(corners[i + 1] - p).magnitude; p = corners[i + 1]; }
-            return d;
-        }
-
-        Vector3 Project(Vector3 pos, int s)
-        {
-            Vector3 a = corners[s], b = corners[s + 1];
-            Vector3 ab = b - a;
-            float t = ab.sqrMagnitude > 1e-4f ? Mathf.Clamp01(Vector3.Dot(pos - a, ab) / ab.sqrMagnitude) : 0f;
-            return a + ab * t;
-        }
-
-        /// <summary>A path point moved to the right of the path (right-hand traffic), but not off the road.</summary>
-        Vector3 Lane(Vector3 point)
-        {
-            int s = Mathf.Min(segment, corners.Length - 2);
-            Vector3 dir = Flat(corners[s + 1] - corners[s]);
-            if (dir.sqrMagnitude < 1e-4f) return point;
-            Vector3 right = Vector3.Cross(Vector3.up, dir.normalized);
-            // The lane is measured from the edges of the road, not from the path: on a long
-            // street the shortest path runs diagonally from one side to the other.
-            const float probe = 6f;
-            float r = Navigation.Raycast(point, point + right * probe, out var hr) ? hr.distance : probe;
-            float l = Navigation.Raycast(point, point - right * probe, out var hl) ? hl.distance : probe;
-            float width = l + r;
-            // Too narrow for two: the middle. Otherwise the middle of the right half (at most laneOffset from its edge).
-            float side = width < 4.4f ? (r - l) / 2f : r - Mathf.Min(width / 4f, laneOffset);
-            return point + right * side;
-        }
-
-        /// <summary>
-        /// Distance from the front (or, backing up, the rear) bumper to the nearest person or car
-        /// in the way, or infinity. Walls and kerbs are the NavMesh's business, not the brakes'.
-        /// </summary>
-        float ObstacleDistance(float direction)
-        {
-            Vector3 dir = transform.forward * direction;
-            Vector3 origin = transform.position + transform.up * 0.9f + dir * (halfSize.y - 0.3f);
-            var extents = new Vector3(halfSize.x + 0.2f, 0.7f, 0.1f);
-            float range = direction > 0f ? lookAhead : 3f;
-            int n = Physics.BoxCastNonAlloc(origin, extents, dir, hits, transform.rotation, range,
-                ~0, QueryTriggerInteraction.Ignore);
+            var extents = new Vector3(halfSize.x + 0.15f, 0.7f, 0.1f);
+            int n = Physics.BoxCastNonAlloc(origin, extents, direction, hits, Quaternion.LookRotation(direction),
+                length, ~0, QueryTriggerInteraction.Ignore);
             float nearest = float.PositiveInfinity;
-            for (int i = 0; i < n; i++)
+            for (int h = 0; h < n; h++)
             {
-                var col = hits[i].collider;
+                var col = hits[h].collider;
                 if (col.transform.IsChildOf(transform)) continue;
-                bool blocks = col.GetComponentInParent<CharacterController>() != null
-                              || col.GetComponentInParent<NavMeshAgent>() != null
-                              || col.GetComponentInParent<CarDriver>() != null;
-                if (blocks) nearest = Mathf.Min(nearest, hits[i].distance);
+                if (col.GetComponentInParent<CharacterController>() != null
+                    || col.GetComponentInParent<NavMeshAgent>() != null)
+                    nearest = Mathf.Min(nearest, hits[h].distance);
             }
-            // Backing up only needs the short look behind.
-            return direction > 0f ? nearest : nearest * lookAhead / range;
+            return nearest;
+        }
+
+        /// <summary>
+        /// Turns round in the end of a street on full lock: forward to the left until a corner of the
+        /// car nears the end of the road, backward on the opposite lock, again if needed, then joins
+        /// the lane going out.
+        /// </summary>
+        void ThreePointTurn(Vector3 rear, Vector3 fwd, out float targetSpeed, out float targetSteer)
+        {
+            var exit = Lane.Exit;
+            Vector3 outward = exit.TangentAt(0f);
+            float error = Vector3.Angle(fwd, outward);
+            s = 0f;
+
+            if (error < 40f)
+            {
+                MoveToNextLane();
+                s = Lane.Project(rear, out _);
+                targetSpeed = 1.5f;
+                targetSteer = 0f;
+                turnLeg = 1;
+                return;
+            }
+
+            Vector3 center = rear + fwd * (wheelbase / 2f);
+            if (CornersNearKerb(center, fwd, outward, Lane.StreetEnd, turnLeg))
+            {
+                // Both ends at the kerb: whichever way leads back to the middle of the road.
+                turnLeg = CornersNearKerb(center, fwd, outward, Lane.StreetEnd, -turnLeg)
+                    ? (Vector3.Dot(fwd, Flat(Lane.Points[^1] - rear)) >= 0f ? 1 : -1)
+                    : -turnLeg;
+            }
+
+            targetSteer = turnLeg > 0 ? -maxSteer : maxSteer;
+            // The wheels are turned before the car moves off.
+            targetSpeed = Mathf.Abs(steer - targetSteer) > 8f ? 0f : turnLeg > 0 ? reverseSpeed : -reverseSpeed;
+        }
+
+        /// <summary>Do the corners on the side the car is moving come near the kerbs or the end of the road?</summary>
+        bool CornersNearKerb(Vector3 center, Vector3 fwd, Vector3 outward, Vector3 streetEnd, int leg)
+        {
+            Vector3 side = Vector3.Cross(Vector3.up, fwd) * halfSize.x;
+            Vector3 lengthwise = fwd * (halfSize.y * leg);
+            Vector3 across = Vector3.Cross(Vector3.up, outward);
+            float limit = TownPlan.RoadHalfWidth - KerbMargin;
+            foreach (Vector3 corner in new[] { center + lengthwise + side, center + lengthwise - side })
+            {
+                Vector3 c = corner - streetEnd;
+                if (Mathf.Abs(Vector3.Dot(c, across)) > limit || Vector3.Dot(c, outward) < KerbMargin) return true;
+            }
+            return false;
         }
 
         static Vector3 Flat(Vector3 v) => new(v.x, 0f, v.z);
@@ -340,11 +514,9 @@ namespace GoldenMile.Vehicles
         void OnDrawGizmosSelected()
         {
             Gizmos.color = Color.yellow;
-            if (corners != null)
-                for (int i = 0; i < corners.Length - 1; i++) Gizmos.DrawLine(corners[i] + Vector3.up * 0.2f, corners[i + 1] + Vector3.up * 0.2f);
-            Gizmos.matrix = transform.localToWorldMatrix;
-            float zFrom = halfSize.y - 0.3f;
-            Gizmos.DrawWireCube(new Vector3(0f, 0.9f, zFrom + lookAhead / 2f), new Vector3((halfSize.x + 0.2f) * 2f, 1.4f, lookAhead));
+            foreach (var lane in route)
+                for (int i = 0; i < lane.Points.Length - 1; i++)
+                    Gizmos.DrawLine(lane.Points[i] + Vector3.up * 0.2f, lane.Points[i + 1] + Vector3.up * 0.2f);
         }
     }
 }

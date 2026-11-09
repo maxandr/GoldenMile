@@ -1,5 +1,7 @@
 # 0003. Cars roam the town using a dedicated NavMesh
 
+Superseded by [0004](0004-traffic-lanes.md).
+
 ## Context
 Cars used to follow avenue splines forever and could never enter cross streets, courtyards
 or open ground. The town is generated, so manually authored driving paths do not scale.

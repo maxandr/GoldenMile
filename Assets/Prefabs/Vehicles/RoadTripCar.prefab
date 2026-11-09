@@ -177,11 +177,10 @@ MonoBehaviour:
   braking: 7
   wheelbase: 2.1805873
   halfSize: {x: 0.98652697, y: 1.9499999}
-  lookAhead: 8
+  lookAhead: 35
   stopGap: 1.2
   maxSteer: 35
   lateralAcceleration: 2.5
-  laneOffset: 1.5
   reverseSpeed: 2
 --- !u!114 &5129087882936919213
 MonoBehaviour:

@@ -205,21 +205,20 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
   players are spawned by the NetworkManager.
 
 ## Vehicles — `Assets/Scripts/Vehicles/`, `GoldenMile.Vehicles`
-- Cars roam the roads and the open ground of the town (ADR 0003). `TrafficNavigation` bakes a
-  separate vehicle agent type and NavMesh from the town colliders (radius = half the widest car
-  + 0.35 m, climb 0.08 m below the curb, 0.1 m voxels, everything above road level marked not
-  walkable), so the sidewalks are not on it. Destinations and spawn spots are sampled on it with
-  a seeded `System.Random`; no route objects are needed.
-- **Server-authoritative**, like the NPCs: `TrafficSpawner` (on the NetworkManager) bakes the mesh
-  and spawns `carCount` cars at free spots connected to a crossing when the server starts.
-  `CarDriver` uses the mesh only for paths (no NavMeshAgent): it widens the path's inner corners,
-  follows a point ahead (pure pursuit) in the right half of the road (measured from the mesh
-  edges), turns about the rear axle with a limited steering angle (never sideways), keeps its
-  middle on the mesh, slows for turns, brakes for people and cars ahead (box cast; walls and curbs
-  are the mesh's business), does a three-point turn when the path turns round behind it, picks
-  the next destination ~12 m before arriving (preferably straight on), and backs up and re-paths
-  after 5-8 s stuck. Navigation data is removed on server shutdown; clients see
-  `NetworkTransform` in Server mode.
+- Cars drive in the right-hand lane of every street (ADR 0004). `TrafficNetwork` computes the lanes
+  from `TownPlan`: a `TrafficLane` each way on every street (2 m right of the centre line, from stop
+  line to stop line), connectors through every junction and a turnaround at every dead end. Nothing
+  is baked or authored, so it follows whatever town the seed generates.
+- `TrafficZone` (one per junction or dead end) gives right of way: first come, first served;
+  connectors run together only if they stay 2.6 m apart (computed from the geometry). A car enters
+  only with room on its way out, so a junction is never blocked by a queue beyond it.
+- **Server-authoritative**, like the NPCs: `TrafficSpawner` (on the NetworkManager) builds the
+  network and spawns `carCount` cars at free spots on it when the server starts. `CarDriver` follows
+  its route (pure pursuit about the rear axle, limited steering angle, never sideways, speed from
+  the curve), picks a way at each junction, keeps its distance through the lanes (not physics),
+  brakes for people ahead (box casts along the route), turns round at a dead end in three legs and
+  passes on the left whoever has been standing in the lane. Clients see `NetworkTransform` in
+  Server mode.
 - `CarWheels` runs on every instance: it spins the wheels and steers the front ones from the
   car's actual movement each frame, so wheel motion needs no network data.
 - Prefabs in `Assets/Prefabs/Vehicles/`, built by `VehiclePrefabBuilder` (GoldenMile > Build
