@@ -41,7 +41,7 @@ namespace GoldenMile.EditorTools
         /// Townsfolk NPCs that wander the town (NpcPrefabBuilder). Each is
         /// Assets/Art/Characters/{name}/{name}.fbx, rigged by Art/Blender/rig_meshy_character.py.
         /// </summary>
-        public static readonly string[] Townsfolk = { "Elder", "Grandma", "OfficerDonut", "PoliceOfficer", "Skater" };
+        public static readonly string[] Townsfolk = { "Elder", "Grandma", "OfficerDonut", "PoliceOfficer", "Skater", "Streetwise" };
         public static string TownsfolkModelPath(string name) => $"Assets/Art/Characters/{name}/{name}.fbx";
 
         // Character models: the FBX, its material name (also the .mat asset next to it) and the albedo.

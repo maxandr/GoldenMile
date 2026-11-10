@@ -31,6 +31,7 @@ namespace GoldenMile.EditorTools
         [MenuItem("GoldenMile/Build NPC Prefabs")]
         public static GameObject[] Build()
         {
+            CharacterSetup.SetupMaterial();
             var controller = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(CharacterSetup.ControllerPath)
                              ?? CharacterSetup.BuildController();
             System.IO.Directory.CreateDirectory(PrefabDir);

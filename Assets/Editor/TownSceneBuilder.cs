@@ -47,6 +47,51 @@ namespace GoldenMile.EditorTools
         public const int CarCount = 28;
         public static TownPlanSettings Settings => new() { avenues = 6, segments = 4, lotsPerRow = 5, bars = 16 };
 
+        /// <summary>Refreshes NPC rosters through the builder without regenerating town geometry.</summary>
+        [MenuItem("GoldenMile/Refresh Town NPC Rosters")]
+        public static void RefreshNpcRosters()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
+                if (UnityEngine.SceneManagement.SceneManager.GetSceneAt(i).isDirty)
+                {
+                    Debug.LogWarning("Save scene changes before refreshing town NPC rosters.");
+                    return;
+                }
+
+            GameObject[] prefabs = NpcPrefabBuilder.Build();
+            var active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            foreach (string guid in AssetDatabase.FindAssets("t:Scene", new[] { "Assets/Scenes" }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var scene = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(path);
+                bool opened = !scene.isLoaded;
+                if (opened) scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
+                try
+                {
+                    bool changed = false;
+                    foreach (var root in scene.GetRootGameObjects())
+                    foreach (var director in root.GetComponentsInChildren<TownsfolkDirector>(true))
+                    {
+                        var so = new SerializedObject(director);
+                        var roster = so.FindProperty("prefabs");
+                        roster.arraySize = prefabs.Length;
+                        for (int i = 0; i < prefabs.Length; i++)
+                            roster.GetArrayElementAtIndex(i).objectReferenceValue = prefabs[i];
+                        changed |= so.ApplyModifiedPropertiesWithoutUndo();
+                    }
+                    if (changed) EditorSceneManager.SaveScene(scene);
+                }
+                finally
+                {
+                    if (opened) EditorSceneManager.CloseScene(scene, true);
+                }
+            }
+            if (active.IsValid() && active.isLoaded)
+                UnityEngine.SceneManagement.SceneManager.SetActiveScene(active);
+            Debug.Log($"[GoldenMile] Town NPC rosters refreshed: {prefabs.Length} characters.");
+        }
+
         static TownSceneBuilder()
         {
             EditorApplication.delayCall += () =>

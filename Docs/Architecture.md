@@ -127,9 +127,11 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
   `IDrinker` and despawns it.
 
 ## Townsfolk NPCs — `Assets/Scripts/Npc/`, `GoldenMile.Npc`
-- Five wandering characters (`CharacterSetup.Townsfolk`: Elder, Grandma, OfficerDonut,
-  PoliceOfficer, Skater), prefabs in `Assets/Prefabs/Townsfolk/` built by `NpcPrefabBuilder`
+- Six wandering characters (`CharacterSetup.Townsfolk`: Elder, Grandma, OfficerDonut,
+  PoliceOfficer, Skater, Streetwise), prefabs in `Assets/Prefabs/Townsfolk/` built by `NpcPrefabBuilder`
   (GoldenMile > Build NPC Prefabs) and registered in `DefaultNetworkPrefabs.asset`.
+- After adding a character, GoldenMile > Refresh Town NPC Rosters rebuilds the prefabs and
+  updates the directors in saved town scenes without regenerating geometry. Save scene edits first.
 - **Server-authoritative**: `NpcSpawner` (on the NetworkManager) builds the NavMesh from the
   town's colliders at runtime when the server starts and marks the sidewalks and zebra crossings as
   the `Sidewalk` area (`TownPlan.PedestrianAreas()`, `Pedestrians`). `NpcWander` runs the
