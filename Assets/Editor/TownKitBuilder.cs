@@ -46,7 +46,8 @@ namespace GoldenMile.EditorTools
             ("BarPlanter", new Vector3(0f, 0f, 0.108f)),
             ("BarBenchPlanters", new Vector3(0f, 0f, 0.162f)),
         };
-        const float IrishLightScale = 0.55f;
+        // The bar's own interior lights are already dim (Town_palette.json), so the pub only dims them a little more.
+        const float IrishLightScale = 0.8f;
         static readonly Color IrishLightTint = new(1f, 0.86f, 0.7f);
 
         [Serializable] class MatDef { public string name; public float[] color; public float smoothness; public float[] emission; public float emissionStrength; public string texture; public float tile; }

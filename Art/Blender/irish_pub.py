@@ -34,10 +34,10 @@ NEW_MATERIALS = {
     "M_Hearthstone": ((0.45, 0.39, 0.33), 0.1, 0.0),
     "M_HearthstoneDark": ((0.28, 0.24, 0.22), 0.1, 0.0),
     "M_Soot": ((0.04, 0.03, 0.03), 0.05, 0.0),
-    "M_Fire": ((1.0, 0.42, 0.08), 0.0, 5.0),
-    "M_FireCore": ((1.0, 0.78, 0.3), 0.0, 8.0),
+    "M_Fire": ((1.0, 0.42, 0.08), 0.0, 3.5),
+    "M_FireCore": ((1.0, 0.78, 0.3), 0.0, 5.0),
 }
-NEW_LIGHTS = [{"name": "LIGHT_IrishPub_fire", "color": [1.0, 0.5, 0.2], "range": 7, "intensity": 1.2}]
+NEW_LIGHTS = [{"name": "LIGHT_IrishPub_fire", "color": [1.0, 0.5, 0.2], "range": 6, "intensity": 0.9}]
 
 
 def update_palette():

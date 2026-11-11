@@ -155,3 +155,10 @@ the wall kit's door sections; vestibule ceiling lamps keep `M_LampGlow` and thei
 and run GoldenMile > Build Town Scene (it rebuilds both kits and reloads the prefabs) instead of moving generated
 lights by hand. `TownSceneBuilder` also sets the town Bloom to high-quality filtering with clamp 20, so tiny
 over-bright pixels do not flicker as the camera moves.
+
+Palette light intensities are multiplied by `TownKitBuilder.LightIntensityScale` (4). The PC renderer is Forward+,
+so every light in range adds up on each surface, and the town volume adds +0.6 EV post exposure and Bloom (threshold
+0.9). The bar interior (`LIGHT_BarIn_*`, about fifteen lights in one room) is therefore kept low: pendant lamps 0.65–0.8
+with range 4.5 make warm pools over the tables, fills 0.45, neon/jukebox/TV lights 0.45–0.5; the table candles'
+`LIGHT_BarIn_candle_*` empties have no palette entry, so they get no light and only glow through `M_Candle`. The bar's
+neon materials have emission strength 5. Raise them with care: a few more units turn the room white.
