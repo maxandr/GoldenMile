@@ -33,6 +33,7 @@ File > Export breaks it); every downloaded/generated model goes through
 | [add_fingers](../../Art/Blender/add_fingers.py) | Finger bones measured from the mesh, splits Hand weights |
 | [align_feet](../../Art/Blender/align_feet.py) | Aligns Foot/Toes bones with the real feet, re-splits weights |
 | [rigid_head](../../Art/Blender/rigid_head.py) | Gives eyes/glasses/brows/ears rigidly to the Head bone |
+| [split_head](../../Art/Blender/split_head.py) | Separates the head (faces mostly weighted to Head) into `<Name>Head`, for the shadow-only first-person head; leaves the neck cut open |
 | [fix_grandma_bag](../../Art/Blender/fix_grandma_bag.py) | Splits Grandma's bag into its own rigidly weighted object |
 | [fix_officer_eyes](../../Art/Blender/fix_officer_eyes.py) | Repairs OfficerDonut's eyes |
 | [export_mariner_fbx](../../Art/Blender/export_mariner_fbx.py) | Mariner → [Assets/Art/Characters/Mariner/Mariner.fbx](../../Assets/Art/Characters/Mariner/Mariner.fbx) |

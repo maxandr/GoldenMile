@@ -38,9 +38,8 @@ A dart that enters a character's collider (CharacterController capsule, ragdoll)
 real skinned mesh ([DartBody](../../Assets/Scripts/Darts/DartBody.cs): `BakeMesh` once per throw, segment/triangle
 test); it sticks where it meets the surface, kept relative to the nearest humanoid bone (`StuckRpc`: object id,
 bone, bone-local point/direction), so every client's [ThrownDart](../../Assets/Scripts/Darts/ThrownDart.cs) follows
-that bone's position and rotation (not parented: the first-person view shrinks the local head bone, which
-[DartBody](../../Assets/Scripts/Darts/DartBody.cs) bakes at full size; a dart in one's own hidden head is not
-drawn) for 45 s; a dart that passes the hull without touching the mesh flies on.
+that bone's position and rotation (not parented; a dart in one's own first-person head is drawn shadow only, like
+that head) for 45 s; a dart that passes the hull without touching the mesh flies on.
 
 Blows are applied when they land as seen: a dart's when it arrives
 ([Dartboard](../../Assets/Scripts/Darts/Dartboard.cs) queues it for the flight time), a thrown item's 0.12 s later

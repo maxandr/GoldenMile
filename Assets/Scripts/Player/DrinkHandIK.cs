@@ -56,7 +56,6 @@ namespace GoldenMile.Player
 
             // The bones still hold last frame's pose here: close enough, they move slowly.
             Vector3 lipFromHand = mug.TransformPoint(mugLip) - hand.position;
-            // Not head.TransformPoint: in first person PlayerCamera hides the head by scaling its bone.
             animator.SetIKPosition(AvatarIKGoal.LeftHand, head.position + head.rotation * mouth - lipFromHand);
         }
 

@@ -2,7 +2,7 @@
 
     blender -b Art/Blender/Mariner.blend --python Art/Blender/export_mariner_fbx.py
 
-Mesh + MarinerRig only, no animation: the clips come from Mixamo (Assets/Art/Characters/Animations)
+Mariner + MarinerHead meshes (split_head.py) + MarinerRig, no animation: the clips come from Mixamo (Assets/Art/Characters/Animations)
 and are retargeted in Unity through the Humanoid avatar. Bone names follow Unity's humanoid
 names (Hips, Spine, Chest, LeftUpperArm, ...), so the avatar maps itself. The model is in
 T-pose, facing -Y (+X is its left). The albedo texture lives next to the FBX as
@@ -28,6 +28,8 @@ for pb in rig.pose.bones:
 bpy.ops.object.select_all(action="DESELECT")
 rig.select_set(True)
 bpy.data.objects["Mariner"].select_set(True)
+# The head as its own mesh (split_head.py), so the player's own head can be drawn as shadow only.
+bpy.data.objects["MarinerHead"].select_set(True)
 bpy.context.view_layer.objects.active = rig
 bpy.ops.export_scene.fbx(
     filepath=os.path.normpath(out),

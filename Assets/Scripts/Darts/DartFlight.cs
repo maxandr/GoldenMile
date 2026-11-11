@@ -119,7 +119,7 @@ namespace GoldenMile.Darts
             return new DartHit
             {
                 time = time, point = point, body = body, bone = bone,
-                // In the bone's position and rotation only (not its scale, which a first-person view shrinks).
+                // In the bone's position and rotation only (ThrownDart follows those).
                 boneLocalPoint = Quaternion.Inverse(t.rotation) * (point - t.position),
                 boneLocalDirection = Quaternion.Inverse(t.rotation) * direction,
             };

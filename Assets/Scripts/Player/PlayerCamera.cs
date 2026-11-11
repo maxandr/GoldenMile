@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using GoldenMile.Town;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
 
 namespace GoldenMile.Player
 {
@@ -49,8 +51,13 @@ namespace GoldenMile.Player
 
         ThirdPersonPlayer movement;
         Transform head;
-        Vector3 headScale, eyeLocal;
+        Vector3 eyeLocal;
         bool headHidden;
+        // The model's head as its own mesh (<Model>Head, Art/Blender/split_head.py) and its own shadow mode.
+        readonly List<(Renderer renderer, ShadowCastingMode shadows)> headRenderers = new();
+
+        /// <summary>Suffix of the renderer that holds a character's head (split_head.py).</summary>
+        public const string HeadRendererSuffix = "Head";
 
         public void SetYaw(float value) => yaw = value;
         public void SetPitch(float value) => pitch = value;
@@ -84,6 +91,7 @@ namespace GoldenMile.Player
 
             target = newTarget;
             movement = null; head = null;
+            headRenderers.Clear();
             currentDistance = distance;
             pitch = 0f;
             wasFirstPerson = false;
@@ -93,7 +101,8 @@ namespace GoldenMile.Player
                 movement = target.GetComponent<ThirdPersonPlayer>();
                 var animator = target.GetComponentInChildren<Animator>();
                 if (animator != null && animator.isHuman) head = animator.GetBoneTransform(HumanBodyBones.Head);
-                if (head != null) headScale = head.localScale;
+                foreach (var r in target.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                    if (r.name.EndsWith(HeadRendererSuffix)) headRenderers.Add((r, r.shadowCastingMode));
             }
             LockCursor(target != null);
         }
@@ -223,16 +232,16 @@ namespace GoldenMile.Player
         }
 
         /// <summary>
-        /// Shrinks the head bone so the camera doesn't see the inside of the head (the head is part
-        /// of the one skinned mesh). Only on this client and only while standing: the ragdoll's head
-        /// collider is under that bone, and it is restored before the ragdoll's next physics step
-        /// (knockdowns start in Update, this runs in LateUpdate).
+        /// First person: the head (its own renderer, see <see cref="HeadRendererSuffix"/>) is drawn as
+        /// shadow only, so the camera doesn't see the inside of it but the player's shadow keeps its head.
+        /// Only on this client: other players see the head as usual.
         /// </summary>
         void HideHead(bool hide)
         {
-            if (head == null || headHidden == hide) return;
-            head.localScale = hide ? headScale * 0.001f : headScale;
+            if (headHidden == hide) return;
             headHidden = hide;
+            foreach (var (r, shadows) in headRenderers)
+                if (r != null) r.shadowCastingMode = hide ? ShadowCastingMode.ShadowsOnly : shadows;
         }
     }
 }

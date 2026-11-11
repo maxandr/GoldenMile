@@ -11,7 +11,10 @@ A Meshy AI model, rigged by hand in [Art/Blender/Mariner.blend](../../Art/Blende
 after Unity's humanoid bones, T-pose, faces -Y), exported with
 [Art/Blender/export_mariner_fbx.py](../../Art/Blender/export_mariner_fbx.py) to
 [Assets/Art/Characters/Mariner/Mariner.fbx](../../Assets/Art/Characters/Mariner/Mariner.fbx) (+
-`Mariner_Albedo.png`).
+`Mariner_Albedo.png`). The head is a separate mesh, `MarinerHead`
+([split_head.py](../../Art/Blender/split_head.py), same rig, weights and material): in first person
+[PlayerCamera](../../Assets/Scripts/Player/PlayerCamera.cs) draws it shadow only (Unity's equivalent of Unreal's Owner
+No See + Cast Hidden Shadow), so the camera is not inside the head and the player's shadow keeps it.
 
 Animations are from Mixamo, not made by hand:
 `Assets/Art/Characters/Animations/{Idle,Walk,Run,Jump,Fall,GetUpBack,GetUpFront}.fbx` (FBX for Unity, Without Skin,

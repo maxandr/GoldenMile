@@ -37,14 +37,7 @@ namespace GoldenMile.Darts
             var vertices = new List<Vector3>();
             var indices = new List<int>();
             bool any = false;
-            // A bone collapsed for a first-person view (PlayerCamera hides the local player's head by
-            // shrinking its bone) still has its real size for everyone else: bake it at full size.
-            var collapsed = new List<(Transform bone, Vector3 scale)>();
-            for (var b = HumanBodyBones.Hips; b < HumanBodyBones.LastBone; b++)
-            {
-                var t = animator.GetBoneTransform(b);
-                if (t != null && t.localScale.x < 0.01f) { collapsed.Add((t, t.localScale)); t.localScale = Vector3.one; }
-            }
+            // Shadow-only renderers count too: PlayerCamera draws the local player's head that way.
             foreach (var smr in renderers)
             {
                 if (!smr.enabled || !smr.gameObject.activeInHierarchy || smr.sharedMesh == null) continue;
@@ -66,7 +59,6 @@ namespace GoldenMile.Darts
                         }
                 }
             }
-            foreach (var (bone, scale) in collapsed) bone.localScale = scale;
             Object.Destroy(baked);
             if (!any) return null;
             body.bounds.Expand(0.02f);

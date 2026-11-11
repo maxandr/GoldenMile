@@ -1,5 +1,6 @@
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace GoldenMile.Darts
 {
@@ -36,6 +37,7 @@ namespace GoldenMile.Darts
         Vector3 boneLocalPoint, boneLocalDirection;
         Transform stuckBone;   // followed every frame once stuck
         Renderer[] renderers;
+        Renderer headRenderer; // the body's head mesh, when stuck in the head
 
         public void Launch(Vector3 from, Vector3 launchVelocity, DartHit result)
         {
@@ -76,17 +78,20 @@ namespace GoldenMile.Darts
         {
             var nm = NetworkManager.Singleton;
             Transform b = null;
-            if (nm != null && nm.SpawnManager != null && nm.SpawnManager.SpawnedObjects.TryGetValue(bodyId, out var no) && no != null)
+            NetworkObject body = null;
+            if (nm != null && nm.SpawnManager != null && nm.SpawnManager.SpawnedObjects.TryGetValue(bodyId, out body) && body != null)
             {
-                var animator = no.GetComponentInChildren<Animator>();
+                var animator = body.GetComponentInChildren<Animator>();
                 if (animator != null && animator.isHuman) b = animator.GetBoneTransform(bone);
             }
             if (b == null) { Destroy(gameObject); return; } // gone meanwhile
 
-            // Not parented: a first-person view shrinks the head bone, and a child would shrink and
-            // later grow with it. The dart follows the bone's position and rotation instead.
+            // Not parented: the dart follows the bone's position and rotation.
             stuckBone = b;
             renderers = GetComponentsInChildren<Renderer>();
+            if (bone == HumanBodyBones.Head)
+                foreach (var r in body.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                    if (r.name.EndsWith(Player.PlayerCamera.HeadRendererSuffix)) { headRenderer = r; break; }
             FollowBone();
             Destroy(gameObject, bodyLifetime);
         }
@@ -101,9 +106,10 @@ namespace GoldenMile.Darts
         {
             Vector3 dir = (stuckBone.rotation * boneLocalDirection).normalized;
             transform.SetPositionAndRotation(stuckBone.position + stuckBone.rotation * boneLocalPoint + dir * bodyEmbed, Quaternion.LookRotation(dir));
-            // In one's own head seen from inside (first person): not shown.
-            bool show = stuckBone.lossyScale.x > 0.05f;
-            foreach (var r in renderers) if (r != null && r.enabled != show) r.enabled = show;
+            // In one's own head seen from inside (first person, the head is shadow only): shadow only too.
+            if (headRenderer == null) return;
+            var mode = headRenderer.shadowCastingMode == ShadowCastingMode.ShadowsOnly ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+            foreach (var r in renderers) if (r != null) r.shadowCastingMode = mode;
         }
 
         void Place(float time)

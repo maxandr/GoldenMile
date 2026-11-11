@@ -67,7 +67,7 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
   A dart that enters a character's collider is tested against the character's skinned mesh as
   posed now ([DartBody](../Assets/Scripts/Darts/DartBody.cs), baked once per throw on the server); it sticks where it meets the
   surface (or flies on through the hull), and the server sends the nearest humanoid bone and the
-  bone-local point, so every client follows that bone’s position and rotation without parenting (the local first-person head is scaled down). A player it sticks into loses
+  bone-local point, so every client follows that bone’s position and rotation without parenting. A player it sticks into loses
   a little health ([IHittable](../Assets/Scripts/Gameplay/IHittable.cs)).
 - **Inventory** ([PlayerInventory](../Assets/Scripts/Player/PlayerInventory.cs), implements `Items.IItemHolder`): 5 slots. Contents are
   server-authoritative (a NetworkList of [ItemDatabase](../Assets/Scripts/Items/ItemDatabase.cs) ids, changed only by the server: pick up,
