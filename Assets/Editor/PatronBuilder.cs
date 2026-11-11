@@ -18,8 +18,9 @@ namespace GoldenMile.EditorTools
     {
         const string PrefabDir = "Assets/Prefabs/Patrons";
         const string ScreenName = "TV_Football_Screen";
-        // The grannies have their own views on drinking (GrandmaPatrol), so no Grandma on a bar stool.
-        static readonly string[] Models = { "Elder", "OfficerDonut", "PoliceOfficer", "Skater" };
+        // The grannies have their own views on drinking (GrandmaPatrol), so no Grandma on a bar stool;
+        // the police are on duty (PolicePatrol), so no officers either.
+        static readonly string[] Models = { "Elder", "Skater", "Streetwise" };
         // The townsfolk's faces are ordinary: their mouths are ~14 cm in front of the head bone.
         static readonly Vector3 MouthFromHead = new(0f, 0.02f, 0.14f);
 
@@ -36,6 +37,7 @@ namespace GoldenMile.EditorTools
             System.IO.Directory.CreateDirectory(PrefabDir);
             var drink = CharacterSetup.LoadClip("Drink");
             var result = new List<GameObject>();
+            RemoveStalePatrons();
             foreach (string name in Models)
             {
                 var model = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterSetup.TownsfolkModelPath(name));
@@ -49,6 +51,32 @@ namespace GoldenMile.EditorTools
             AssetDatabase.SaveAssets();
             Debug.Log($"[GoldenMile] Patron prefabs built: {result.Count} in {PrefabDir}");
             return result.ToArray();
+        }
+
+        /// <summary>Deletes Patron_*.prefab of models no longer in <see cref="Models"/> (the officers) and drops them, and any empty entries, from the network prefab list.</summary>
+        static void RemoveStalePatrons()
+        {
+            var list = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>("Assets/DefaultNetworkPrefabs.asset");
+            if (!AssetDatabase.IsValidFolder(PrefabDir)) return;
+            foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { PrefabDir }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                string file = System.IO.Path.GetFileNameWithoutExtension(path);
+                if (!file.StartsWith("Patron_") || System.Array.IndexOf(Models, file.Substring("Patron_".Length)) >= 0) continue;
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (list != null) DropFromList(list, e => e.Prefab == prefab);
+                AssetDatabase.DeleteAsset(path);
+            }
+            if (list != null) DropFromList(list, e => e.Prefab == null);
+        }
+
+        static void DropFromList(NetworkPrefabsList list, System.Predicate<NetworkPrefab> match)
+        {
+            var doomed = new List<NetworkPrefab>();
+            foreach (var entry in list.PrefabList) if (match(entry)) doomed.Add(entry);
+            if (doomed.Count == 0) return;
+            foreach (var entry in doomed) list.Remove(entry);
+            EditorUtility.SetDirty(list);
         }
 
         static GameObject BuildOne(string name, GameObject model, RuntimeAnimatorController controller, float drinkSeconds)

@@ -99,12 +99,12 @@ Details: [Docs/Architecture.md](../Architecture.md) (Darts), [Docs/Systems/Gamep
 | [ThrownDart](../../Assets/Scripts/Darts/ThrownDart.cs) | MonoBehaviour | every client | Local dart flying the arc, sticking to the board or a bone; not a networked object |
 
 ### Npc — GoldenMile.Npc
-Details: [Docs/Architecture.md](../Architecture.md) (Townsfolk NPCs, patrol),
+Details: [Docs/Architecture.md](../Architecture.md) (Townsfolk NPCs, patrol, police),
 [Docs/Systems/Gameplay.md](../Systems/Gameplay.md), [Docs/Systems/Characters.md](../Systems/Characters.md).
 
 | File | Kind | Authority | Role |
 |---|---|---|---|
-| [NpcSpawner](../../Assets/Scripts/Npc/NpcSpawner.cs) | MonoBehaviour | server | On the NetworkManager: builds the NavMesh, starts [TownsfolkDirector](../../Assets/Scripts/Npc/TownsfolkDirector.cs), spawns patrol squads |
+| [NpcSpawner](../../Assets/Scripts/Npc/NpcSpawner.cs) | MonoBehaviour | server | On the NetworkManager: builds the NavMesh, starts [TownsfolkDirector](../../Assets/Scripts/Npc/TownsfolkDirector.cs), spawns patrol squads, then `policeCount` police officers (`policePrefabs`, once per session) |
 | [TownsfolkDirector](../../Assets/Scripts/Npc/TownsfolkDirector.cs) | MonoBehaviour | server | Keeps ~16 townsfolk round each player; spawns out of doors, culls far ones |
 | [Townsperson](../../Assets/Scripts/Npc/Townsperson.cs) | NetworkBehaviour | server | One townsperson's errands and door phases (`Doorway` replicated) |
 | [NpcWander](../../Assets/Scripts/Npc/NpcWander.cs) | NetworkBehaviour | server | Runs the NavMeshAgent on the server, `Directed` mode, `WalkTo`, `Stagger`; drives Animator Speed |
@@ -113,6 +113,7 @@ Details: [Docs/Architecture.md](../Architecture.md) (Townsfolk NPCs, patrol),
 | [BarPatron](../../Assets/Scripts/Npc/BarPatron.cs) | NetworkBehaviour | server | In-scene seated bar customer; one replicated activity byte drives animation; [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) |
 | [PatronHead](../../Assets/Scripts/Npc/PatronHead.cs) | MonoBehaviour | every client | Turns a seated patron's head and shoulders towards the TV or neighbour (OnAnimatorIK) |
 | [GrandmaPatrol](../../Assets/Scripts/Npc/GrandmaPatrol.cs) | NetworkBehaviour | server | Anti-alcohol granny: patrol/alert/chase drunks via [IIntoxicated](../../Assets/Scripts/Gameplay/IIntoxicated.cs), beats them via `Impact.Strike`; [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) |
+| [PolicePatrol](../../Assets/Scripts/Npc/PolicePatrol.cs) | NetworkBehaviour | server | Police officer role marker over `NpcWander` (free wander, `Assign(beatCentre, beatRadius)` before Spawn); not a Townsperson, no NpcAbduction |
 | [PatrolSquad](../../Assets/Scripts/Npc/PatrolSquad.cs) | plain class | server | Shared state of a granny squad (leader, target, blows landed) |
 | [CaneGrip](../../Assets/Scripts/Npc/CaneGrip.cs) | MonoBehaviour | every client | Visual only: how a patrol granny holds and swings her cane |
 | [TownEntrances](../../Assets/Scripts/Npc/TownEntrances.cs) | static | server | The town's doors (houses, bars, hospital, prison) reachable on the NavMesh; also `Entrance`, enum `EntranceKind` |
@@ -232,7 +233,10 @@ opened.
 ([NpcWander](../../Assets/Scripts/Npc/NpcWander.cs), [Townsperson](../../Assets/Scripts/Npc/Townsperson.cs),
 [NpcHits](../../Assets/Scripts/Npc/NpcHits.cs), [NpcAbduction](../../Assets/Scripts/Npc/NpcAbduction.cs),
 [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs), from
-[NpcPrefabBuilder](../../Assets/Editor/NpcPrefabBuilder.cs)), `PatrolGrandma`
+[NpcPrefabBuilder](../../Assets/Editor/NpcPrefabBuilder.cs)), police `{OfficerDonut,PoliceOfficer}`
+([NpcWander](../../Assets/Scripts/Npc/NpcWander.cs), [PolicePatrol](../../Assets/Scripts/Npc/PolicePatrol.cs),
+[NpcHits](../../Assets/Scripts/Npc/NpcHits.cs), [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs), from
+[PoliceBuilder](../../Assets/Editor/PoliceBuilder.cs)), `PatrolGrandma`
 ([GrandmaPatrol](../../Assets/Scripts/Npc/GrandmaPatrol.cs), [CaneGrip](../../Assets/Scripts/Npc/CaneGrip.cs)),
 cars ([CarDriver](../../Assets/Scripts/Vehicles/CarDriver.cs),
 [CarWheels](../../Assets/Scripts/Vehicles/CarWheels.cs)), `Saucer`

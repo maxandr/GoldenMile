@@ -22,10 +22,10 @@ namespace GoldenMile.EditorTools
         const string PrefabDir = "Assets/Prefabs/Townsfolk";
         const string NetworkPrefabsPath = "Assets/DefaultNetworkPrefabs.asset";
 
-        // Walking speed (m/s) of each character; the walk animation is retimed to match.
+        // Walking speed (m/s) of each townsperson; the walk animation is retimed to match.
         static readonly Dictionary<string, float> WalkSpeeds = new()
         {
-            { "Elder", 0.8f }, { "Grandma", 0.7f }, { "OfficerDonut", 1.0f }, { "PoliceOfficer", 1.3f }, { "Skater", 1.2f },
+            { "Elder", 0.8f }, { "Grandma", 0.7f }, { "Skater", 1.2f },
         };
 
         [MenuItem("GoldenMile/Build NPC Prefabs")]
@@ -105,11 +105,11 @@ namespace GoldenMile.EditorTools
             }
         }
 
-        /// <summary>Saves <paramref name="root"/> as Assets/Prefabs/Townsfolk/<paramref name="name"/>.prefab and adds it to the network prefab list.</summary>
-        internal static GameObject SavePrefab(GameObject root, string name)
+        /// <summary>Saves <paramref name="root"/> as {folder}/<paramref name="name"/>.prefab (default Assets/Prefabs/Townsfolk) and adds it to the network prefab list.</summary>
+        internal static GameObject SavePrefab(GameObject root, string name, string folder = PrefabDir)
         {
-            System.IO.Directory.CreateDirectory(PrefabDir);
-            var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabDir}/{name}.prefab");
+            System.IO.Directory.CreateDirectory(folder);
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{folder}/{name}.prefab");
             var list = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>(NetworkPrefabsPath);
             if (list != null && !list.Contains(prefab))
             {

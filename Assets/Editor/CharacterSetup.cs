@@ -22,7 +22,7 @@ namespace GoldenMile.EditorTools
     ///
     /// Assets/Art/Characters/Bartender/Bartender.fbx: the bar NPC, rigged the same way
     ///   (Art/Blender/Bartender.blend, export_bartender_fbx.py); Bartender.controller only plays Idle.
-    /// Assets/Art/Characters/{Townsfolk}/*.fbx: the wandering NPCs (see Townsfolk), rigged the same
+    /// Assets/Art/Characters/{Townsfolk,Police}/*.fbx: the walking NPCs (see NpcModels), rigged the same
     ///   way by rig_meshy_character.py; they use Mariner.controller (only Speed changes).
     ///
     /// GoldenMile > Build Character Animator rebuilds Mariner.controller and Bartender.controller
@@ -41,7 +41,14 @@ namespace GoldenMile.EditorTools
         /// Townsfolk NPCs that wander the town (NpcPrefabBuilder). Each is
         /// Assets/Art/Characters/{name}/{name}.fbx, rigged by Art/Blender/rig_meshy_character.py.
         /// </summary>
-        public static readonly string[] Townsfolk = { "Elder", "Grandma", "OfficerDonut", "PoliceOfficer", "Skater", "Streetwise" };
+        public static readonly string[] Townsfolk = { "Elder", "Grandma", "Skater", "Streetwise" };
+        /// <summary>
+        /// Police officers who walk the beat alone (PoliceBuilder, PolicePatrol); not townsfolk, but the
+        /// same kind of model (Assets/Art/Characters/{name}/{name}.fbx, rig_meshy_character.py).
+        /// </summary>
+        public static readonly string[] Police = { "OfficerDonut", "PoliceOfficer" };
+        /// <summary>Every Meshy NPC model, whatever its role: imported, given its material and retarget-checked alike.</summary>
+        public static IEnumerable<string> NpcModels => Townsfolk.Concat(Police);
         public static string TownsfolkModelPath(string name) => $"Assets/Art/Characters/{name}/{name}.fbx";
 
         // Character models: the FBX, its material name (also the .mat asset next to it) and the albedo.
@@ -49,7 +56,7 @@ namespace GoldenMile.EditorTools
         {
             (ModelPath, "M_Mariner", CharacterDir + "/Mariner_Albedo.png"),
             (BartenderModelPath, "M_Bartender", BartenderDir + "/Bartender_Albedo.png"),
-        }.Concat(Townsfolk.Select(n => (TownsfolkModelPath(n), "M_" + n, $"Assets/Art/Characters/{n}/{n}_Albedo.png"))).ToArray();
+        }.Concat(NpcModels.Select(n => (TownsfolkModelPath(n), "M_" + n, $"Assets/Art/Characters/{n}/{n}_Albedo.png"))).ToArray();
         const string AnimDir = "Assets/Art/Characters/Animations";
         static readonly string[] LoopingClips = { "Idle", "Walk", "Run", "Fall", "Abducted", "DrunkIdle", "DrunkIdle1", "WalkDrunk0", "WalkDrunk1", "WalkDrunk2", "WalkDrunk3", MeleeIdleClip,
             "GrandmaIdle", "GrandmaWalk", "ShakeFist",

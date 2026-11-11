@@ -20,8 +20,9 @@
 | [Items/Held/](../../Assets/Prefabs/Items/Held/) | `*_Held` models for the hand | Build Item Prefabs |
 | [Drinks/](../../Assets/Prefabs/Drinks/) | `BeerMug.prefab` | Build Drink Prefabs |
 | [Darts/](../../Assets/Prefabs/Darts/) | `Dart.prefab` (local only) | Build Darts |
-| [Townsfolk/](../../Assets/Prefabs/Townsfolk/) | Six townsfolk + `PatrolGrandma` | Build NPC Prefabs; Build Patrol Grandma |
-| [Patrons/](../../Assets/Prefabs/Patrons/) | `Patron_{Elder,OfficerDonut,PoliceOfficer,Skater}` | Build Patron Prefabs |
+| [Townsfolk/](../../Assets/Prefabs/Townsfolk/) | Four townsfolk (`{Elder,Grandma,Skater,Streetwise}`) + `PatrolGrandma` | Build NPC Prefabs; Build Patrol Grandma |
+| [Police/](../../Assets/Prefabs/Police/) | `{OfficerDonut,PoliceOfficer}` | Build Police Prefabs |
+| [Patrons/](../../Assets/Prefabs/Patrons/) | `Patron_{Elder,Skater,Streetwise}` | Build Patron Prefabs |
 | [Vehicles/](../../Assets/Prefabs/Vehicles/) | `RoadTripCar.prefab` | Build Vehicle Prefabs |
 | [Ufo/](../../Assets/Prefabs/Ufo/) | `Saucer.prefab` | Build UFO |
 | [Player.prefab](../../Assets/Prefabs/Player.prefab) | The networked player | Build Player Prefab |

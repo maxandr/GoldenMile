@@ -127,8 +127,7 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
   [IDrinker](../Assets/Scripts/Drinks/IDrinker.cs) and despawns it.
 
 ## Townsfolk NPCs — [Assets/Scripts/Npc/](../Assets/Scripts/Npc/), `GoldenMile.Npc`
-- Six wandering characters (`CharacterSetup.Townsfolk`: Elder, Grandma, OfficerDonut,
-  PoliceOfficer, Skater, Streetwise), prefabs in [Assets/Prefabs/Townsfolk/](../Assets/Prefabs/Townsfolk/) built by [NpcPrefabBuilder](../Assets/Editor/NpcPrefabBuilder.cs)
+- Four townsfolk models (`CharacterSetup.Townsfolk`: Elder, Grandma, Skater, Streetwise), prefabs in [Assets/Prefabs/Townsfolk/](../Assets/Prefabs/Townsfolk/) built by [NpcPrefabBuilder](../Assets/Editor/NpcPrefabBuilder.cs)
   (GoldenMile > Build NPC Prefabs) and registered in `DefaultNetworkPrefabs.asset`.
 - After adding a character, GoldenMile > Refresh Town NPC Rosters rebuilds the prefabs and
   updates the directors in saved town scenes without regenerating geometry. Save scene edits first.
@@ -151,7 +150,7 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
 ### Anti-alcohol patrol ("Grannies Against Booze")
 - `PatrolGrandma.prefab` ([GrandmaPatrolBuilder](../Assets/Editor/GrandmaPatrolBuilder.cs), GoldenMile > Build Patrol Grandma): the Grandma
   model without her bag, with a cane ([CaneGrip](../Assets/Scripts/Npc/CaneGrip.cs)), a "no alcohol" badge and armband. [NpcSpawner](../Assets/Scripts/Npc/NpcSpawner.cs)
-  spawns `squadCount` squads of `squadSize` (3 × 4) after the townsfolk.
+  spawns `squadCount` squads of `squadSize` (6 × 4 in `TownSceneBuilder`) after the townsfolk.
 - **Server-authoritative**: [PatrolSquad](../Assets/Scripts/Npc/PatrolSquad.cs) (plain server data) is shared by its members
   ([GrandmaPatrol](../Assets/Scripts/Npc/GrandmaPatrol.cs)); the first member leads and ticks it. Patrol: the leader walks to far random
   points, the others keep a column behind her. Every 0.25 s each granny looks for an
@@ -165,6 +164,14 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
 - Animator `PatrolGrandma.controller` (`CharacterSetup.BuildPatrolController`): Speed in m/s over
   GrandmaIdle / GrandmaWalk (shuffle) / Walk / Run, each retimed for her `humanScale`; upper-body
   layer `Cane` with ShakeFist and CaneStrike.
+
+### Police
+- Two models (`CharacterSetup.Police`: OfficerDonut, PoliceOfficer; `CharacterSetup.NpcModels` is both lists), prefabs in
+  [Assets/Prefabs/Police/](../Assets/Prefabs/Police/) built by [PoliceBuilder](../Assets/Editor/PoliceBuilder.cs). Neither townsfolk nor bar patrons.
+- [PolicePatrol](../Assets/Scripts/Npc/PolicePatrol.cs) is a role marker over [NpcWander](../Assets/Scripts/Npc/NpcWander.cs) (free wander across the whole town,
+  pauses 1-4 s). Not a `Townsperson` (the director does not touch them), no `NpcAbduction` (the saucer leaves them be), no
+  [IIntoxicated](../Assets/Scripts/Gameplay/IIntoxicated.cs) dependency. [NpcSpawner](../Assets/Scripts/Npc/NpcSpawner.cs) spawns `policeCount` once per session
+  after the squads. Server-authoritative like the townsfolk. Behaviour: [Docs/Systems/Gameplay.md](Systems/Gameplay.md#police).
 
 ## Input
 - Event-driven only (ADR 0002): every key is an action in [Assets/InputSystem_Actions.inputactions](../Assets/InputSystem_Actions.inputactions)

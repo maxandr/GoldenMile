@@ -116,6 +116,7 @@ namespace GoldenMile.EditorTools
                 meshDir = MeshDir,
                 npcs = Mathf.CeilToInt(TownSceneBuilder.NpcCount * share),
                 squads = Mathf.CeilToInt(TownSceneBuilder.PatrolSquads * share),
+                police = Mathf.CeilToInt(TownSceneBuilder.PoliceOfficers * share),
                 cars = Mathf.CeilToInt(TownSceneBuilder.CarCount * share),
             });
             TownSceneBuilder.AddToBuildSettings(ScenePath, first: false);

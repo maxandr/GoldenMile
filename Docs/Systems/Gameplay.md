@@ -1,4 +1,4 @@
-# Gameplay systems: darts, items, patrons, patrol, cars, player
+# Gameplay systems: darts, items, patrons, patrol, police, cars, player
 
 [Project map](../ProjectMap.md) · [Architecture](../Architecture.md) · [Runtime catalog](../Reference/Runtime.md) ·
 [Builders and verification](../Reference/EditorTools.md)
@@ -84,19 +84,20 @@ the [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) gets it
 ([PlayerHits](../../Assets/Scripts/Player/PlayerHits.cs): health + owner `PlayerKnockdown.KnockDown(launch)`;
 [NpcHits](../../Assets/Scripts/Npc/NpcHits.cs): `NpcWander.Stagger` slides the NPC back ~0.3-0.5 m standing,
 without walking or turning, then a pause) and [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs) (on the
-player, every townsfolk prefab and the bartenders) makes the body flinch on every client: damped springs on the hit
+player, every townsfolk and police prefab and the bartenders) makes the body flinch on every client: damped springs on the hit
 bone, the chain up to the hips and the torso, added after the animation (off while the Animator is off, i.e.
 ragdolled).
 
 ## Bar patrons and the football TV
 
 [PatronBuilder](../../Assets/Editor/PatronBuilder.cs) (GoldenMile > Build Patron Prefabs, also called by
-TownSceneBuilder) makes `Assets/Prefabs/Patrons/Patron_{Elder,OfficerDonut,PoliceOfficer,Skater}.prefab` (origin =
+TownSceneBuilder) makes `Assets/Prefabs/Patrons/Patron_{Elder,Skater,Streetwise}.prefab` (`PatronBuilder.Models`; a `Patron_*` prefab of a
+model outside that list, and its network prefab entry, is deleted on build; origin =
 the seat's surface under them, measured on the mesh the hips bone carries in the SitIdle pose) and seats a seeded
 5-11 per bar (`Seed * 7000 + bar index`) on stools, chairs and the Irish pub's booths, as in-scene placed
 NetworkObjects, each with a mug on the table/counter.
 
-No Grandma: she is on patrol. [BarPatron](../../Assets/Scripts/Npc/BarPatron.cs) (server picks; one replicated
+No Grandma (she is on patrol) and no police officers (they walk the town, see [Police](#police)). [BarPatron](../../Assets/Scripts/Npc/BarPatron.cs) (server picks; one replicated
 byte, no NetworkTransform/NetworkAnimator): sit, look round, talk to the nearest neighbour, sip (the same
 upper-body Drink layer, `HeldMug` and [DrinkHandIK](../../Assets/Scripts/Player/DrinkHandIK.cs) as the player),
 watch the TV ([PatronHead](../../Assets/Scripts/Npc/PatronHead.cs), look-at IK, only from seats within ~105° of
@@ -142,6 +143,30 @@ NPC code sees players only through [IIntoxicated](../../Assets/Scripts/Gameplay/
 Clips (Mixamo on X Bot): `GrandmaIdle`/`GrandmaWalk` (Old Man Idle/Walk), `ShakeFist`, `CaneStrike` (Standing
 Melee Attack Downward; frames and speed in `CharacterSetup.CaneStrike*`); `PatrolGrandma.controller`
 (`CharacterSetup.BuildPatrolController`) retimes the walks for her `humanScale` (0.58).
+
+## Police
+
+Two police models (`CharacterSetup.Police`: OfficerDonut, PoliceOfficer) walk the town alone. They are not townsfolk
+and not bar patrons. Prefabs `Assets/Prefabs/Police/{OfficerDonut,PoliceOfficer}.prefab`, built by
+[PoliceBuilder](../../Assets/Editor/PoliceBuilder.cs) (GoldenMile > Build Police Prefabs, also called by
+TownSceneBuilder and Refresh Town NPC Rosters).
+
+[PolicePatrol](../../Assets/Scripts/Npc/PolicePatrol.cs) (server) is a thin role marker on top of
+[NpcWander](../../Assets/Scripts/Npc/NpcWander.cs) in free-wander mode: `Assign(beatCentre, beatRadius)` (before
+Spawn) gives the beat, the town centre and `NpcSpawner.radius`, i.e. the whole town. The officer picks a random
+sidewalk spot, walks there (OfficerDonut 1.0 m/s, PoliceOfficer 1.3 m/s), pauses 1-4 s and repeats.
+
+[NpcSpawner](../../Assets/Scripts/Npc/NpcSpawner.cs) spawns `policeCount` officers once per session when the server
+starts (after the granny squads) at random sidewalk points over the whole town; the count comes from the scene
+builders (`TownSceneBuilder.PoliceOfficers` = 6 for the full town, scaled by the town's share in the Town Generator).
+
+What they do not do: react to drunks ([IIntoxicated](../../Assets/Scripts/Gameplay/IIntoxicated.cs) is not used),
+arrest or chase anyone, walk in groups, or get abducted (no [NpcAbduction](../../Assets/Scripts/Npc/NpcAbduction.cs)).
+[TownsfolkDirector](../../Assets/Scripts/Npc/TownsfolkDirector.cs) neither spawns nor removes them (no
+[Townsperson](../../Assets/Scripts/Npc/Townsperson.cs)). Blows land through [NpcHits](../../Assets/Scripts/Npc/NpcHits.cs)
+and [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs) (a shove). Server-authoritative like the
+townsfolk: the `NavMeshAgent` runs on the server, clients see `NetworkTransform`/`NetworkAnimator` in Server mode.
+The town map shows them as blue dots ([TownMap](../../Assets/Scripts/UI/TownMap.cs)).
 
 ## Cars
 
@@ -224,7 +249,7 @@ CharacterController off; hidden while aboard; 45 s of immunity afterwards; also 
 layer) and [NpcAbduction](../../Assets/Scripts/Npc/NpcAbduction.cs) on the townsfolk (server moves the body,
 `Townsperson.ServerSuspend`/`ServerResume`; taken aboard = despawned).
 
-The patrol, bartenders and patrons are never taken. [UfoVisuals](../../Assets/Scripts/Ufo/UfoVisuals.cs) (every
+The patrol, police, bartenders and patrons are never taken. [UfoVisuals](../../Assets/Scripts/Ufo/UfoVisuals.cs) (every
 machine): the hull spins and leans, the beam is a cone + ground disc with
 [Assets/Art/Ufo/UfoBeam.shader](../../Assets/Art/Ufo/UfoBeam.shader) (additive) and a spot light.
 

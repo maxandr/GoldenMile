@@ -45,7 +45,7 @@ namespace GoldenMile.EditorTools
 
             // 2. Left/right symmetry of the retargeted cycles.
             var models = new[] { CharacterSetup.ModelPath, CharacterSetup.BartenderModelPath }
-                .Concat(CharacterSetup.Townsfolk.Select(CharacterSetup.TownsfolkModelPath));
+                .Concat(CharacterSetup.NpcModels.Select(CharacterSetup.TownsfolkModelPath));
             foreach (string modelPath in models)
             {
                 var model = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);

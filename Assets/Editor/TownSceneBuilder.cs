@@ -44,6 +44,8 @@ namespace GoldenMile.EditorTools
         public const int NpcCount = 120;
         /// <summary>Anti-alcohol patrol squads (GrandmaPatrol) and grannies in each.</summary>
         public const int PatrolSquads = 6, PatrolSquadSize = 4;
+        /// <summary>Police officers (PolicePatrol), each walking a beat alone.</summary>
+        public const int PoliceOfficers = 6;
         public const int CarCount = 28;
         public static TownPlanSettings Settings => new() { avenues = 6, segments = 4, lotsPerRow = 5, bars = 16 };
 
@@ -60,6 +62,7 @@ namespace GoldenMile.EditorTools
                 }
 
             GameObject[] prefabs = NpcPrefabBuilder.Build();
+            GameObject[] policePrefabs = PoliceBuilder.Build();
             var active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
             foreach (string guid in AssetDatabase.FindAssets("t:Scene", new[] { "Assets/Scenes" }))
             {
@@ -78,6 +81,16 @@ namespace GoldenMile.EditorTools
                         roster.arraySize = prefabs.Length;
                         for (int i = 0; i < prefabs.Length; i++)
                             roster.GetArrayElementAtIndex(i).objectReferenceValue = prefabs[i];
+                        changed |= so.ApplyModifiedPropertiesWithoutUndo();
+                    }
+                    foreach (var root in scene.GetRootGameObjects())
+                    foreach (var spawner in root.GetComponentsInChildren<NpcSpawner>(true))
+                    {
+                        var so = new SerializedObject(spawner);
+                        var roster = so.FindProperty("policePrefabs");
+                        roster.arraySize = policePrefabs.Length;
+                        for (int i = 0; i < policePrefabs.Length; i++)
+                            roster.GetArrayElementAtIndex(i).objectReferenceValue = policePrefabs[i];
                         changed |= so.ApplyModifiedPropertiesWithoutUndo();
                     }
                     if (changed) EditorSceneManager.SaveScene(scene);
@@ -117,7 +130,7 @@ namespace GoldenMile.EditorTools
 
             Bake(plan, kit, null, new BakeOptions
             {
-                scenePath = ScenePath, meshDir = GeneratedDir, npcs = NpcCount, squads = PatrolSquads, cars = CarCount,
+                scenePath = ScenePath, meshDir = GeneratedDir, npcs = NpcCount, squads = PatrolSquads, police = PoliceOfficers, cars = CarCount,
             });
             ReloadPrefabs();
             AddToBuildSettings(ScenePath, first: true);
@@ -127,7 +140,7 @@ namespace GoldenMile.EditorTools
         public struct BakeOptions
         {
             public string scenePath, meshDir;
-            public int npcs, squads, cars;
+            public int npcs, squads, police, cars;
         }
 
         /// <summary>A plan as a saved scene with everything in it: the town, the people in the bars, the camera and the NetworkManager.</summary>
@@ -330,6 +343,12 @@ namespace GoldenMile.EditorTools
             so.FindProperty("patrolPrefab").objectReferenceValue = GrandmaPatrolBuilder.Build();
             so.FindProperty("squadCount").intValue = options.squads;
             so.FindProperty("squadSize").intValue = PatrolSquadSize;
+            // The police: lone officers, each on a beat over the whole town.
+            GameObject[] policePrefabs = PoliceBuilder.Build();
+            var policeProp = so.FindProperty("policePrefabs");
+            policeProp.arraySize = policePrefabs.Length;
+            for (int i = 0; i < policePrefabs.Length; i++) policeProp.GetArrayElementAtIndex(i).objectReferenceValue = policePrefabs[i];
+            so.FindProperty("policeCount").intValue = options.police;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             // Items: the host spawns the pool cues and balls at their spawn points.

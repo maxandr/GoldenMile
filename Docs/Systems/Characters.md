@@ -119,8 +119,10 @@ Build Town Scene) reimports them.
 
 ## Townsfolk NPCs
 
-Six more Meshy models (Elder, Grandma, OfficerDonut, PoliceOfficer, Skater, Streetwise; list in
-`CharacterSetup.Townsfolk`) wander the town.
+Six more Meshy models wander the town: four townsfolk (Elder, Grandma, Skater, Streetwise; list in
+`CharacterSetup.Townsfolk`) and two police officers (OfficerDonut, PoliceOfficer; `CharacterSetup.Police`, see
+[Police](Gameplay.md#police)). `CharacterSetup.NpcModels` is both lists, so materials, import settings and the
+retargeting check cover every model. Bar patrons use Elder, Skater and Streetwise.
 [Art/Blender/rig_meshy_character.py](../../Art/Blender/rig_meshy_character.py) cleans
 ([mesh_cleanup.py](../../Art/Blender/mesh_cleanup.py)) and rigs a Meshy T-pose .blend automatically (`blender -b
 <meshy.blend> --python Art/Blender/rig_meshy_character.py -- <Name> [height_m] [hips_ratio]`: same 21 bones, joints
@@ -149,12 +151,15 @@ whichever finger bones the FBX contains, and the Mixamo clips (through X Bot) an
 [CharacterSetup](../../Assets/Editor/CharacterSetup.cs) rebuilds each character avatar's T-pose from the model on
 every import, so re-rigged bones are not retargeted against the old pose stored in the `.meta`.
 [NpcPrefabBuilder](../../Assets/Editor/NpcPrefabBuilder.cs) (GoldenMile > Build NPC Prefabs, also called by
-TownSceneBuilder) makes `Assets/Prefabs/Townsfolk/*.prefab`; they are server-authoritative:
+TownSceneBuilder) makes `Assets/Prefabs/Townsfolk/{Elder,Grandma,Skater,Streetwise}.prefab`; they are server-authoritative:
 [NpcSpawner](../../Assets/Scripts/Npc/NpcSpawner.cs) on the NetworkManager builds the NavMesh from the town
 colliders at runtime on the server and starts [TownsfolkDirector](../../Assets/Scripts/Npc/TownsfolkDirector.cs)
 (also on the NetworkManager; ADR
 [Docs/Decisions/0007-townsfolk-lifecycle.md](../Decisions/0007-townsfolk-lifecycle.md)),
 [NpcWander](../../Assets/Scripts/Npc/NpcWander.cs) drives a server-only `NavMeshAgent`.
+[PoliceBuilder](../../Assets/Editor/PoliceBuilder.cs) (GoldenMile > Build Police Prefabs, also called by
+TownSceneBuilder) makes `Assets/Prefabs/Police/{OfficerDonut,PoliceOfficer}.prefab` the same way, with
+[PolicePatrol](../../Assets/Scripts/Npc/PolicePatrol.cs) instead of `Townsperson` and `NpcAbduction`.
 
 They live round the players: the director keeps `perPlayer` (16) per player within 90 m (at most `maxTownsfolk`),
 lets new ones out of house doors 15-80 m from a player and silently drops whoever is over 130 m from every player

@@ -15,10 +15,9 @@ GameObject:
   - component: {fileID: 4651014955631393820}
   - component: {fileID: 7847151193411961410}
   - component: {fileID: 3118485342040448077}
-  - component: {fileID: 5100204881369967681}
+  - component: {fileID: 4172420380688513830}
   - component: {fileID: 6971878207203156968}
   - component: {fileID: 2756948352947242960}
-  - component: {fileID: 3795852252087626975}
   m_Layer: 0
   m_Name: OfficerDonut
   m_TagString: Untagged
@@ -236,11 +235,11 @@ MonoBehaviour:
   animator: {fileID: 517600355356061123}
   walkSpeed: 1
   animatorWalkSpeed: 2.5
-  pause: {x: 2, y: 8}
+  pause: {x: 1, y: 4}
   wanderRadius: 25
   staggerTime: 0.4
   maxStaggerSpeed: 2.5
---- !u!114 &5100204881369967681
+--- !u!114 &4172420380688513830
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -249,10 +248,11 @@ MonoBehaviour:
   m_GameObject: {fileID: 5834873886304964051}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6c468806fa2c70342a57a220763c29e8, type: 3}
+  m_Script: {fileID: 11500000, guid: 26aae99f71a88bc41bfe5ab7f9ae8010, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Npc.Townsperson
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Npc.PolicePatrol
   ShowTopMostFoldoutHeaderGroup: 1
+  wander: {fileID: 3118485342040448077}
 --- !u!114 &6971878207203156968
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -288,22 +288,6 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   wander: {fileID: 3118485342040448077}
   pushPerImpulse: 0.15
---- !u!114 &3795852252087626975
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5834873886304964051}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 28b0d1c00f24c3846acc91f5c962ad8b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Npc.NpcAbduction
-  ShowTopMostFoldoutHeaderGroup: 1
-  animator: {fileID: 517600355356061123}
-  spin: 50
-  gravity: 20
 --- !u!1001 &6216224700534460498
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -47,7 +47,7 @@ player to run up and save them.
   needs no avoidance and nothing can hit it.
 - A solo player cannot be saved by anyone: they can only avoid the light (run out of it, go
   indoors). Being taken costs them only the trip.
-- The patrol grannies, bartenders and patrons are not `IAbductable` and are never taken.
+- The patrol grannies, bartenders and patrons are not `IAbductable` and are never taken. (Later: the police officers are not townsfolk and are not taken either.)
 - `Player.prefab`, the townsfolk prefabs and `Mariner.controller` carry the saucer's parts;
   GoldenMile > Build UFO rebuilds them and puts the [UfoDirector](../../Assets/Scripts/Ufo/UfoDirector.cs) into the town scenes.
 
