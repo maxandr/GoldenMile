@@ -1,12 +1,13 @@
 using UnityEngine;
 
-namespace GoldenMile.Player
+namespace GoldenMile.Gameplay
 {
     /// <summary>
-    /// Sits next to the character's Animator (on the model, a child of the player) and, while
-    /// <see cref="Active"/>, moves the player root by the animation's root motion instead of
-    /// the model. Otherwise root motion is dropped (movement comes from the CharacterController).
-    /// Used while getting up after a knockdown, so the body ends standing on the root.
+    /// Sits next to a character's Animator (on the model, a child of the root) and, while
+    /// <see cref="Active"/>, moves the root by the animation's root motion instead of
+    /// the model. Otherwise root motion is dropped (movement comes from the CharacterController or
+    /// NavMeshAgent, or a remote copy's NetworkTransform).
+    /// Used while getting up after a knockdown (PlayerKnockdown, Hooligan), so the body ends standing on the root.
     /// </summary>
     [RequireComponent(typeof(Animator))]
     public class RootMotionRelay : MonoBehaviour

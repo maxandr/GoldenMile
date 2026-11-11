@@ -1,11 +1,30 @@
+using Unity.Netcode;
 using UnityEngine;
 
-namespace GoldenMile.Player
+namespace GoldenMile.Gameplay
 {
+    /// <summary>Ragdoll pose sent by whoever simulates it: hips world position, world rotation of each body.</summary>
+    public struct RagdollPose : INetworkSerializable
+    {
+        public Vector3 Hips;
+        public Quaternion[] Rotations;
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            serializer.SerializeValue(ref Hips);
+            int n = Rotations?.Length ?? 0;
+            serializer.SerializeValue(ref n);
+            if (serializer.IsReader) Rotations = new Quaternion[n];
+            for (int i = 0; i < n; i++) serializer.SerializeValue(ref Rotations[i]);
+        }
+    }
+
     /// <summary>
     /// Ragdoll of a humanoid character: the bodies (Rigidbody + Collider + CharacterJoint on the
     /// main bones, built by RagdollBuilder in the editor) and the local mechanics around them.
-    /// Knows nothing about networking or about why the character falls (that is PlayerKnockdown).
+    /// Shared by the player (PlayerKnockdown, owner simulates) and the hooligans (Hooligan, server
+    /// simulates). Knows nothing about networking (RagdollPose is only the wire format) or about
+    /// why the character falls.
     ///
     /// Three ways the bones are driven:
     ///   animated   Animator on, bodies kinematic, colliders off (the normal state);

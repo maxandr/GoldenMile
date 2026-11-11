@@ -36,6 +36,10 @@ namespace GoldenMile.EditorTools
         const string CueMesh = "PoolCue";
         const string BallMeshPrefix = "PoolBall_";
         const string EmptyCanMesh = "BeerCan_Crushed";
+        // The hooligans' club (Art/Blender/make_stick.py): grip at the origin, running along +Y.
+        const string StickPath = "Assets/Art/Items/Stick.fbx";
+        const string StickMaterialDir = "Assets/Art/Items/Materials";
+        public const string StickWorldPath = PrefabDir + "/Stick.prefab";
         public const string EmptyCanPath = DataDir + "/EmptyCan.asset";
         // Where the right fist holds the cue, from its butt (m).
         const float CueGripFromButt = 0.3f;
@@ -70,6 +74,10 @@ namespace GoldenMile.EditorTools
             if (sources.TryGetValue(EmptyCanMesh, out var can))
                 items.Add(BuildEmptyCan(can.mesh, can.mats));
             else Debug.LogWarning($"[GoldenMile] No {EmptyCanMesh} mesh in {TownModelPath} (Art/Blender/add_cans_recycler.py); no empty cans.");
+
+            // Last, so the ids of the items before it stay as they were. Not in the bars: hooligans drop it.
+            var stick = BuildStick();
+            if (stick != null) items.Add(stick);
 
             var db = AssetDatabase.LoadAssetAtPath<ItemDatabase>(DatabasePath);
             if (db == null) { db = ScriptableObject.CreateInstance<ItemDatabase>(); AssetDatabase.CreateAsset(db, DatabasePath); }
@@ -145,6 +153,96 @@ namespace GoldenMile.EditorTools
             so.FindProperty("buttOverhang").floatValue = 0.1f;
             so.ApplyModifiedPropertiesWithoutUndo();
             return item;
+        }
+
+        // ------------------------------------------------------------------ stick
+
+        /// <summary>
+        /// The hooligans' stick, from Stick.fbx (one mesh, grip in the middle of the tape at the origin, the
+        /// club along +Y): a one-handed melee item swung with the cue's clips. Null if the model is missing.
+        /// </summary>
+        static ItemData BuildStick()
+        {
+            var importer = AssetImporter.GetAtPath(StickPath) as ModelImporter;
+            if (importer == null)
+            {
+                Debug.LogWarning($"[GoldenMile] {StickPath} is missing (run Art/Blender/make_stick.py); no stick item.");
+                return null;
+            }
+            Directory.CreateDirectory(StickMaterialDir);
+            bool changed = false;
+            foreach (var (name, colour, smooth) in new[]
+                     {
+                         ("Stick_Wood", new Color(0.42f, 0.26f, 0.13f), 0.3f),
+                         ("Stick_WoodDark", new Color(0.20f, 0.11f, 0.05f), 0.3f),
+                         ("Stick_Tape", new Color(0.04f, 0.04f, 0.045f), 0.15f),
+                     })
+            {
+                var mat = SaveMaterial(StickMaterialDir, name, colour, smooth);
+                var id = new AssetImporter.SourceAssetIdentifier(typeof(Material), name);
+                if (importer.GetExternalObjectMap().TryGetValue(id, out var current) && current == mat) continue;
+                importer.AddRemap(id, mat);
+                changed = true;
+            }
+            if (importer.importAnimation || importer.animationType != ModelImporterAnimationType.None)
+            {
+                importer.importAnimation = false;
+                importer.animationType = ModelImporterAnimationType.None;
+                changed = true;
+            }
+            if (changed) importer.SaveAndReimport();
+
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(StickPath);
+            var mf = model != null ? model.GetComponentInChildren<MeshFilter>() : null;
+            var mr = mf != null ? mf.GetComponent<MeshRenderer>() : null;
+            if (mf == null || mf.sharedMesh == null || mr == null)
+            {
+                Debug.LogWarning($"[GoldenMile] {StickPath} has no mesh; no stick item.");
+                return null;
+            }
+            Mesh mesh = mf.sharedMesh;
+            Material[] mats = mr.sharedMaterials;
+            Vector3 centre = mesh.bounds.center;
+            float length = mesh.bounds.size.y;
+
+            var item = LoadOrCreate("Stick");
+            // World prefab: centred, the club along +Y.
+            var world = BuildWorld("Stick", item, mesh, mats, Quaternion.identity, -centre, 0.6f, root =>
+            {
+                var col = root.AddComponent<CapsuleCollider>();
+                col.direction = 1;
+                col.height = length;
+                col.radius = 0.025f;
+            }, range: 1.6f);
+            // In the hand: the grip at the origin, like the cue.
+            var held = BuildHeld("Stick", mesh, mats, Quaternion.identity, Vector3.zero);
+
+            SetItem(item, "Stick", new Color(0.45f, 0.28f, 0.14f), ItemUse.Melee, world, held,
+                CharacterSetup.SwingDuration, CharacterSetup.SwingImpactTime + SwingBlendIn, damage: 0.1f);
+            var so = new SerializedObject(item);
+            so.FindProperty("maxStack").intValue = 1;
+            so.FindProperty("reach").floatValue = 1.6f;
+            so.FindProperty("knockdownSpeed").floatValue = 3f;
+            so.FindProperty("twoHanded").boolValue = false;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(item);
+            return item;
+        }
+
+        static Material SaveMaterial(string dir, string name, Color colour, float smoothness)
+        {
+            string path = $"{dir}/{name}.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.SetColor("_BaseColor", colour);
+            mat.SetFloat("_Smoothness", smoothness);
+            mat.SetFloat("_Metallic", 0f);
+            EditorUtility.SetDirty(mat);
+            return mat;
         }
 
         // ------------------------------------------------------------------ balls

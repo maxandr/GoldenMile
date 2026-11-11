@@ -47,6 +47,11 @@ namespace GoldenMile.EditorTools
         /// same kind of model (Assets/Art/Characters/{name}/{name}.fbx, rig_meshy_character.py).
         /// </summary>
         public static readonly string[] Police = { "OfficerDonut", "PoliceOfficer" };
+        /// <summary>
+        /// Models of the street hooligans (HooliganBuilder, Hooligan): townsfolk models, which also stroll
+        /// the town as ordinary people; their gangs get their own prefabs.
+        /// </summary>
+        public static readonly string[] Hooligans = { "Skater", "Streetwise" };
         /// <summary>Every Meshy NPC model, whatever its role: imported, given its material and retarget-checked alike.</summary>
         public static IEnumerable<string> NpcModels => Townsfolk.Concat(Police);
         public static string TownsfolkModelPath(string name) => $"Assets/Art/Characters/{name}/{name}.fbx";
@@ -73,6 +78,9 @@ namespace GoldenMile.EditorTools
         public const float CaneStrikeFirst = 6f, CaneStrikeLast = 50f, CaneStrikeImpact = 26f, CaneStrikeSpeed = 1.3f;
         public static float CaneStrikeDuration => (CaneStrikeLast - CaneStrikeFirst) / ClipFrameRate / CaneStrikeSpeed;
         public static float CaneStrikeImpactTime => (CaneStrikeImpact - CaneStrikeFirst) / ClipFrameRate / CaneStrikeSpeed;
+        // Street hooligans (Hooligan, Hooligan.controller): the stick is swung with the player's cue clips
+        // (MeleeIdle to brandish it, MeleeHorizontal to strike); knocked out they fall as a ragdoll (Animator off) and get up with GetUpBack / GetUpFront.
+        public const string HooliganControllerPath = "Assets/Art/Characters/Hooligan/Hooligan.controller";
         public const float GrandmaWalkClipSpeed = 0.33f, WalkClipSpeed = 1.4f, RunClipSpeed = 2.75f;
 
         // Drunk walks, from slightly tipsy to barely standing (Mixamo "Drunk Walking" variants, In Place);
@@ -691,6 +699,114 @@ namespace GoldenMile.EditorTools
             var s2s = T(swing, shake, 0.25f);
             s2s.AddCondition(AnimatorConditionMode.IfNot, 0, "Swinging");
             s2s.AddCondition(AnimatorConditionMode.If, 0, "Alerted");
+            var s2e = T(swing, empty, 0.25f);
+            s2e.AddCondition(AnimatorConditionMode.IfNot, 0, "Swinging");
+            s2e.AddCondition(AnimatorConditionMode.IfNot, 0, "Alerted");
+
+            EditorUtility.SetDirty(ctrl);
+            AssetDatabase.SaveAssets();
+            return ctrl;
+        }
+
+        /// <summary>How long the hooligan's GetUpBack state takes (the clip at speed 1), for Hooligan.getUpBackDuration.</summary>
+        public static float HooliganGetUpBackDuration => LoadClip("GetUpBack") is { } clip ? clip.length : 2.2f;
+
+        /// <summary>How long the hooligan's GetUpFront state takes (the clip at speed 1), for Hooligan.getUpFrontDuration.</summary>
+        public static float HooliganGetUpFrontDuration => LoadClip("GetUpFront") is { } clip ? clip.length : 2.2f;
+
+        /// <summary>
+        /// Hooligan.controller (Hooligan). Parameters Speed (float, m/s), Alerted, Swinging, Down (bools only,
+        /// for NetworkAnimator). Base layer: Locomotion on Speed (Idle, Walk, Run at <paramref name="walkSpeed"/> and
+        /// <paramref name="runSpeed"/>, each retimed so the feet keep up with the ground at <paramref name="humanScale"/>);
+        /// GetUpBack / GetUpFront (played by name from Hooligan after the ragdoll, then back to Locomotion; the
+        /// Animator is off while he lies as a ragdoll). Layer "Stick" (upper body): Empty; Brandish (MeleeIdle) while Alerted; Swing
+        /// (MeleeHorizontal) while Swinging; Empty again whenever Down.
+        /// </summary>
+        public static AnimatorController BuildHooliganController(float humanScale, float walkSpeed, float runSpeed)
+        {
+            if (!AssetDatabase.IsValidFolder("Assets/Art/Characters/Hooligan"))
+                AssetDatabase.CreateFolder("Assets/Art/Characters", "Hooligan");
+            AnimationClip idle = LoadClip("Idle"), walk = LoadClip("Walk"), run = LoadClip("Run"), getUpBack = LoadClip("GetUpBack"),
+                getUpFront = LoadClip("GetUpFront"), brandish = LoadClip(MeleeIdleClip), swingClip = LoadClip(MeleeClip);
+            foreach (var (n, c) in new[] { ("Idle", idle), ("Walk", walk), ("Run", run), ("GetUpBack", getUpBack), ("GetUpFront", getUpFront), (MeleeIdleClip, brandish), (MeleeClip, swingClip) })
+                if (c == null) Debug.LogWarning($"[CharacterSetup] {AnimDir}/{n}.fbx is missing; the hooligans will lack it.");
+
+            var ctrl = ResetController(HooliganControllerPath);
+            ctrl.AddParameter("Speed", AnimatorControllerParameterType.Float);
+            ctrl.AddParameter("Alerted", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("Swinging", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("Down", AnimatorControllerParameterType.Bool);
+
+            float hs = Mathf.Max(0.1f, humanScale);
+            float Scale(float speed, float clipSpeed) => Mathf.Clamp(speed / (clipSpeed * hs), 0.3f, 3f);
+            var tree = new BlendTree { name = "Locomotion", blendType = BlendTreeType.Simple1D, blendParameter = "Speed", useAutomaticThresholds = false };
+            AssetDatabase.AddObjectToAsset(tree, ctrl);
+            if (idle) tree.AddChild(idle, 0f);
+            if (walk) tree.AddChild(walk, walkSpeed);
+            if (run) tree.AddChild(run, runSpeed);
+            var children = tree.children;
+            for (int i = 0; i < children.Length; i++)
+            {
+                if (children[i].motion == walk) children[i].timeScale = Scale(walkSpeed, WalkClipSpeed);
+                else if (children[i].motion == run) children[i].timeScale = Scale(runSpeed, RunClipSpeed);
+            }
+            tree.children = children;
+
+            AnimatorStateTransition T(AnimatorState from, AnimatorState to, float duration)
+            {
+                var t = from.AddTransition(to);
+                t.hasExitTime = false; t.hasFixedDuration = true; t.duration = duration;
+                return t;
+            }
+
+            var sm = ctrl.layers[0].stateMachine;
+            var locomotion = sm.AddState("Locomotion", new Vector3(300, 0));
+            locomotion.motion = tree;
+            sm.defaultState = locomotion;
+            // Only played by name (Hooligan.StartGetUp) after the ragdoll; the Down bool just empties the Stick layer.
+            foreach (var (stateName, clip, y) in new[] { ("GetUpBack", getUpBack, 120f), ("GetUpFront", getUpFront, 240f) })
+            {
+                var state = sm.AddState(stateName, new Vector3(300, y));
+                state.motion = clip;
+                var up = state.AddTransition(locomotion);
+                up.hasExitTime = true; up.exitTime = 0.92f; up.hasFixedDuration = true; up.duration = 0.25f;
+            }
+
+            ctrl.AddLayer("Stick");
+            var layers = ctrl.layers;
+            var layer = layers[layers.Length - 1];
+            layer.defaultWeight = 1f;
+            layer.blendingMode = AnimatorLayerBlendingMode.Override;
+            layer.avatarMask = UpperBodyMask();
+            ctrl.layers = layers;
+
+            var ssm = layer.stateMachine;
+            var empty = ssm.AddState("Empty", new Vector3(300, 0));
+            ssm.defaultState = empty;
+            var brandishState = ssm.AddState("Brandish", new Vector3(560, 0));
+            brandishState.motion = brandish;
+            var swing = ssm.AddState("Swing", new Vector3(560, 120));
+            swing.motion = swingClip;
+            swing.speed = SwingSpeed;
+
+            // Knocked out: the arms let go of the stick whatever they were doing.
+            var drop = ssm.AddAnyStateTransition(empty);
+            drop.hasExitTime = false; drop.hasFixedDuration = true; drop.duration = 0.15f;
+            drop.canTransitionToSelf = false;
+            drop.AddCondition(AnimatorConditionMode.If, 0, "Down");
+
+            var t1 = T(empty, swing, 0.08f);
+            t1.AddCondition(AnimatorConditionMode.If, 0, "Swinging");
+            t1.AddCondition(AnimatorConditionMode.IfNot, 0, "Down");
+            T(brandishState, swing, 0.08f).AddCondition(AnimatorConditionMode.If, 0, "Swinging");
+            var t2 = T(empty, brandishState, 0.2f);
+            t2.AddCondition(AnimatorConditionMode.If, 0, "Alerted");
+            t2.AddCondition(AnimatorConditionMode.IfNot, 0, "Down");
+            T(brandishState, empty, 0.3f).AddCondition(AnimatorConditionMode.IfNot, 0, "Alerted");
+            var s2b = T(swing, brandishState, 0.25f);
+            s2b.AddCondition(AnimatorConditionMode.IfNot, 0, "Swinging");
+            s2b.AddCondition(AnimatorConditionMode.If, 0, "Alerted");
+            s2b.AddCondition(AnimatorConditionMode.IfNot, 0, "Down");
             var s2e = T(swing, empty, 0.25f);
             s2e.AddCondition(AnimatorConditionMode.IfNot, 0, "Swinging");
             s2e.AddCondition(AnimatorConditionMode.IfNot, 0, "Alerted");

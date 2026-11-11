@@ -168,6 +168,48 @@ and [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs) (a shove). Serve
 townsfolk: the `NavMeshAgent` runs on the server, clients see `NetworkTransform`/`NetworkAnimator` in Server mode.
 The town map shows them as blue dots ([TownMap](../../Assets/Scripts/UI/TownMap.cs)).
 
+## Street hooligans
+
+Gangs of 1-4 hooligans (`Assets/Prefabs/Hooligans/Hooligan_{Skater,Streetwise}.prefab`, built by
+[HooliganBuilder](../../Assets/Editor/HooliganBuilder.cs), GoldenMile > Build Hooligan Prefabs; the Skater and
+Streetwise models with a wooden club from [Art/Blender/make_stick.py](../../Art/Blender/make_stick.py) under the
+right-hand grip) roam the sidewalks and pick on players.
+
+[HooliganDirector](../../Assets/Scripts/Npc/HooliganDirector.cs) (server, on the NetworkManager; started by
+[NpcSpawner](../../Assets/Scripts/Npc/NpcSpawner.cs) after the NavMesh is built) keeps `gangsPerPlayer` gangs per
+player, at most `maxGangs` (3 in Town, scaled in generated towns): a new gang appears 45-80 m from a player (and
+at least 45 m from every player), 30-90 s after the last one left. A gang whose members are all over 110 m from
+every player for 6 s, and that is not after anyone, is despawned.
+
+[Hooligan](../../Assets/Scripts/Npc/Hooligan.cs) (server, one per member) + [HooliganGang](../../Assets/Scripts/Npc/HooliganGang.cs)
+(shared server data; the leader is the first member standing): the leader walks to random spots, the others
+follow. Every ~2 s the leader looks at the players within 30 m in sight; each check picks one with a chance of
+3% sober up to 35% blind drunk. Then the leader whistles ([HooliganWhistle](../../Assets/Scripts/Npc/HooliganWhistle.cs):
+a 3D wolf whistle from a procedural AudioClip, played on every client over RPC), the target gets a HUD message,
+the gang raises its sticks for ~1.2 s and runs at them at 4.4 m/s (a sober player sprints 5.5 m/s and can get
+away; drunk ones are slower), anywhere on the NavMesh, surrounds them and swings (`Impact.Strike`, 0.06 health a
+blow, every 3rd knocks down, no blows while the target is down). After two knockdowns they stand round a moment and
+leave (cooldown 60-90 s); they give up at 35 m or after 60 s. Hitting any hooligan sets the whole gang on you.
+
+Health: 0.3 in `Hit.damage` units (three Stick blows, two cue blows). At zero a hooligan is knocked out: the
+replicated down flag hides the held stick and turns off his colliders on every client, the agent stops, the
+server drops a `Stick` item ([ItemPickup](../../Assets/Scripts/Items/ItemPickup.cs), the only source of sticks;
+Melee, damage 0.1) and he falls as a [Ragdoll](../../Assets/Scripts/Gameplay/Ragdoll.cs) (Animator off), thrown
+along the blow. The server simulates the ragdoll and keeps the root under the hips (NetworkTransform, map dot and
+the director's distances follow the body); clients pose it from `PoseRpc` (unreliable, ~15 Hz while it moves and
+for 3 s after the fall, then once a second, which also serves late joiners; smoothed in `LateUpdate`, the first
+pose snaps). After 60 s the server gets him up as `PlayerKnockdown` does: `GetUpBack` or `GetUpFront` by how he
+lies, root aligned to the lying hips/head, `NetworkTransform.Teleport`, 0.3 s blend from the ragdoll pose, and a
+reliable `GetUpRpc` makes the clients play the same clip; meanwhile the server moves the root by the clip's root motion
+([RootMotionRelay](../../Assets/Scripts/Gameplay/RootMotionRelay.cs)), so the body ends standing on it. After the clip: health full, colliders on, agent
+warped back onto the NavMesh, and he walks to the sidewalk and his gang.
+
+`Hooligan.controller` (`CharacterSetup.BuildHooliganController`): Locomotion on `Speed` (m/s); states `GetUpBack` /
+`GetUpFront` (played by name after the ragdoll, then Locomotion); bool `Down` only empties the upper-body layer;
+upper-body layer `Stick`: `MeleeIdle` while `Alerted`,
+`MeleeHorizontal` while `Swinging`. Not townsfolk (no [Townsperson](../../Assets/Scripts/Npc/Townsperson.cs)) and
+not abducted (no [NpcAbduction](../../Assets/Scripts/Npc/NpcAbduction.cs)). The town map shows them as purple dots, grey while knocked out ([TownMap](../../Assets/Scripts/UI/TownMap.cs)).
+
 ## Cars
 
 Meshy car models (list in `VehicleSetup.Vehicles`; first: `RoadTripCar`) are prepared with
@@ -205,7 +247,7 @@ Cars knock the player down (Player sees them only through the
 [CarDriver](../../Assets/Scripts/Vehicles/CarDriver.cs) implements; Player must not reference Vehicles):
 [PlayerKnockdown](../../Assets/Scripts/Player/PlayerKnockdown.cs) (ragdoll built by
 [Assets/Editor/RagdollBuilder.cs](../../Assets/Editor/RagdollBuilder.cs), run by
-[Ragdoll](../../Assets/Scripts/Player/Ragdoll.cs); the owner simulates it, the others get the pose over RPC), then
+[Ragdoll](../../Assets/Scripts/Gameplay/Ragdoll.cs); the owner simulates it, the others get the pose over RPC), then
 a get-up animation (`GetUpBack`/`GetUpFront`) blended from the ragdoll pose.
 [PlayerVitals](../../Assets/Scripts/Player/PlayerVitals.cs) holds health, intoxication and bladder (0..1,
 server-authoritative NetworkVariables; server API `Damage`/`Drink`/`Relieve`, car hits are reported by the owner);

@@ -332,20 +332,4 @@ namespace GoldenMile.Player
             phase = Phase.Standing;
         }
     }
-
-    /// <summary>Ragdoll pose sent by the owner: hips world position, world rotation of each body.</summary>
-    public struct RagdollPose : INetworkSerializable
-    {
-        public Vector3 Hips;
-        public Quaternion[] Rotations;
-
-        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
-        {
-            serializer.SerializeValue(ref Hips);
-            int n = Rotations?.Length ?? 0;
-            serializer.SerializeValue(ref n);
-            if (serializer.IsReader) Rotations = new Quaternion[n];
-            for (int i = 0; i < n; i++) serializer.SerializeValue(ref Rotations[i]);
-        }
-    }
 }

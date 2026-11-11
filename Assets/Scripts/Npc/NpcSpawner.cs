@@ -74,6 +74,8 @@ namespace GoldenMile.Npc
             TownPlan plan = town.GetComponent<TownLayout>().Plan;
             // The townsfolk come and go round the players.
             if (TryGetComponent(out TownsfolkDirector townsfolk)) townsfolk.Begin(plan, origin);
+            // Hooligan gangs roam the sidewalks round the players too.
+            if (TryGetComponent(out HooliganDirector hooligans)) hooligans.Begin(origin);
 
             // The patrol's spots are picked over the whole town, not around the players' start.
             Vector3 middle = plan.bounds.center;

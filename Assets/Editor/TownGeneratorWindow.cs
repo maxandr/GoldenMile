@@ -118,6 +118,7 @@ namespace GoldenMile.EditorTools
                 squads = Mathf.CeilToInt(TownSceneBuilder.PatrolSquads * share),
                 police = Mathf.CeilToInt(TownSceneBuilder.PoliceOfficers * share),
                 cars = Mathf.CeilToInt(TownSceneBuilder.CarCount * share),
+                hooliganGangs = Mathf.Max(1, Mathf.CeilToInt(TownSceneBuilder.HooliganGangs * share)),
             });
             TownSceneBuilder.AddToBuildSettings(ScenePath, first: false);
             return WalkBars(root.transform, plan);

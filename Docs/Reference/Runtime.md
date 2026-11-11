@@ -29,9 +29,7 @@ Details: [Docs/Architecture.md](../Architecture.md) (Player), [Docs/Systems/Game
 | [PlayerInventory](../../Assets/Scripts/Player/PlayerInventory.cs) | NetworkBehaviour | server | 5 slots (NetworkList of ids) + owner-written selected slot; melee/throw RPCs; implements [IItemHolder](../../Assets/Scripts/Items/IItemHolder.cs) |
 | [PlayerInteractor](../../Assets/Scripts/Player/PlayerInteractor.cs) | NetworkBehaviour | server | Owner focuses an [Interactable](../../Assets/Scripts/Gameplay/Interactable.cs), E sends `InteractRpc`, server re-checks range and `CanInteract` |
 | [PlayerHits](../../Assets/Scripts/Player/PlayerHits.cs) | NetworkBehaviour | server | The player as [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs): server takes health; a knockdown goes to the owner |
-| [PlayerKnockdown](../../Assets/Scripts/Player/PlayerKnockdown.cs) | NetworkBehaviour | owner | Ragdoll knockdown by [IKnockdownSource](../../Assets/Scripts/Gameplay/IKnockdownSource.cs), get-up, pose RPCs to others; also struct `RagdollPose` |
-| [Ragdoll](../../Assets/Scripts/Player/Ragdoll.cs) | MonoBehaviour | every client | Animated / simulated / posed bones; blends back to animation; built by [RagdollBuilder](../../Assets/Editor/RagdollBuilder.cs) |
-| [RootMotionRelay](../../Assets/Scripts/Player/RootMotionRelay.cs) | MonoBehaviour | owner | On the model: applies get-up root motion to the player root while `Active` |
+| [PlayerKnockdown](../../Assets/Scripts/Player/PlayerKnockdown.cs) | NetworkBehaviour | owner | Ragdoll knockdown by [IKnockdownSource](../../Assets/Scripts/Gameplay/IKnockdownSource.cs), get-up, pose RPCs to others ([Ragdoll](../../Assets/Scripts/Gameplay/Ragdoll.cs), `RagdollPose`) |
 | [GetUpState](../../Assets/Scripts/Player/GetUpState.cs) | StateMachineBehaviour | owner | On GetUpBack/GetUpFront states: tells [PlayerKnockdown](../../Assets/Scripts/Player/PlayerKnockdown.cs) when getting up starts and ends |
 | [PlayerDrinking](../../Assets/Scripts/Player/PlayerDrinking.cs) | NetworkBehaviour | server | Server hands over a [DrinkData](../../Assets/Scripts/Drinks/DrinkData.cs); owner plays the Drink layer; server applies it at the end; implements [IDrinker](../../Assets/Scripts/Drinks/IDrinker.cs) |
 | [PlayerDrunkenness](../../Assets/Scripts/Player/PlayerDrunkenness.cs) | MonoBehaviour | owner | Rounds intoxication to a drunk level, sets Animator `Drunk` and slows the player |
@@ -50,6 +48,8 @@ Details: [Docs/Systems/Gameplay.md](../Systems/Gameplay.md).
 |---|---|---|---|
 | [Interactable](../../Assets/Scripts/Gameplay/Interactable.cs) | NetworkBehaviour | server | Abstract base of everything usable with E: `Prompt`, `Range`, `CanInteract`, `Interact`; registry `All` |
 | [IKnockdownSource](../../Assets/Scripts/Gameplay/IKnockdownSource.cs) | interface | owner | A hazard that knocks players down by `Velocity` (implemented by [CarDriver](../../Assets/Scripts/Vehicles/CarDriver.cs)) |
+| [Ragdoll](../../Assets/Scripts/Gameplay/Ragdoll.cs) | MonoBehaviour | every client | Animated / simulated / posed bones; blends back to animation; built by [RagdollBuilder](../../Assets/Editor/RagdollBuilder.cs); used by [PlayerKnockdown](../../Assets/Scripts/Player/PlayerKnockdown.cs) (owner simulates) and [Hooligan](../../Assets/Scripts/Npc/Hooligan.cs) (server simulates); the wire struct `RagdollPose` is in the same file |
+| [RootMotionRelay](../../Assets/Scripts/Gameplay/RootMotionRelay.cs) | MonoBehaviour | owner (player), server (hooligan) | On the model: applies get-up root motion to the character root while `Active` (PlayerKnockdown, Hooligan) |
 | [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) | interface | server | Something that can be struck; also struct `Hit` (damage, knockdown, point, impulse, attacker) |
 | [Impact](../../Assets/Scripts/Gameplay/Impact.cs) | static | server | `Impact.Strike`: the one call for every blow; applies the `Hit` and triggers [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs) |
 | [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs) | NetworkBehaviour | every client | Server decides the blow; every client plays the spring flinch on the nearest humanoid bone |
@@ -104,7 +104,7 @@ Details: [Docs/Architecture.md](../Architecture.md) (Townsfolk NPCs, patrol, pol
 
 | File | Kind | Authority | Role |
 |---|---|---|---|
-| [NpcSpawner](../../Assets/Scripts/Npc/NpcSpawner.cs) | MonoBehaviour | server | On the NetworkManager: builds the NavMesh, starts [TownsfolkDirector](../../Assets/Scripts/Npc/TownsfolkDirector.cs), spawns patrol squads, then `policeCount` police officers (`policePrefabs`, once per session) |
+| [NpcSpawner](../../Assets/Scripts/Npc/NpcSpawner.cs) | MonoBehaviour | server | On the NetworkManager: builds the NavMesh, starts [TownsfolkDirector](../../Assets/Scripts/Npc/TownsfolkDirector.cs), spawns patrol squads, then `policeCount` police officers (`policePrefabs`, once per session), then starts [HooliganDirector](../../Assets/Scripts/Npc/HooliganDirector.cs) |
 | [TownsfolkDirector](../../Assets/Scripts/Npc/TownsfolkDirector.cs) | MonoBehaviour | server | Keeps ~16 townsfolk round each player; spawns out of doors, culls far ones |
 | [Townsperson](../../Assets/Scripts/Npc/Townsperson.cs) | NetworkBehaviour | server | One townsperson's errands and door phases (`Doorway` replicated) |
 | [NpcWander](../../Assets/Scripts/Npc/NpcWander.cs) | NetworkBehaviour | server | Runs the NavMeshAgent on the server, `Directed` mode, `WalkTo`, `Stagger`; drives Animator Speed |
@@ -116,6 +116,10 @@ Details: [Docs/Architecture.md](../Architecture.md) (Townsfolk NPCs, patrol, pol
 | [PolicePatrol](../../Assets/Scripts/Npc/PolicePatrol.cs) | NetworkBehaviour | server | Police officer role marker over `NpcWander` (free wander, `Assign(beatCentre, beatRadius)` before Spawn); not a Townsperson, no NpcAbduction |
 | [PatrolSquad](../../Assets/Scripts/Npc/PatrolSquad.cs) | plain class | server | Shared state of a granny squad (leader, target, blows landed) |
 | [CaneGrip](../../Assets/Scripts/Npc/CaneGrip.cs) | MonoBehaviour | every client | Visual only: how a patrol granny holds and swings her cane |
+| [Hooligan](../../Assets/Scripts/Npc/Hooligan.cs) | NetworkBehaviour | server (down flag replicated) | Street hooligan: roam, whistle, chase and beat a player with a stick; health, knocked out 60 s as a server-simulated [Ragdoll](../../Assets/Scripts/Gameplay/Ragdoll.cs) (`PoseRpc` to clients, `GetUpRpc` at get-up), then gets up; [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) |
+| [HooliganGang](../../Assets/Scripts/Npc/HooliganGang.cs) | plain class | server | Shared state of a gang of 1-4 hooligans (leader = first standing, target, blows, knockdowns, cooldown) |
+| [HooliganDirector](../../Assets/Scripts/Npc/HooliganDirector.cs) | MonoBehaviour | server | On the NetworkManager: spawns gangs 45-80 m from the players, despawns those left far behind |
+| [HooliganWhistle](../../Assets/Scripts/Npc/HooliganWhistle.cs) | MonoBehaviour | every client | 3D wolf whistle from a procedural AudioClip, played by `Hooligan` over RPC |
 | [TownEntrances](../../Assets/Scripts/Npc/TownEntrances.cs) | static | server | The town's doors (houses, bars, hospital, prison) reachable on the NavMesh; also `Entrance`, enum `EntranceKind` |
 | [TownNavMesh](../../Assets/Scripts/Npc/TownNavMesh.cs) | static | server | Builds the town NavMesh from colliders and marks sidewalks/zebras as [Pedestrians](../../Assets/Scripts/Npc/Pedestrians.cs) area |
 | [Pedestrians](../../Assets/Scripts/Npc/Pedestrians.cs) | static | — | The `Sidewalk` NavMesh area index and mask |
@@ -207,7 +211,7 @@ opened.
 [ThirdPersonPlayer](../../Assets/Scripts/Player/ThirdPersonPlayer.cs) (off; owner enables),
 [PlayerVitals](../../Assets/Scripts/Player/PlayerVitals.cs),
 [PlayerDrunkenness](../../Assets/Scripts/Player/PlayerDrunkenness.cs) (off; owner enables),
-[PlayerNetwork](../../Assets/Scripts/Player/PlayerNetwork.cs), [Ragdoll](../../Assets/Scripts/Player/Ragdoll.cs)
+[PlayerNetwork](../../Assets/Scripts/Player/PlayerNetwork.cs), [Ragdoll](../../Assets/Scripts/Gameplay/Ragdoll.cs)
 (+ bodies/joints from [RagdollBuilder](../../Assets/Editor/RagdollBuilder.cs)),
 [PlayerKnockdown](../../Assets/Scripts/Player/PlayerKnockdown.cs),
 [PlayerDrinking](../../Assets/Scripts/Player/PlayerDrinking.cs),
@@ -219,7 +223,7 @@ opened.
 [PlayerPersistence](../../Assets/Scripts/Player/PlayerPersistence.cs),
 [PlayerInteractor](../../Assets/Scripts/Player/PlayerInteractor.cs),
 [PlayerAbduction](../../Assets/Scripts/Player/PlayerAbduction.cs). On the model child (Animator):
-[RootMotionRelay](../../Assets/Scripts/Player/RootMotionRelay.cs),
+[RootMotionRelay](../../Assets/Scripts/Gameplay/RootMotionRelay.cs),
 [DrinkHandIK](../../Assets/Scripts/Player/DrinkHandIK.cs), hand grips and the hidden `HeldMug`.
 
 **In-scene networked objects** placed by the scene builder: [Bartender](../../Assets/Scripts/Drinks/Bartender.cs)
@@ -237,7 +241,7 @@ opened.
 ([NpcWander](../../Assets/Scripts/Npc/NpcWander.cs), [PolicePatrol](../../Assets/Scripts/Npc/PolicePatrol.cs),
 [NpcHits](../../Assets/Scripts/Npc/NpcHits.cs), [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs), from
 [PoliceBuilder](../../Assets/Editor/PoliceBuilder.cs)), `PatrolGrandma`
-([GrandmaPatrol](../../Assets/Scripts/Npc/GrandmaPatrol.cs), [CaneGrip](../../Assets/Scripts/Npc/CaneGrip.cs)),
+([GrandmaPatrol](../../Assets/Scripts/Npc/GrandmaPatrol.cs), [CaneGrip](../../Assets/Scripts/Npc/CaneGrip.cs)), hooligans `Hooligan_{Skater,Streetwise}` ([Hooligan](../../Assets/Scripts/Npc/Hooligan.cs), [HooliganWhistle](../../Assets/Scripts/Npc/HooliganWhistle.cs), [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs), [Ragdoll](../../Assets/Scripts/Gameplay/Ragdoll.cs), from [HooliganBuilder](../../Assets/Editor/HooliganBuilder.cs)),
 cars ([CarDriver](../../Assets/Scripts/Vehicles/CarDriver.cs),
 [CarWheels](../../Assets/Scripts/Vehicles/CarWheels.cs)), `Saucer`
 ([UfoSaucer](../../Assets/Scripts/Ufo/UfoSaucer.cs), [UfoVisuals](../../Assets/Scripts/Ufo/UfoVisuals.cs),

@@ -90321,6 +90321,7 @@ GameObject:
   - component: {fileID: 2061822663}
   - component: {fileID: 2061822662}
   - component: {fileID: 2061822661}
+  - component: {fileID: 2061822674}
   m_Layer: 0
   m_Name: NetworkManager
   m_TagString: Untagged
@@ -90587,6 +90588,29 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2061822674
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2061822660}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 721ba69b1e386e04480abca624ab670e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Npc.HooliganDirector
+  hooliganPrefabs:
+  - {fileID: 5726113833643866791, guid: 627b83332fab3a14d8ad459f17ada96d, type: 3}
+  - {fileID: 6048494506371209330, guid: 9b2e309abd106dc40afa781bebb1a609, type: 3}
+  gangsPerPlayer: 1
+  maxGangs: 3
+  gangSize: {x: 1, y: 4}
+  spawnDistance: {x: 45, y: 80}
+  despawnDistance: 110
+  despawnAfter: 6
+  respawnDelay: {x: 30, y: 90}
+  wanderRadius: 60
 --- !u!1 &2067817322
 GameObject:
   m_ObjectHideFlags: 0

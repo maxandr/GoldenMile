@@ -154,6 +154,7 @@ namespace GoldenMile.UI
             foreach (var n in FindObjectsByType<Townsperson>()) if (n.IsSpawned) npcs.Add((n.transform, new Color(1f, 0.85f, 0.2f), 7f));
             foreach (var n in FindObjectsByType<GrandmaPatrol>()) if (n.IsSpawned) npcs.Add((n.transform, new Color(1f, 0.25f, 0.25f), 9f));
             foreach (var n in FindObjectsByType<PolicePatrol>()) if (n.IsSpawned) npcs.Add((n.transform, new Color(0.3f, 0.55f, 1f), 8f));
+            foreach (var n in FindObjectsByType<Hooligan>()) if (n.IsSpawned) npcs.Add((n.transform, n.IsDown ? new Color(0.55f, 0.55f, 0.55f) : new Color(0.75f, 0.3f, 1f), 8f));
             foreach (var n in FindObjectsByType<BarPatron>()) if (n.IsSpawned) npcs.Add((n.transform, new Color(1f, 0.55f, 0.15f), 5f));
             foreach (var n in FindObjectsByType<Bartender>()) if (n.IsSpawned) npcs.Add((n.transform, new Color(0.3f, 0.9f, 0.4f), 7f));
         }

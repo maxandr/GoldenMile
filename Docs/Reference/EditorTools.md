@@ -16,6 +16,7 @@ item, never edit by hand.
 | Build Player Prefab | [PlayerPrefabBuilder](../../Assets/Editor/PlayerPrefabBuilder.cs) | [Assets/Prefabs/Player.prefab](../../Assets/Prefabs/Player.prefab) (networked Mariner with all Player components, ragdoll, held mug and grips) |
 | Build NPC Prefabs | [NpcPrefabBuilder](../../Assets/Editor/NpcPrefabBuilder.cs) | `Assets/Prefabs/Townsfolk/{Elder,Grandma,Skater,Streetwise}.prefab` + entries in `DefaultNetworkPrefabs.asset` |
 | Build Police Prefabs | [PoliceBuilder](../../Assets/Editor/PoliceBuilder.cs) | `Assets/Prefabs/Police/{OfficerDonut,PoliceOfficer}.prefab` (+ `DefaultNetworkPrefabs.asset`); moves the old copies from `Prefabs/Townsfolk` keeping their GUIDs |
+| Build Hooligan Prefabs | [HooliganBuilder](../../Assets/Editor/HooliganBuilder.cs) | `Assets/Prefabs/Hooligans/Hooligan_{Skater,Streetwise}.prefab` (+ `DefaultNetworkPrefabs.asset`), `Assets/Art/Characters/Hooligan/Hooligan.controller` (ragdoll from [RagdollBuilder](../../Assets/Editor/RagdollBuilder.cs), stick in the right hand grip, [Stick](../../Assets/Art/Items/Stick.fbx) item from Build Item Prefabs) |
 | Build Patrol Grandma | [GrandmaPatrolBuilder](../../Assets/Editor/GrandmaPatrolBuilder.cs) | [Assets/Prefabs/Townsfolk/PatrolGrandma.prefab](../../Assets/Prefabs/Townsfolk/PatrolGrandma.prefab) (cane, badge, armband), `PatrolGrandma.controller`, [Assets/Art/Characters/Grandma/PatrolKit/NoAlcohol_Emblem.png](../../Assets/Art/Characters/Grandma/PatrolKit/NoAlcohol_Emblem.png) |
 | Build Patron Prefabs | [PatronBuilder](../../Assets/Editor/PatronBuilder.cs) | `Assets/Prefabs/Patrons/Patron_{Elder,Skater,Streetwise}.prefab` (seated bar customers); deletes `Patron_*` prefabs of other models and their network prefab entries |
 | Build Item Prefabs | [ItemPrefabBuilder](../../Assets/Editor/ItemPrefabBuilder.cs) | `Assets/Data/Items/*.asset` (ItemData + `ItemDatabase.asset`), `Assets/Prefabs/Items/*.prefab` (world), `Assets/Prefabs/Items/Held/*.prefab`; network prefab list |
@@ -42,7 +43,7 @@ Also a menu item, but defined through a constant and so not in the table: Golden
 - **Town model or palette changed** (after [Art/Blender/export_town_fbx.py](../../Art/Blender/export_town_fbx.py)): Build Town Scene alone is enough: it calls Build Town Kit first, then the item, drink, patron, recycler, bin, darts, player, NPC, police, patrol and vehicle builders, then Reload Prefabs. Run Reload Prefabs by hand only after running Build Town Kit (or another builder that touches town materials) on its own.
 - **Town kit only** (no new scene wanted): Build Town Kit → Reload Prefabs. Then Build Town Scene (and Town Generator for `GeneratedTown`) to make the scenes pick up the new modules.
 - **Wall kit changed** ([make_wall_kit.py](../../Art/Blender/make_wall_kit.py)): Build Wall Kit → Town Generator / Build Wall Sandbox. `Town.unity` does not use the wall kit.
-- **New or changed character**: Setup Character Material → Build Character Animator (and Patron/Bartender Animator if the clips changed) → Check Character Retargeting → Build Player Prefab / Build NPC Prefabs / Build Police Prefabs / Build Patrol Grandma / Build Patron Prefabs → Refresh Town NPC Rosters (cheaper than a full scene rebuild) or Build Town Scene.
+- **New or changed character**: Setup Character Material → Build Character Animator (and Patron/Bartender Animator if the clips changed) → Check Character Retargeting → Build Player Prefab / Build NPC Prefabs / Build Police Prefabs / Build Hooligan Prefabs / Build Patrol Grandma / Build Patron Prefabs → Refresh Town NPC Rosters (cheaper than a full scene rebuild) or Build Town Scene.
 - **Network prefab or item/drink data changed**: the single builder, then Build Town Scene if scenes must see it (in-scene placed networked objects are hashed by the scene builder). `DefaultNetworkPrefabs.asset` is edited by the prefab builders themselves.
 - **Saucer**: Build UFO (it also patches the animators and adds [UfoDirector](../../Assets/Scripts/Ufo/UfoDirector.cs) to town scenes; rerun Build Player Prefab / Build NPC Prefabs after it if their components went missing).
 - Not obvious: no strict order is enforced between the small builders; the scene builder is the only place where the whole sequence is guaranteed, so when unsure run Build Town Scene.
@@ -58,6 +59,7 @@ Also a menu item, but defined through a constant and so not in the table: Golden
 | [PlayerPrefabBuilder](../../Assets/Editor/PlayerPrefabBuilder.cs) | Builds `Player.prefab` |
 | [NpcPrefabBuilder](../../Assets/Editor/NpcPrefabBuilder.cs) | Townsfolk prefabs; `AddNetworkedBody` shared by the patrol granny and police builders |
 | [PoliceBuilder](../../Assets/Editor/PoliceBuilder.cs) | Police prefabs (`PolicePatrol` instead of `Townsperson`/`NpcAbduction`), their migration from `Prefabs/Townsfolk` |
+| [HooliganBuilder](../../Assets/Editor/HooliganBuilder.cs) | Hooligan prefabs (`Hooligan`, `HooliganWhistle`, stick in the hand) and `AddDirector` (`HooliganDirector` on the scene's NetworkManager; called by the scene builder and Refresh Town NPC Rosters) |
 | [GrandmaPatrolBuilder](../../Assets/Editor/GrandmaPatrolBuilder.cs) | Patrol granny prefab and her kit |
 | [PatronBuilder](../../Assets/Editor/PatronBuilder.cs) | Patron prefabs and seating them in a bar (seeded) |
 | [ItemPrefabBuilder](../../Assets/Editor/ItemPrefabBuilder.cs) | Item data, world/held prefabs, `AddSpawnPoints` for bars |
@@ -71,7 +73,7 @@ Also a menu item, but defined through a constant and so not in the table: Golden
 | [CharacterSetup](../../Assets/Editor/CharacterSetup.cs) | Character/animation import settings, materials, all Animator controllers, the `Townsfolk`, `Police` and `NpcModels` (both) lists and clip paths |
 | [RetargetCheck](../../Assets/Editor/RetargetCheck.cs) | Check Character Retargeting |
 | [ProjectMapCheck](../../Assets/Editor/ProjectMapCheck.cs) | Check Project Map: validates the documentation graph, file/section links and catalog coverage |
-| [RagdollBuilder](../../Assets/Editor/RagdollBuilder.cs) | Adds the humanoid ragdoll (11 bodies + joints) to a model; used by the player builder |
+| [RagdollBuilder](../../Assets/Editor/RagdollBuilder.cs) | Adds the humanoid ragdoll (11 bodies + joints) to a model; used by the player and hooligan builders |
 | [BarFrame](../../Assets/Editor/BarFrame.cs) | Helper: a renderer's box in a bar's own axes (bars stand at any angle in generated towns) |
 | [EditorInternals](../../Assets/Editor/Tools/EditorInternals.cs) | Reflection helpers into Unity's internal editor objects (previews, timelines) for the tools below |
 | [AltDragDuplicate](../../Assets/Editor/Tools/AltDragDuplicate.cs) | Tool: Alt-drag in Scene view duplicates the selection (Unreal style) |

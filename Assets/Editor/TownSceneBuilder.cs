@@ -46,6 +46,8 @@ namespace GoldenMile.EditorTools
         public const int PatrolSquads = 6, PatrolSquadSize = 4;
         /// <summary>Police officers (PolicePatrol), each walking a beat alone.</summary>
         public const int PoliceOfficers = 6;
+        /// <summary>Most hooligan gangs (HooliganDirector) out at once.</summary>
+        public const int HooliganGangs = 3;
         public const int CarCount = 28;
         public static TownPlanSettings Settings => new() { avenues = 6, segments = 4, lotsPerRow = 5, bars = 16 };
 
@@ -63,7 +65,8 @@ namespace GoldenMile.EditorTools
 
             GameObject[] prefabs = NpcPrefabBuilder.Build();
             GameObject[] policePrefabs = PoliceBuilder.Build();
-            var active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            GameObject[] hooliganPrefabs = HooliganBuilder.Build();
+            var active =UnityEngine.SceneManagement.SceneManager.GetActiveScene();
             foreach (string guid in AssetDatabase.FindAssets("t:Scene", new[] { "Assets/Scenes" }))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
@@ -82,6 +85,8 @@ namespace GoldenMile.EditorTools
                         for (int i = 0; i < prefabs.Length; i++)
                             roster.GetArrayElementAtIndex(i).objectReferenceValue = prefabs[i];
                         changed |= so.ApplyModifiedPropertiesWithoutUndo();
+                        // The hooligan gangs live on the same NetworkManager.
+                        changed |= HooliganBuilder.AddDirector(director.gameObject, hooliganPrefabs);
                     }
                     foreach (var root in scene.GetRootGameObjects())
                     foreach (var spawner in root.GetComponentsInChildren<NpcSpawner>(true))
@@ -130,7 +135,7 @@ namespace GoldenMile.EditorTools
 
             Bake(plan, kit, null, new BakeOptions
             {
-                scenePath = ScenePath, meshDir = GeneratedDir, npcs = NpcCount, squads = PatrolSquads, police = PoliceOfficers, cars = CarCount,
+                scenePath = ScenePath, meshDir = GeneratedDir, npcs = NpcCount, squads = PatrolSquads, police = PoliceOfficers, cars = CarCount, hooliganGangs = HooliganGangs,
             });
             ReloadPrefabs();
             AddToBuildSettings(ScenePath, first: true);
@@ -140,7 +145,7 @@ namespace GoldenMile.EditorTools
         public struct BakeOptions
         {
             public string scenePath, meshDir;
-            public int npcs, squads, police, cars;
+            public int npcs, squads, police, cars, hooliganGangs;
         }
 
         /// <summary>A plan as a saved scene with everything in it: the town, the people in the bars, the camera and the NetworkManager.</summary>
@@ -350,6 +355,9 @@ namespace GoldenMile.EditorTools
             for (int i = 0; i < policePrefabs.Length; i++) policeProp.GetArrayElementAtIndex(i).objectReferenceValue = policePrefabs[i];
             so.FindProperty("policeCount").intValue = options.police;
             so.ApplyModifiedPropertiesWithoutUndo();
+
+            // Street hooligans: gangs roam the sidewalks and pick on players (HooliganDirector).
+            HooliganBuilder.AddDirector(netGo, HooliganBuilder.Build(), options.hooliganGangs > 0 ? options.hooliganGangs : HooliganGangs);
 
             // Items: the host spawns the pool cues and balls at their spawn points.
             netGo.AddComponent<GoldenMile.Items.ItemSpawner>();

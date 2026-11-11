@@ -29,6 +29,7 @@ File > Export breaks it); every downloaded/generated model goes through
 | [make_tree](../../Art/Blender/make_tree.py) | Standalone tree and lit preview |
 | [make_wall_kit](../../Art/Blender/make_wall_kit.py) | Wall sections for [SplineWall](../../Assets/Scripts/Town/Walls/SplineWall.cs); writes [Assets/Art/Town/WallKit/WallKit.fbx](../../Assets/Art/Town/WallKit/WallKit.fbx) |
 | [make_cane](../../Art/Blender/make_cane.py) | Patrol granny's cane → [Assets/Art/Characters/Grandma/Cane.fbx](../../Assets/Art/Characters/Grandma/Cane.fbx) |
+| [make_stick](../../Art/Blender/make_stick.py) | Street hooligans' wooden club (held item and pickup) → [Assets/Art/Items/Stick.fbx](../../Assets/Art/Items/Stick.fbx) |
 | [rig_meshy_character](../../Art/Blender/rig_meshy_character.py) | Cleans and rigs a Meshy character (21 humanoid bones, fingers, weights) |
 | [add_fingers](../../Art/Blender/add_fingers.py) | Finger bones measured from the mesh, splits Hand weights |
 | [align_feet](../../Art/Blender/align_feet.py) | Aligns Foot/Toes bones with the real feet, re-splits weights |

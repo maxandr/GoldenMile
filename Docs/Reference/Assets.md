@@ -16,12 +16,13 @@
 | Path | Contents | Made by |
 |---|---|---|
 | [Town/](../../Assets/Prefabs/Town/) | Town modules (Bar, IrishBar, House_*, EndBlock_*, Hospital, Prison, StreetLamp, Tree, Hydrant), `TownKit.asset`, `WallKit.asset` | Build Town Kit; Build Wall Kit |
-| [Items/](../../Assets/Prefabs/Items/) | World item prefabs (PoolCue, PoolBall_01..11, EmptyCan) | Build Item Prefabs |
+| [Items/](../../Assets/Prefabs/Items/) | World item prefabs (PoolCue, PoolBall_01..11, EmptyCan, Stick) | Build Item Prefabs |
 | [Items/Held/](../../Assets/Prefabs/Items/Held/) | `*_Held` models for the hand | Build Item Prefabs |
 | [Drinks/](../../Assets/Prefabs/Drinks/) | `BeerMug.prefab` | Build Drink Prefabs |
 | [Darts/](../../Assets/Prefabs/Darts/) | `Dart.prefab` (local only) | Build Darts |
 | [Townsfolk/](../../Assets/Prefabs/Townsfolk/) | Four townsfolk (`{Elder,Grandma,Skater,Streetwise}`) + `PatrolGrandma` | Build NPC Prefabs; Build Patrol Grandma |
 | [Police/](../../Assets/Prefabs/Police/) | `{OfficerDonut,PoliceOfficer}` | Build Police Prefabs |
+| [Hooligans/](../../Assets/Prefabs/Hooligans/) | `Hooligan_{Skater,Streetwise}` | Build Hooligan Prefabs |
 | [Patrons/](../../Assets/Prefabs/Patrons/) | `Patron_{Elder,Skater,Streetwise}` | Build Patron Prefabs |
 | [Vehicles/](../../Assets/Prefabs/Vehicles/) | `RoadTripCar.prefab` | Build Vehicle Prefabs |
 | [Ufo/](../../Assets/Prefabs/Ufo/) | `Saucer.prefab` | Build UFO |
@@ -30,7 +31,7 @@
 All of these are build output; do not edit by hand.
 
 ### Data — Assets/Data
-- [Items/](../../Assets/Data/Items/): `ItemDatabase.asset` (id = index) + one [ItemData](../../Assets/Scripts/Items/ItemData.cs) per item (PoolCue, PoolBall_01..11, EmptyCan); built by Build Item Prefabs.
+- [Items/](../../Assets/Data/Items/): `ItemDatabase.asset` (id = index) + one [ItemData](../../Assets/Scripts/Items/ItemData.cs) per item (PoolCue, PoolBall_01..11, EmptyCan, Stick); built by Build Item Prefabs.
 - [Drinks/](../../Assets/Data/Drinks/): `Beer.asset` ([DrinkData](../../Assets/Scripts/Drinks/DrinkData.cs)); built by Build Drink Prefabs.
 
 ### Other assets
