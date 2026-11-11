@@ -7,11 +7,11 @@ passer-by. It must not be instant: while the victim hangs in the beam there has 
 player to run up and save them.
 
 ## Decision
-- **A new module, `Assets/Scripts/Ufo/` (`GoldenMile.Ufo`)**, that depends only on Gameplay. It
-  knows its victims as `IAbductable` (`Assets/Scripts/Gameplay/Abduction.cs`) and they know nothing
-  of saucers: `PlayerAbduction` (Player) and `NpcAbduction` (Npc) implement it. Another abductor or
+- **A new module, [Assets/Scripts/Ufo/](../../Assets/Scripts/Ufo/) (`GoldenMile.Ufo`)**, that depends only on Gameplay. It
+  knows its victims as `IAbductable` ([Assets/Scripts/Gameplay/Abduction.cs](../../Assets/Scripts/Gameplay/Abduction.cs)) and they know nothing
+  of saucers: [PlayerAbduction](../../Assets/Scripts/Player/PlayerAbduction.cs) (Player) and [NpcAbduction](../../Assets/Scripts/Npc/NpcAbduction.cs) (Npc) implement it. Another abductor or
   another kind of victim is a new class, not a change to these.
-- **Server-authoritative saucer** (`UfoSaucer`, NetworkTransform in Server mode, a replicated state
+- **Server-authoritative saucer** ([UfoSaucer](../../Assets/Scripts/Ufo/UfoSaucer.cs), NetworkTransform in Server mode, a replicated state
   byte and the victim's NetworkObjectReference). One visit:
   `Arriving` (in from 150 m away and 34 m up, out of the fog) → `Hunting` (hangs 19 m over the
   victim, above the roofs, with a pale searchlight and follows at 6.5 m/s; the victim must stay
@@ -20,20 +20,20 @@ player to run up and save them.
   sky, down to 7 m, let go) → `Leaving`.
 - **The time to save someone is the lift itself** (`TractorLift`): for `holdTime` (7 s) the
   victim only rises to `holdHeight` (1.3 m), flailing; then 2.5 s up into the saucer. While their
-  feet are within reach, `UfoRescue` (an `Interactable` on the saucer whose point is the victim)
+  feet are within reach, [UfoRescue](../../Assets/Scripts/Ufo/UfoRescue.cs) (an [Interactable](../../Assets/Scripts/Gameplay/Interactable.cs) on the saucer whose point is the victim)
   offers E "Pull them free" to every other player: the server lets the victim go, the saucer
   leaves and the rescuer plays the pull (`IRescuer`). Together with the hunt this gives a
   teammate about ten seconds to get there.
 - **The victim moves itself.** The server only says "this object has you since this server time"
-  (`Abduction`, a small struct); where the body is follows from the carrier's transform and the
+  ([Abduction](../../Assets/Scripts/Gameplay/Abduction.cs), a small struct); where the body is follows from the carrier's transform and the
   clock (`Abduction.TryPosition`). A player's owner does it (movement is owner-authoritative, ADR
-  0001) with `ThirdPersonPlayer` and the `CharacterController` off; for a townsperson the server
+  0001) with [ThirdPersonPlayer](../../Assets/Scripts/Player/ThirdPersonPlayer.cs) and the `CharacterController` off; for a townsperson the server
   does, with the errand suspended (`Townsperson.ServerSuspend`/`ServerResume`) and the agent off.
-- **What happens to the taken.** A townsperson is despawned (the `TownsfolkDirector` lets another
+- **What happens to the taken.** A townsperson is despawned (the [TownsfolkDirector](../../Assets/Scripts/Npc/TownsfolkDirector.cs) lets another
   out of a door). A player rides inside, hidden on every machine, and is dropped elsewhere as a
-  ragdoll (`PlayerKnockdown`); nothing is taken from them, and no beam takes them again for 45 s.
+  ragdoll ([PlayerKnockdown](../../Assets/Scripts/Player/PlayerKnockdown.cs)); nothing is taken from them, and no beam takes them again for 45 s.
   Pulled free, a player lands on their feet and a townsperson drops and starts a new errand.
-- **Who and when** (`UfoDirector`, server, on the NetworkManager): one saucer at a time, the first
+- **Who and when** ([UfoDirector](../../Assets/Scripts/Ufo/UfoDirector.cs), server, on the NetworkManager): one saucer at a time, the first
   90-180 s into a game, then every 150-300 s after the last one left; 35% of visits are for a
   player, the rest for a townsperson within 40 m of a player, so there is always a witness.
   Cheats (host, editor and development builds): U (`Cheats/SummonUfo`) sends one at once for anyone; I (`Cheats/SummonUfoForPlayer`) sends one for a player only, appearing close by.
@@ -49,7 +49,7 @@ player to run up and save them.
   indoors). Being taken costs them only the trip.
 - The patrol grannies, bartenders and patrons are not `IAbductable` and are never taken.
 - `Player.prefab`, the townsfolk prefabs and `Mariner.controller` carry the saucer's parts;
-  GoldenMile > Build UFO rebuilds them and puts the `UfoDirector` into the town scenes.
+  GoldenMile > Build UFO rebuilds them and puts the [UfoDirector](../../Assets/Scripts/Ufo/UfoDirector.cs) into the town scenes.
 
 ## Rejected
 - **The saucer moving the victim** (parenting, or the server writing the player's position): the

@@ -123,7 +123,7 @@ namespace GoldenMile.Town
     /// boundary and the spawn point. A planner computes it from a seed;
     /// <see cref="TownAssembler"/> turns it into GameObjects from a <see cref="TownKit"/>.
     /// Keeping the plan separate from the geometry is what lets the town later be generated at
-    /// runtime from a seed shared over the network (Docs/Decisions/0002-modular-town.md).
+    /// runtime from a seed shared over the network (Docs/Decisions/0009-modular-town.md).
     /// </summary>
     [Serializable]
     public class TownPlan

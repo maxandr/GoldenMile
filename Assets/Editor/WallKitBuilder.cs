@@ -52,8 +52,8 @@ namespace GoldenMile.EditorTools
             kit.upperWindows = Windows("Upper");
             kit.doors = new[]
             {
-                Section(root, "Door_Green", 1f), Section(root, "Door_Blue", 1f),
-                Section(root, "Door_Red", 1f), Section(root, "Door_Dark", 1f),
+                Section(root, "Door_Green", 1f, lampInGlass: true), Section(root, "Door_Blue", 1f, lampInGlass: true),
+                Section(root, "Door_Red", 1f, lampInGlass: true), Section(root, "Door_Dark", 1f, lampInGlass: true),
             };
             kit.vestibules = new[]
             {
@@ -73,7 +73,10 @@ namespace GoldenMile.EditorTools
             return kit;
         }
 
-        static WallSection Section(GameObject root, string name, float weight)
+        /// <param name="lampInGlass">The section's lamp is a door lantern: its glass becomes see-through and its
+        /// light goes to the middle of the glass (<see cref="LampLightPlacement"/>). A vestibule's ceiling light
+        /// and lamp stay as they are.</param>
+        static WallSection Section(GameObject root, string name, float weight, bool lampInGlass = false)
         {
             Transform t = root.transform.Find(name);
             if (t == null)
@@ -92,7 +95,13 @@ namespace GoldenMile.EditorTools
             if (t.Find($"LIGHT_{name}") is { } lamp)
             {
                 section.hasLamp = true;
-                section.lamp = root.transform.InverseTransformPoint(lamp.position);
+                Vector3 light = lamp.position;
+                if (lampInGlass)
+                {
+                    light = LampLightPlacement.Place(light, t.GetComponentsInChildren<MeshRenderer>());
+                    section.materials = LampLightPlacement.WithGlass(section.materials, TownKitBuilder.LoadLampGlass());
+                }
+                section.lamp = root.transform.InverseTransformPoint(light);
             }
             if (t.Find($"{name}_Leaf") is { } leaf)
             {

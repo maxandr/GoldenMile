@@ -155,11 +155,11 @@ MonoBehaviour:
     - {fileID: 2100000, guid: 772a34ca32e75ed4986a4897e830d26d, type: 2}
     - {fileID: 2100000, guid: 81db494ae51f1f747a84a13ea67d8e00, type: 2}
     - {fileID: 2100000, guid: 3c492da653eeaac44896e9dbddd12656, type: 2}
-    - {fileID: 2100000, guid: cc70cbf534129e940be1f1beb260ba45, type: 2}
+    - {fileID: 2100000, guid: 18e853e6b10ec1448978c395fc3ca6aa, type: 2}
     collision: {fileID: -2201922486030308664, guid: 837f20399dab56d498ea9d6c6922953e, type: 3}
     weight: 1
     hasLamp: 1
-    lamp: {x: -1.35, y: 3, z: 0.55}
+    lamp: {x: -1.35, y: 2.99, z: 0.3}
     leaf: {fileID: 3190408386377260424, guid: 837f20399dab56d498ea9d6c6922953e, type: 3}
     leafMaterials:
     - {fileID: 2100000, guid: 26c71e3ecfbe05147b706e6eb58ea49e, type: 2}
@@ -176,11 +176,11 @@ MonoBehaviour:
     - {fileID: 2100000, guid: 772a34ca32e75ed4986a4897e830d26d, type: 2}
     - {fileID: 2100000, guid: 81db494ae51f1f747a84a13ea67d8e00, type: 2}
     - {fileID: 2100000, guid: 3c492da653eeaac44896e9dbddd12656, type: 2}
-    - {fileID: 2100000, guid: cc70cbf534129e940be1f1beb260ba45, type: 2}
+    - {fileID: 2100000, guid: 18e853e6b10ec1448978c395fc3ca6aa, type: 2}
     collision: {fileID: -5911129891982111779, guid: 837f20399dab56d498ea9d6c6922953e, type: 3}
     weight: 1
     hasLamp: 1
-    lamp: {x: -1.35, y: 3, z: 0.55}
+    lamp: {x: -1.35, y: 2.99, z: 0.3}
     leaf: {fileID: 6197877476001505080, guid: 837f20399dab56d498ea9d6c6922953e, type: 3}
     leafMaterials:
     - {fileID: 2100000, guid: 572241e190f40694eb418fb1e4ab4207, type: 2}
@@ -197,11 +197,11 @@ MonoBehaviour:
     - {fileID: 2100000, guid: 772a34ca32e75ed4986a4897e830d26d, type: 2}
     - {fileID: 2100000, guid: 81db494ae51f1f747a84a13ea67d8e00, type: 2}
     - {fileID: 2100000, guid: 3c492da653eeaac44896e9dbddd12656, type: 2}
-    - {fileID: 2100000, guid: cc70cbf534129e940be1f1beb260ba45, type: 2}
+    - {fileID: 2100000, guid: 18e853e6b10ec1448978c395fc3ca6aa, type: 2}
     collision: {fileID: -353530970797797710, guid: 837f20399dab56d498ea9d6c6922953e, type: 3}
     weight: 1
     hasLamp: 1
-    lamp: {x: -1.35, y: 3, z: 0.55}
+    lamp: {x: -1.35, y: 2.99, z: 0.3}
     leaf: {fileID: -6264867396244532822, guid: 837f20399dab56d498ea9d6c6922953e, type: 3}
     leafMaterials:
     - {fileID: 2100000, guid: 40a8cc2f13bdf444f95d3981aba3ffba, type: 2}
@@ -218,11 +218,11 @@ MonoBehaviour:
     - {fileID: 2100000, guid: 772a34ca32e75ed4986a4897e830d26d, type: 2}
     - {fileID: 2100000, guid: 81db494ae51f1f747a84a13ea67d8e00, type: 2}
     - {fileID: 2100000, guid: 3c492da653eeaac44896e9dbddd12656, type: 2}
-    - {fileID: 2100000, guid: cc70cbf534129e940be1f1beb260ba45, type: 2}
+    - {fileID: 2100000, guid: 18e853e6b10ec1448978c395fc3ca6aa, type: 2}
     collision: {fileID: 1434883581219031947, guid: 837f20399dab56d498ea9d6c6922953e, type: 3}
     weight: 1
     hasLamp: 1
-    lamp: {x: -1.35, y: 3, z: 0.55}
+    lamp: {x: -1.35, y: 2.99, z: 0.3}
     leaf: {fileID: 6967703615102709088, guid: 837f20399dab56d498ea9d6c6922953e, type: 3}
     leafMaterials:
     - {fileID: 2100000, guid: 3a97a8605ac0e1441a9a6357803cc804, type: 2}

@@ -144,11 +144,16 @@ $RECYCLE.BIN/
 # Steam (when added): local app id file
 steam_appid.txt
 
-# Claude Code
-/.claude/
+# Claude Code: local settings stay out; the project skills and agents that AGENTS.md links are shared.
+/.claude/*
+!/.claude/skills/
+!/.claude/agents/
 
-# Local Codex instructions
-/AGENTS.md
+# Agent instructions are shared and versioned (AGENTS.md).
 
 # Blender scripts import each other (mesh_cleanup.py)
 __pycache__/
+
+# Local Obsidian configuration and workspace state
+/.obsidian/
+/Docs/.obsidian/

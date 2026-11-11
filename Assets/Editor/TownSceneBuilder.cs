@@ -38,7 +38,7 @@ namespace GoldenMile.EditorTools
         const string HospitalIconPath = "Assets/Art/UI/Icons/Hospital_Icon.png";
         const string PrisonIconPath = "Assets/Art/UI/Icons/Jail_Icon.png";
 
-        /// <summary>The town's seed. Fixed for now; a runtime generator will pick a new one per game (Docs/Decisions/0002-modular-town.md).</summary>
+        /// <summary>The town's seed. Fixed for now; a runtime generator will pick a new one per game (Docs/Decisions/0009-modular-town.md).</summary>
         public const int Seed = 1;
         /// <summary>Wandering townsfolk and cars the host spawns over the whole town.</summary>
         public const int NpcCount = 120;
@@ -253,6 +253,15 @@ namespace GoldenMile.EditorTools
                 var vignette = profile.Add<Vignette>(true);
                 vignette.intensity.Override(0.28f);
                 foreach (var c in profile.components) AssetDatabase.AddObjectToAsset(c, profile);
+                AssetDatabase.SaveAssets();
+            }
+            // Also on a profile made before: tiny over-bright pixels (lamp glass, glints) must not make
+            // Bloom flicker as the camera moves.
+            if (profile.TryGet(out Bloom townBloom))
+            {
+                townBloom.highQualityFiltering.Override(true);
+                townBloom.clamp.Override(20f);
+                EditorUtility.SetDirty(townBloom);
                 AssetDatabase.SaveAssets();
             }
             var volume = new GameObject("Global Volume").AddComponent<Volume>();

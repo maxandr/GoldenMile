@@ -69,7 +69,7 @@ namespace GoldenMile.EditorTools
             try
             {
                 UseCollisionMeshes(town.transform);
-                AddLights(town.transform, palette.lights);
+                AddLights(town.transform, palette.lights, LampGlass(materials));
                 foreach (var t in town.GetComponentsInChildren<Transform>(true)) t.gameObject.isStatic = true;
 
                 // Save both variants from the same source, retaining gameplay marker names.
@@ -244,7 +244,7 @@ namespace GoldenMile.EditorTools
             }
         }
 
-        static void AddLights(Transform town, LightDef[] defs)
+        static void AddLights(Transform town, LightDef[] defs, Material lampGlass)
         {
             var byName = new Dictionary<string, LightDef>();
             foreach (var d in defs) byName[d.name] = d;
@@ -253,6 +253,7 @@ namespace GoldenMile.EditorTools
             {
                 if (!byName.TryGetValue(t.name, out var d)) continue;
                 count++;
+                if (IsLantern(t.name)) IntoGlass(t, lampGlass);
                 var light = t.gameObject.AddComponent<Light>();
                 light.type = LightType.Point;
                 light.color = new Color(d.color[0], d.color[1], d.color[2]);
@@ -263,6 +264,80 @@ namespace GoldenMile.EditorTools
             }
             if (count < defs.Length) Debug.LogWarning($"[GoldenMile] Town kit: {defs.Length - count} palette lights have no LIGHT_* empty in Town.fbx");
         }
+
+        /// <summary>Street lamps and door lanterns: lights whose empty sits in the lamp's glass.</summary>
+        static bool IsLantern(string name) => name.StartsWith("LIGHT_Street_") || name.EndsWith("_door");
+
+        /// <summary>
+        /// Puts the light in the middle of its lantern's glass and gives the lantern (and the other lamps
+        /// of its module) the see-through glass material (<see cref="LampLightPlacement"/>).
+        /// </summary>
+        static void IntoGlass(Transform empty, Material lampGlass)
+        {
+            for (Transform scope = empty.parent; scope != null && scope.parent != null; scope = scope.parent)
+            {
+                MeshRenderer[] renderers = scope.GetComponentsInChildren<MeshRenderer>(true);
+                Vector3 placed = LampLightPlacement.Place(empty.position, renderers);
+                if (placed == empty.position) continue; // no glass in this object: look one level up
+                empty.position = placed;
+                LampLightPlacement.UseGlass(renderers, lampGlass);
+                return;
+            }
+            Debug.LogWarning($"[GoldenMile] Town kit: no lamp glass near {empty.name}; its light stays in place");
+        }
+
+        const string LampGlassPath = MaterialDir + "/M_LampGlass.mat";
+
+        /// <summary>
+        /// The street lamps' and door lanterns' glass: see-through (alpha blended, both sides drawn, so
+        /// the far panes show through the near ones), warm and glowing like M_LampGlow, whose colour and
+        /// emission it takes. Not in the palette: made here, kept at the same path so its GUID stays.
+        /// </summary>
+        public static Material LampGlass(Dictionary<string, Material> materials)
+        {
+            if (!materials.TryGetValue("M_LampGlow", out var glow) || glow == null)
+            {
+                Debug.LogWarning("[GoldenMile] Town kit: no M_LampGlow in the palette; lamps keep it instead of glass");
+                return null;
+            }
+            var glass = AssetDatabase.LoadAssetAtPath<Material>(LampGlassPath);
+            bool created = glass == null;
+            if (created) glass = new Material(glow.shader) { name = "M_LampGlass" };
+
+            Color tint = glow.GetColor("_BaseColor");
+            tint.a = 0.45f;
+            glass.SetColor("_BaseColor", tint);
+            glass.SetTexture("_BaseMap", null);
+            glass.SetFloat("_Smoothness", 0.85f);
+            glass.SetFloat("_Metallic", 0f);
+            // Transparent, alpha blend, both faces, no depth write (URP Lit's own surface options).
+            glass.SetFloat("_Surface", 1f);
+            glass.SetFloat("_Blend", 0f);
+            glass.SetFloat("_Cull", 0f);
+            glass.SetFloat("_AlphaClip", 0f);
+            glass.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            glass.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            glass.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+            glass.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            glass.SetFloat("_ZWrite", 0f);
+            glass.SetOverrideTag("RenderType", "Transparent");
+            glass.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            glass.DisableKeyword("_ALPHATEST_ON");
+            glass.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            // Alpha blending dims the emission with the glass, so it glows a little harder than M_LampGlow.
+            glass.EnableKeyword("_EMISSION");
+            glass.SetColor("_EmissionColor", glow.GetColor("_EmissionColor") * 1.6f);
+            glass.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+
+            if (created) AssetDatabase.CreateAsset(glass, LampGlassPath);
+            else EditorUtility.SetDirty(glass);
+            AssetDatabase.SaveAssets();
+            return glass;
+        }
+
+        /// <summary>The lamp glass as it is now (the wall kit uses it without rebuilding the materials).</summary>
+        public static Material LoadLampGlass() =>
+            AssetDatabase.LoadAssetAtPath<Material>(LampGlassPath) is { } glass ? glass : LampGlass(LoadPaletteMaterials());
 
         static Dictionary<string, Material> CreateMaterials(Palette palette)
         {
@@ -279,7 +354,8 @@ namespace GoldenMile.EditorTools
 
                 var color = new Color(def.color[0], def.color[1], def.color[2]);
                 mat.SetColor("_BaseColor", color);
-                mat.SetFloat("_Smoothness", Mathf.Clamp01(def.smoothness) * 0.6f);
+                // Lamp glass glows by its emission; a specular glint of the nearby lights on it only shimmers.
+                mat.SetFloat("_Smoothness", def.name == "M_LampGlow" ? 0f : Mathf.Clamp01(def.smoothness) * 0.6f);
                 mat.SetFloat("_Metallic", 0f);
 
                 Texture2D tex = null;

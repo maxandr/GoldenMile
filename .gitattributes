@@ -22,6 +22,10 @@
 *.raytrace              text linguist-language=hlsl
 *.shader                text
 
+# Docs and Blender scripts: written with LF by agents and Obsidian; keep LF on every checkout
+*.md                    text eol=lf
+*.py                    text eol=lf
+
 # Unity JSON files
 *.asmdef                unity-json
 *.asmref                unity-json

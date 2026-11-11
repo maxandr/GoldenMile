@@ -1,12 +1,157 @@
 # Town, generation and walls
 
-Moved out of CLAUDE.md; details of the systems, one section each. Check the code before relying on exact numbers.
+[Project map](../ProjectMap.md) · [Architecture](../Architecture.md) · [Runtime catalog](../Reference/Runtime.md) ·
+[Builders and verification](../Reference/EditorTools.md)
 
-**Town location (modular, ready for generation — ADR `Docs/Decisions/0002-modular-town.md`):** in the future locations will be auto-generated (a new town every game from a seed), so the town is never modelled as a whole. The modules are modelled in Blender (source: `Art/Blender/GoldenMileTown.blend`, still laid out as the original one-street town) and exported to `Assets/Art/Town/` as `Town.fbx`, `Town_palette.json` (material colours, emission and textures, plus point lights keyed by the `LIGHT_*` empties) and `Textures/`. `Assets/Editor/TownKitBuilder.cs` (GoldenMile > Build Town Kit) creates the URP materials and cuts the FBX into module prefabs in `Assets/Prefabs/Town/` (Bar, House_N0..S4, EndBlock_E/W, Hospital, Prison, StreetLamp, Tree, Hydrant; each faces +Z with the pivot in the middle of its front on the building line, its lights included) listed in `TownKit.asset`. `Assets/Scripts/Town/`: `TownPlanner.Plan(settings, seed)` computes a `TownPlan` (data: street grid, 12 m plots, bars, one hospital and one prison (`LotKind.Hospital/Prison`, each replaces `TownPlanSettings.CivicLots` = 3 neighbouring plots of a row, placed apart; bars keep away from them), props, walls, spawn) and `TownAssembler` builds it from the kit, generating the street/ground/wall meshes; both are runtime code (no `UnityEditor`, no `UnityEngine.Random`) so clients can later build the same town from a shared seed. `Assets/Editor/TownSceneBuilder.cs` (GoldenMile > Build Town Scene) bakes it into `Assets/Scenes/Town.unity` with a fixed seed (`TownSceneBuilder.Seed`, `Settings`: 6 avenues, 3 cross streets, 296 plots, 16 bars, a hospital and a prison, 370 × 355 m; meshes in `Assets/Art/Town/Generated/`), plus a bartender per bar, fog, post-processing, the camera, spawn point and the NetworkManager (no player: players are spawned over the network, see below). Rendering a town this size: the camera's far plane is 180 m (the fog hides what is beyond) and `TownKit.InteriorLayer` (layer `Interior`: bar interiors, patrons, bartenders, loose items, most of the draw calls) is drawn only within `PlayerCamera.interiorDrawDistance` (60 m; `layerCullDistances`, set at runtime); `DistantLights` (added by `PlayerCamera`) switches off point lights over 70 m from the camera, fading from 50 m (about a thousand lights cost URP ~4 ms of main thread otherwise). Never edit the generated scene by hand; rerun the menu item. Export with `Art/Blender/export_town_fbx.py` (it bakes the axis conversion into the FBX and patches a Blender exporter bug that rotates objects nested deeper than two levels; a plain File > Export breaks the scene). In the .blend, the root `GoldenMileTown` is organised into folder empties (`Bar/Bar_Exterior{,/FrontProps}`, `Bar/Bar_Interior/{Structure,Counter,BackBar,Seating,Tables,Billiards,Lighting,Decor}`, `Houses`, `Street/Props_Street/{StreetLamps,Trees}`), every module and every bar furniture item is its own object with its pivot at the bottom centre, and every `LIGHT_*` empty is a child of the module it lights (`Art/Blender/split_town_props.py` did that split; a new module type is a new object in the .blend plus an entry in `TownKitBuilder`). The hospital and prison (exterior only, like the houses) are modelled procedurally by `Art/Blender/add_civic_buildings.py` (folder `Civic`; rerun it, then export), which also adds their materials and lights to `Town_palette.json`; markers `Hospital_Entrance` / `Prison_Gate` on the sidewalk in front of their doors are for later gameplay (respawn, arrest). Blender object names are unique, so folders have distinct names (`Lights_BarInterior`, `Props_Street`, ...).
+Check the code before relying on exact numbers.
 
-**Generated towns (ADR `Docs/Decisions/0006-generated-towns.md`):** GoldenMile > Town Generator (`TownGeneratorWindow`: seed, settings, live map preview, Generate Town) bakes `OrganicTownPlanner.Plan(OrganicTownSettings, seed)` into `Assets/Scenes/GeneratedTown.unity` with `TownSceneBuilder.Bake` (same contents as Town.unity) and then walks it on the game's NavMesh (`TownNavMesh`, shared with `NpcSpawner`) from the first bar to every bar, the hospital and the prison. The planner warps and turns a lattice, keeps an uneven blob of it, merges some blocks, curves some streets (`StreetSegment.bends`; junction arms/setbacks are computed by `TownPlan.ArmsAt`/`SetbackAt`, so streets, zebras, lanes, sidewalk NavMesh boxes (`PedestrianArea`, rotated) and the map work at any angle), places the 8 bars/hospital/prison where their footprint fits on a straight stretch, and fills the rest of every block's building line with `HousePlan` outlines that `TownHouse` builds with `WallMesher` when enabled (meshes not saved; only the street side has windows). Geometry helpers: `PolyLine`. The boundary wall is traced on a grid. Rejoin: clients send a `JoinTicket` (player id + town seed) as connection data; `PlayerPersistence` keeps a leaving player's position/vitals/money/inventory in `PlayerSpawner` and gives them back on return; `UnitySessionConnection.PlayAsync` reconnects/rejoins the last game before matchmaking.
+## Town location
 
-**Spline walls (ADR `Docs/Decisions/0005-spline-walls.md`; hand-drawn in the sandbox, generated towns use them through `TownHouse`):** `Assets/Scripts/Town/Walls/`. `SplineWall` (GoldenMile > Create Spline Wall) turns the splines of a `SplineContainer` (`com.unity.splines`) into `WallPath`s and rebuilds on every change: a closed spline is a house with a roof (any outline, triangles included; Linear knots are sharp corners), an open one a wall with its windows on the right of travel (`flip`). Inspector: floors, bay width, brick, seed, chance of a blank bay; doors are the yellow balls in the Scene view (each replaces the window of the nearest bay on the ground floor; a bay on a bend tighter than about 7 m radius has no window or door and stays plain brick, because their flat panels would have the wall come through them). `WallMesher` is plain runtime code (no editor API, no `UnityEngine.Random`, no Splines) and is what the generator should call later: it sweeps the body and mouldings with mitres and places kit sections per bay, bent along curves. Doors open (ADR `Docs/Decisions/0007-townsfolk-lifecycle.md`): `WallMesher` cuts only the wall's visible face over a door bay (`DoorHalfWidth`/`DoorBottom`/`DoorTop`, matching the kit's `DOOR_*`) and places a `Vestibule_*` kit section (little hall with a ceiling lamp) behind it, chosen from the bay's own seed; the door's leaf is the kit child `Door_*_Leaf` (pivot on the hinge), which `TownHouse`/`SplineWall` put on an unsaved child with `HouseDoor` (static registry, `Open`/`Close`/`Snap`, swings inwards, the hall light is an inactive object until it opens; not networked). The collision face is not cut, so players cannot go in. Sections are modelled by `Art/Blender/make_wall_kit.py` (`blender -b --python Art/Blender/make_wall_kit.py`, Blender is `D:/Distr/Blender/blender.exe`; saves `Art/Blender/WallKit.blend`, exports `Assets/Art/Town/WallKit/WallKit.fbx`), then GoldenMile > Build Wall Kit makes `Assets/Prefabs/Town/WallKit.asset` (`TownKitBuilder` calls it too, since it recreates the materials). Draw in `Assets/Scenes/WallSandbox.unity` (GoldenMile > Build Wall Sandbox), not in `Town.unity`, which is regenerated.
+Town location (modular, ready for generation — ADR
+[Docs/Decisions/0009-modular-town.md](../Decisions/0009-modular-town.md))
 
-**Irish pub (the spawn bar, `Lot.IsIrishPub`):** `Art/Blender/irish_pub.py` (safe to rerun, then export and rebuild the town) models its own furniture and dressing as `IrishPub_*` objects in the bar module: chairs, stools, two tufted booths around `Table_03`/`Table_06`, a stone fireplace in place of the jukebox (`LIGHT_IrishPub_fire`), shamrock carpets, green panelling (the base `Wainscot` shares a mesh and material with the floor, so it cannot be recoloured), bulb and ivy garlands. `TownKitBuilder.DressIrishBar` removes `ReplacedInIrishBar` from the `IrishBar` copy, drops the garlands' colliders and dims the interior lights; `IrishPub_*` is removed from the base `Bar`. Objects moved by hand in this pub only are offsets in `TownKitBuilder.IrishBarOffsets`; litter moved by hand is in `TownSceneBuilder.PlaceLitterByHand` (local to the spawn bar).
+Town Generator already bakes seeded towns in the editor. Building a new town at runtime for each game remains a
+future step; the planners and assembler stay runtime-compatible, and the town is assembled from modules.
 
+The modules are modelled in Blender (source:
+[Art/Blender/GoldenMileTown.blend](../../Art/Blender/GoldenMileTown.blend), still laid out as the original
+one-street town) and exported to [Assets/Art/Town/](../../Assets/Art/Town/) as `Town.fbx`, `Town_palette.json`
+(material colours, emission and textures, plus point lights keyed by the `LIGHT_*` empties) and `Textures/`.
+[Assets/Editor/TownKitBuilder.cs](../../Assets/Editor/TownKitBuilder.cs) (GoldenMile > Build Town Kit) creates the
+URP materials and cuts the FBX into module prefabs in [Assets/Prefabs/Town/](../../Assets/Prefabs/Town/) (Bar,
+House_N0..S4, EndBlock_E/W, Hospital, Prison, StreetLamp, Tree, Hydrant; each faces +Z with the pivot in the middle
+of its front on the building line, its lights included) listed in `TownKit.asset`.
+[Assets/Scripts/Town/](../../Assets/Scripts/Town/): `TownPlanner.Plan(settings, seed)` computes a
+[TownPlan](../../Assets/Scripts/Town/TownPlan.cs) (data: street grid, 12 m plots, bars, one hospital and one prison
+(`LotKind.Hospital/Prison`, each replaces `TownPlanSettings.CivicLots` = 3 neighbouring plots of a row, placed
+apart; bars keep away from them), props, walls, spawn) and
+[TownAssembler](../../Assets/Scripts/Town/TownAssembler.cs) builds it from the kit, generating the
+street/ground/wall meshes; both are runtime code (no `UnityEditor`, no `UnityEngine.Random`) so clients can later
+build the same town from a shared seed.
+[Assets/Editor/TownSceneBuilder.cs](../../Assets/Editor/TownSceneBuilder.cs) (GoldenMile > Build Town Scene) bakes
+it into [Assets/Scenes/Town.unity](../../Assets/Scenes/Town.unity) with a fixed seed (`TownSceneBuilder.Seed`,
+`Settings`: 6 avenues, 3 cross streets, 296 plots, 16 bars, a hospital and a prison, 370 × 355 m; meshes in
+[Assets/Art/Town/Generated/](../../Assets/Art/Town/Generated/)), plus a bartender per bar, fog, post-processing,
+the camera, spawn point and the NetworkManager (no player: players are spawned over the network, see below).
+
+Rendering a town this size: the camera's far plane is 180 m (the fog hides what is beyond) and
+`TownKit.InteriorLayer` (layer `Interior`: bar interiors, patrons, bartenders, loose items, most of the draw
+calls) is drawn only within `PlayerCamera.interiorDrawDistance` (60 m; `layerCullDistances`, set at runtime);
+[DistantLights](../../Assets/Scripts/Town/DistantLights.cs) (added by
+[PlayerCamera](../../Assets/Scripts/Player/PlayerCamera.cs)) switches off point lights over 70 m from the camera,
+fading from 50 m (about a thousand lights cost URP ~4 ms of main thread otherwise).
+
+Never edit the generated scene by hand; rerun the menu item.
+
+Export with [Art/Blender/export_town_fbx.py](../../Art/Blender/export_town_fbx.py) (it bakes the axis conversion
+into the FBX and patches a Blender exporter bug that rotates objects nested deeper than two levels; a plain File >
+Export breaks the scene).
+
+In the .blend, the root `GoldenMileTown` is organised into folder empties (`Bar/Bar_Exterior{,/FrontProps}`,
+`Bar/Bar_Interior/{Structure,Counter,BackBar,Seating,Tables,Billiards,Lighting,Decor}`, `Houses`,
+`Street/Props_Street/{StreetLamps,Trees}`), every module and every bar furniture item is its own object with its
+pivot at the bottom centre, and every `LIGHT_*` empty is a child of the module it lights
+([Art/Blender/split_town_props.py](../../Art/Blender/split_town_props.py) did that split; a new module type is a
+new object in the .blend plus an entry in [TownKitBuilder](../../Assets/Editor/TownKitBuilder.cs)).
+
+The hospital and prison (exterior only, like the houses) are modelled procedurally by
+[Art/Blender/add_civic_buildings.py](../../Art/Blender/add_civic_buildings.py) (folder `Civic`; rerun it, then
+export), which also adds their materials and lights to `Town_palette.json`; markers `Hospital_Entrance`/
+`Prison_Gate` on the sidewalk in front of their doors are for later gameplay (respawn, arrest).
+
+Blender object names are unique, so folders have distinct names (`Lights_BarInterior`, `Props_Street`, ...).
+
+## Generated towns
+
+Generated towns (ADR [Docs/Decisions/0006-generated-towns.md](../Decisions/0006-generated-towns.md))
+
+GoldenMile > Town Generator ([TownGeneratorWindow](../../Assets/Editor/TownGeneratorWindow.cs): seed, settings,
+live map preview, Generate Town) bakes `OrganicTownPlanner.Plan(OrganicTownSettings, seed)` into
+[Assets/Scenes/GeneratedTown.unity](../../Assets/Scenes/GeneratedTown.unity) with `TownSceneBuilder.Bake` (same
+contents as Town.unity) and then walks it on the game's NavMesh
+([TownNavMesh](../../Assets/Scripts/Npc/TownNavMesh.cs), shared with
+[NpcSpawner](../../Assets/Scripts/Npc/NpcSpawner.cs)) from the first bar to every bar, the hospital and the
+prison.
+
+The planner warps and turns a lattice, keeps an uneven blob of it, merges some blocks, curves some streets
+(`StreetSegment.bends`; junction arms/setbacks are computed by `TownPlan.ArmsAt`/`SetbackAt`, so streets, zebras,
+lanes, sidewalk NavMesh boxes (`PedestrianArea`, rotated) and the map work at any angle), places the 8
+bars/hospital/prison where their footprint fits on a straight stretch, and fills the rest of every block's building
+line with `HousePlan` outlines that [TownHouse](../../Assets/Scripts/Town/TownHouse.cs) builds with
+[WallMesher](../../Assets/Scripts/Town/Walls/WallMesher.cs) when enabled (meshes not saved; only the street side
+has windows).
+
+Geometry helpers: [PolyLine](../../Assets/Scripts/Town/PolyLine.cs).
+
+The boundary wall is traced on a grid.
+
+Rejoin: clients send a `JoinTicket` (player id + town seed) as connection data;
+[PlayerPersistence](../../Assets/Scripts/Player/PlayerPersistence.cs) keeps a leaving player's
+position/vitals/money/inventory in [PlayerSpawner](../../Assets/Scripts/Networking/PlayerSpawner.cs) and gives them
+back on return; `UnitySessionConnection.PlayAsync` reconnects/rejoins the last game before matchmaking.
+
+## Spline walls
+
+Spline walls (ADR [Docs/Decisions/0005-spline-walls.md](../Decisions/0005-spline-walls.md); hand-drawn in the
+sandbox, generated towns use them through [TownHouse](../../Assets/Scripts/Town/TownHouse.cs))
+
+[Assets/Scripts/Town/Walls/](../../Assets/Scripts/Town/Walls/).
+[SplineWall](../../Assets/Scripts/Town/Walls/SplineWall.cs) (GoldenMile > Create Spline Wall) turns the splines of
+a `SplineContainer` (`com.unity.splines`) into [WallPath](../../Assets/Scripts/Town/Walls/WallPath.cs)s and
+rebuilds on every change: a closed spline is a house with a roof (any outline, triangles included; Linear knots are
+sharp corners), an open one a wall with its windows on the right of travel (`flip`).
+
+Inspector: floors, bay width, brick, seed, chance of a blank bay; doors are the yellow balls in the Scene view
+(each replaces the window of the nearest bay on the ground floor; a bay on a bend tighter than about 7 m radius has
+no window or door and stays plain brick, because their flat panels would have the wall come through them).
+[WallMesher](../../Assets/Scripts/Town/Walls/WallMesher.cs) is plain runtime code (no editor API, no
+`UnityEngine.Random`, no Splines) and is used by generated houses through TownHouse: it sweeps the body and
+mouldings with mitres and places kit sections per bay, bent along curves.
+
+Doors open (ADR [Docs/Decisions/0007-townsfolk-lifecycle.md](../Decisions/0007-townsfolk-lifecycle.md)):
+[WallMesher](../../Assets/Scripts/Town/Walls/WallMesher.cs) cuts only the wall's visible face over a door bay
+(`DoorHalfWidth`/`DoorBottom`/`DoorTop`, matching the kit's `DOOR_*`) and places a `Vestibule_*` kit section
+(little hall with a ceiling lamp) behind it, chosen from the bay's own seed; the door's leaf is the kit child
+`Door_*_Leaf` (pivot on the hinge), which [TownHouse](../../Assets/Scripts/Town/TownHouse.cs)/[SplineWall](../../Assets/Scripts/Town/Walls/SplineWall.cs) put on an unsaved child with
+[HouseDoor](../../Assets/Scripts/Town/Walls/HouseDoor.cs) (static registry, `Open`/`Close`/`Snap`, swings inwards,
+the hall light is an inactive object until it opens; not networked).
+
+The collision face is not cut, so players cannot go in.
+
+Sections are modelled by [Art/Blender/make_wall_kit.py](../../Art/Blender/make_wall_kit.py) (`blender -b --python
+Art/Blender/make_wall_kit.py`, Blender is [D:/Distr/Blender/blender.exe](../../../../Distr/Blender/blender.exe);
+saves [Art/Blender/WallKit.blend](../../Art/Blender/WallKit.blend), exports
+[Assets/Art/Town/WallKit/WallKit.fbx](../../Assets/Art/Town/WallKit/WallKit.fbx)), then GoldenMile > Build Wall
+Kit makes [Assets/Prefabs/Town/WallKit.asset](../../Assets/Prefabs/Town/WallKit.asset)
+([TownKitBuilder](../../Assets/Editor/TownKitBuilder.cs) calls it too, since it recreates the materials).
+
+Draw in [Assets/Scenes/WallSandbox.unity](../../Assets/Scenes/WallSandbox.unity) (GoldenMile > Build Wall Sandbox),
+not in `Town.unity`, which is regenerated.
+
+## Irish pub (the spawn bar, `Lot.IsIrishPub`)
+
+[Art/Blender/irish_pub.py](../../Art/Blender/irish_pub.py) (safe to rerun, then export and rebuild the town) models
+its own furniture and dressing as `IrishPub_*` objects in the bar module: chairs, stools, two tufted booths around
+`Table_03`/`Table_06`, a stone fireplace in place of the jukebox (`LIGHT_IrishPub_fire`), shamrock carpets, green
+panelling (the base `Wainscot` shares a mesh and material with the floor, so it cannot be recoloured), bulb and ivy
+garlands. `TownKitBuilder.DressIrishBar` removes `ReplacedInIrishBar` from the `IrishBar` copy, drops the garlands'
+colliders and dims the interior lights; `IrishPub_*` is removed from the base `Bar`.
+
+Objects moved by hand in this pub only are offsets in `TownKitBuilder.IrishBarOffsets`; litter moved by hand is in
+`TownSceneBuilder.PlaceLitterByHand` (local to the spawn bar).
+
+## Lighting and visibility
+
+[DistantLights](../../Assets/Scripts/Town/DistantLights.cs) is local camera-side light culling. Defaults are a 70 m
+draw distance with a 20 m fade and at most 160 enabled point lights; dense areas shrink the effective distance
+smoothly. Runtime-created lights register through DistantLights.Register, including house vestibule lights. Inspect
+the current serialized values before changing the budget.
+
+[LampLightPlacement](../../Assets/Editor/LampLightPlacement.cs) gives street lamps and door lanterns the
+see-through `M_LampGlass` (made by `TownKitBuilder.LampGlass` from `M_LampGlow`, not in the palette) and puts
+their point light in the middle of the glass. [TownKitBuilder](../../Assets/Editor/TownKitBuilder.cs) uses it for
+`LIGHT_Street_*` / `LIGHT_*_door` in town modules and [WallKitBuilder](../../Assets/Editor/WallKitBuilder.cs) for
+the wall kit's door sections; vestibule ceiling lamps keep `M_LampGlow` and their position. Change these builders
+and run GoldenMile > Build Town Scene (it rebuilds both kits and reloads the prefabs) instead of moving generated
+lights by hand. `TownSceneBuilder` also sets the town Bloom to high-quality filtering with clamp 20, so tiny
+over-bright pixels do not flicker as the camera moves.

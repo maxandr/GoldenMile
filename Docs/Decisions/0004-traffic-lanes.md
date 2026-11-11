@@ -11,7 +11,8 @@ from. 0003 rejected splines because they were authored by hand and missed the cr
 network computed from the plan has neither problem.
 
 ## Decision
-`TrafficNetwork` computes the lanes from `TownPlan` (plain data, no scene objects, nothing to bake):
+[TrafficNetwork](../../Assets/Scripts/Vehicles/TrafficNetwork.cs) computes the lanes from
+[TownPlan](../../Assets/Scripts/Town/TownPlan.cs) (plain data, no scene objects, nothing to bake):
 one lane each way on every street, 2 m right of the centre line (the middle of its half of the
 road), from stop line to stop line (7.6 m from the junction's centre, before the zebra). Connectors
 join them: straight or a quadratic curve for every way through a junction except a U-turn, and a
@@ -23,7 +24,8 @@ geometry, so nothing is listed by hand. A car asks when it is first on its lane 
 and also needs room on its way out, otherwise it stays behind the line and does not hold up the
 queue. It holds the zone until it has cleared the connector.
 
-`CarDriver` keeps the pure pursuit and the bicycle model, about the rear axle, and takes each
+[CarDriver](../../Assets/Scripts/Vehicles/CarDriver.cs) keeps the pure pursuit and the bicycle model, about the
+rear axle, and takes each
 connector's speed from its tightest radius. It sees other cars through the lanes they are on, not
 through physics, and people through short box casts along its route. It also has:
 - A three-point turn on full lock at a dead end. A car cannot U-turn in one go on an 8 m road. The
@@ -32,7 +34,8 @@ through physics, and people through short box casts along its route. It also has
   left if the other lane is free for 40 m and it is not the end of the lane. The car backs up first
   if it is too close to steer round them; the last in a queue goes first and makes room.
 
-`TrafficSpawner` builds the network on server start and places the cars on it. Clients only see
+[TrafficSpawner](../../Assets/Scripts/Vehicles/TrafficSpawner.cs) builds the network on server start and places the
+cars on it. Clients only see
 `NetworkTransform` (Server mode), as before.
 
 ## Consequences

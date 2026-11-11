@@ -239,16 +239,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 100401925
+  GlobalObjectIdHash: 0
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 1
+  m_InScenePlaced: 0
   ActiveSceneSynchronization: 0
-  SceneMigrationSynchronization: 0
+  SceneMigrationSynchronization: 1
   SpawnWithObservers: 1
   DontDestroyWithOwner: 0
   AutoObjectParentSync: 1
@@ -366,7 +366,7 @@ MonoBehaviour:
   searchColor: {r: 0.75, g: 1, b: 0.85, a: 1}
   liftColor: {r: 0.3, g: 1, b: 0.45, a: 1}
   searchIntensity: 0.35
-  liftIntensity: 1.1
+  liftIntensity: 0.85
   spotIntensity: 60
 --- !u!1 &8340680257221806531
 GameObject:

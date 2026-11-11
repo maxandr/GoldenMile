@@ -3,26 +3,28 @@
 ## Context
 Houses should be made by a line: along it the wall builds itself, with windows and doors. The
 outlines are not only rectangles: triangular houses are wanted too, so corners have any angle.
-The first step is a tool to draw walls by hand; later the town generator (ADR 0002) will make the
+The first step is a tool to draw walls by hand; later the town generator (ADR 0009) will make the
 outlines from its seed. `Town.unity` is generated and must not be edited by hand, so walls drawn
 in it would be lost on its next rebuild.
 
 ## Decision
 Three layers, each ignorant of the one above it:
-- **`WallPath`**: plain data. A flat polyline cut at its sharp corners into runs, with mitres and
+- **[WallPath](../../Assets/Scripts/Town/Walls/WallPath.cs)**: plain data. A flat polyline cut at its sharp corners into runs, with mitres and
   normals. The outside is always on the right of travel; a closed path is turned anticlockwise.
-- **`WallMesher`**: `WallPath` + `WallSpec` + door points + `WallKit` → mesh, collision mesh and lamp
+- **[WallMesher](../../Assets/Scripts/Town/Walls/WallMesher.cs)**: [WallPath](../../Assets/Scripts/Town/Walls/WallPath.cs) + `WallSpec` + door points + [WallKit](../../Assets/Scripts/Town/Walls/WallKit.cs) → mesh, collision mesh and lamp
   positions. No editor API, no `UnityEngine.Random`, no Splines package, so a generated town can
   call it on every client with paths made from its plan.
-- **`SplineWall`**: the hand tool. Turns the splines of a `SplineContainer` into paths and shows the
+- **[SplineWall](../../Assets/Scripts/Town/Walls/SplineWall.cs)**: the hand tool. Turns the splines of a `SplineContainer` into paths and shows the
   result, rebuilding when they change. Only this class and its editor use `com.unity.splines`.
 
 **Geometry.** The brick body, plinth, belt course, cornice and coping are swept along the path by
 code, because only a sweep with mitres joins two walls at any angle. Windows and doors are kit
-meshes (`Art/Blender/make_wall_kit.py`, pieces shared with `restyle_buildings.py`), standing on the
+meshes ([Art/Blender/make_wall_kit.py](../../Art/Blender/make_wall_kit.py), pieces shared with
+[restyle_buildings.py](../../Art/Blender/restyle_buildings.py)), standing on the
 wall's face as on the town's houses (no holes). Each run is shared out evenly into bays of at least
 `WallSpec.bayWidth`, without scaling the sections; on a curve their vertices bend along the path, and
-a bay on a tight bend stays plain brick (the sections' flat panels follow the chord, so the wall would come through them). A
+a bay on a tight bend stays plain brick (the sections' flat panels follow the chord, so the wall would come through
+them). A
 stone pillar stands on every corner and open end. A closed path gets a flat roof (ear clipping).
 
 **Saving.** The mesh is not saved: it is rebuilt when the component is enabled, so a wall costs its

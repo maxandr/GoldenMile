@@ -1,0 +1,247 @@
+# Runtime code catalog
+
+[Project map](../ProjectMap.md) · [Architecture](../Architecture.md)
+
+## Runtime code — Assets/Scripts
+
+### Networking — GoldenMile.Networking
+Details: [Docs/Architecture.md](../Architecture.md) (Networking), Docs/Decisions/.
+
+| File | Kind | Authority | Role |
+|---|---|---|---|
+| [Connection](../../Assets/Scripts/Networking/Connection.cs) | static | — | Single access point to the active backend: `Connection.Service`, `Connection.MaxPlayers` (4) |
+| [IConnectionService](../../Assets/Scripts/Networking/IConnectionService.cs) | interface | — | Create/join/leave a game (play = quick join or host, host, join by code, leave); also `ConnectionException` |
+| [UnitySessionConnection](../../Assets/Scripts/Networking/UnitySessionConnection.cs) | plain class | — | [IConnectionService](../../Assets/Scripts/Networking/IConnectionService.cs) over Multiplayer Services Sessions + Relay; the only backend caller; starts/stops the NetworkManager |
+| [PlayerSpawner](../../Assets/Scripts/Networking/PlayerSpawner.cs) | MonoBehaviour | server | On the NetworkManager: connection approval, refuses beyond `MaxPlayers`, picks spawn slot, keeps leavers' data |
+| [PlayerReturnData](../../Assets/Scripts/Networking/PlayerReturnData.cs) | plain class | server | What the server keeps of a leaver; also static `JoinTicket` (client's connection data: player key, town) |
+
+### Player — GoldenMile.Player
+Details: [Docs/Architecture.md](../Architecture.md) (Player), [Docs/Systems/Gameplay.md](../Systems/Gameplay.md).
+
+| File | Kind | Authority | Role |
+|---|---|---|---|
+| [PlayerNetwork](../../Assets/Scripts/Player/PlayerNetwork.cs) | NetworkBehaviour | owner | Thin network layer: enables owner-only components, announces `PlayerNetwork.Local` |
+| [ThirdPersonPlayer](../../Assets/Scripts/Player/ThirdPersonPlayer.cs) | MonoBehaviour | owner | Movement and Animator parameters from input; enabled only on the owner; `SpeedMultiplier`, `MovementLocked` |
+| [PlayerCamera](../../Assets/Scripts/Player/PlayerCamera.cs) | MonoBehaviour | owner | Scene camera: first person by default, V orbit view, orbits the ragdoll when down (look still works); adds [DistantLights](../../Assets/Scripts/Town/DistantLights.cs) |
+| [LocalPlayerCamera](../../Assets/Scripts/Player/LocalPlayerCamera.cs) | MonoBehaviour | owner | Points the scene's [PlayerCamera](../../Assets/Scripts/Player/PlayerCamera.cs) at this client's own player when it spawns |
+| [PlayerVitals](../../Assets/Scripts/Player/PlayerVitals.cs) | NetworkBehaviour | server | Health, intoxication, bladder (server-write NetworkVariables); implements [IIntoxicated](../../Assets/Scripts/Gameplay/IIntoxicated.cs); `Damage`, `Drink`, `Relieve` |
+| [PlayerWallet](../../Assets/Scripts/Player/PlayerWallet.cs) | NetworkBehaviour | server | Money in whole dollars (server-write); implements [IWallet](../../Assets/Scripts/Gameplay/IWallet.cs) |
+| [PlayerInventory](../../Assets/Scripts/Player/PlayerInventory.cs) | NetworkBehaviour | server | 5 slots (NetworkList of ids) + owner-written selected slot; melee/throw RPCs; implements [IItemHolder](../../Assets/Scripts/Items/IItemHolder.cs) |
+| [PlayerInteractor](../../Assets/Scripts/Player/PlayerInteractor.cs) | NetworkBehaviour | server | Owner focuses an [Interactable](../../Assets/Scripts/Gameplay/Interactable.cs), E sends `InteractRpc`, server re-checks range and `CanInteract` |
+| [PlayerHits](../../Assets/Scripts/Player/PlayerHits.cs) | NetworkBehaviour | server | The player as [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs): server takes health; a knockdown goes to the owner |
+| [PlayerKnockdown](../../Assets/Scripts/Player/PlayerKnockdown.cs) | NetworkBehaviour | owner | Ragdoll knockdown by [IKnockdownSource](../../Assets/Scripts/Gameplay/IKnockdownSource.cs), get-up, pose RPCs to others; also struct `RagdollPose` |
+| [Ragdoll](../../Assets/Scripts/Player/Ragdoll.cs) | MonoBehaviour | every client | Animated / simulated / posed bones; blends back to animation; built by [RagdollBuilder](../../Assets/Editor/RagdollBuilder.cs) |
+| [RootMotionRelay](../../Assets/Scripts/Player/RootMotionRelay.cs) | MonoBehaviour | owner | On the model: applies get-up root motion to the player root while `Active` |
+| [GetUpState](../../Assets/Scripts/Player/GetUpState.cs) | StateMachineBehaviour | owner | On GetUpBack/GetUpFront states: tells [PlayerKnockdown](../../Assets/Scripts/Player/PlayerKnockdown.cs) when getting up starts and ends |
+| [PlayerDrinking](../../Assets/Scripts/Player/PlayerDrinking.cs) | NetworkBehaviour | server | Server hands over a [DrinkData](../../Assets/Scripts/Drinks/DrinkData.cs); owner plays the Drink layer; server applies it at the end; implements [IDrinker](../../Assets/Scripts/Drinks/IDrinker.cs) |
+| [PlayerDrunkenness](../../Assets/Scripts/Player/PlayerDrunkenness.cs) | MonoBehaviour | owner | Rounds intoxication to a drunk level, sets Animator `Drunk` and slows the player |
+| [DrinkHandIK](../../Assets/Scripts/Player/DrinkHandIK.cs) | MonoBehaviour | every client | On the model: IK pass moving the left hand so the mug reaches the mouth |
+| [DrunkVision](../../Assets/Scripts/Player/DrunkVision.cs) | MonoBehaviour | every client | Local drunk view (blur, bloom, vignette, hue); creates itself on start; G cheat toggles |
+| [DrunkScreenPass](../../Assets/Scripts/Player/DrunkScreenPass.cs) | plain class | every client | URP `ScriptableRenderPass` for the swim/double-vision pass; enqueued by [DrunkVision](../../Assets/Scripts/Player/DrunkVision.cs) |
+| [PlayerDarts](../../Assets/Scripts/Player/PlayerDarts.cs) | NetworkBehaviour | server | Darts at the oche: owner aims/throws, server flies and scores; implements [IDartThrower](../../Assets/Scripts/Darts/IDartThrower.cs) |
+| [PlayerAbduction](../../Assets/Scripts/Player/PlayerAbduction.cs) | NetworkBehaviour | server | Server seizes/releases; owner floats the body in the beam; implements `IAbductable`, `IRescuer` |
+| [PlayerPersistence](../../Assets/Scripts/Player/PlayerPersistence.cs) | NetworkBehaviour | server | Hands position, vitals, money and inventory to [PlayerSpawner](../../Assets/Scripts/Networking/PlayerSpawner.cs) on leave; restores on return |
+| [DebugFreeCam](../../Assets/Scripts/Player/DebugFreeCam.cs) | MonoBehaviour | every client | F8 debug fly camera (local only, nothing networked); creates itself on start |
+
+### Gameplay — GoldenMile.Gameplay
+Details: [Docs/Systems/Gameplay.md](../Systems/Gameplay.md).
+
+| File | Kind | Authority | Role |
+|---|---|---|---|
+| [Interactable](../../Assets/Scripts/Gameplay/Interactable.cs) | NetworkBehaviour | server | Abstract base of everything usable with E: `Prompt`, `Range`, `CanInteract`, `Interact`; registry `All` |
+| [IKnockdownSource](../../Assets/Scripts/Gameplay/IKnockdownSource.cs) | interface | owner | A hazard that knocks players down by `Velocity` (implemented by [CarDriver](../../Assets/Scripts/Vehicles/CarDriver.cs)) |
+| [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) | interface | server | Something that can be struck; also struct `Hit` (damage, knockdown, point, impulse, attacker) |
+| [Impact](../../Assets/Scripts/Gameplay/Impact.cs) | static | server | `Impact.Strike`: the one call for every blow; applies the `Hit` and triggers [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs) |
+| [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs) | NetworkBehaviour | every client | Server decides the blow; every client plays the spring flinch on the nearest humanoid bone |
+| [HumanoidBones](../../Assets/Scripts/Gameplay/HumanoidBones.cs) | static | — | Finds the humanoid bone nearest to a point |
+| [IIntoxicated](../../Assets/Scripts/Gameplay/IIntoxicated.cs) | interface | — | Drunkenness others react to; also static registry `Intoxicated` (`All`) |
+| [IWallet](../../Assets/Scripts/Gameplay/IWallet.cs) | interface | — | Whoever has money; lets shops/recyclers work without Player |
+| [GameMessages](../../Assets/Scripts/Gameplay/GameMessages.cs) | static | every client | Short HUD messages for the local player (`Posted` event) |
+| [FootballBroadcast](../../Assets/Scripts/Gameplay/FootballBroadcast.cs) | MonoBehaviour | every client | Fixed goal timetable from the network clock for the bar TVs; sets shader globals |
+| [NavBlocker](../../Assets/Scripts/Gameplay/NavBlocker.cs) | static | server | Makes a fixed street object a carving NavMeshObstacle hole in the NPC NavMesh |
+| [SoloTimeScale](../../Assets/Scripts/Gameplay/SoloTimeScale.cs) | MonoBehaviour | every client | Solo game only: mouse wheel changes `Time.timeScale`; creates itself on start |
+| [Abduction](../../Assets/Scripts/Gameplay/Abduction.cs) | interface | server | `IAbductable`, `Abductables` registry, `IRescuer`, structs `TractorLift` and [Abduction](../../Assets/Scripts/Gameplay/Abduction.cs) (replicated carrier + time + ground height) |
+
+### Items — GoldenMile.Items
+Details: [Docs/Architecture.md](../Architecture.md) (Items), [Docs/Systems/Gameplay.md](../Systems/Gameplay.md).
+
+| File | Kind | Authority | Role |
+|---|---|---|---|
+| [ItemData](../../Assets/Scripts/Items/ItemData.cs) | ScriptableObject | — | An item kind (use, prefabs, damage, reach, timings); also enum `ItemUse` (Melee/Throw) |
+| [ItemDatabase](../../Assets/Scripts/Items/ItemDatabase.cs) | ScriptableObject | — | All [ItemData](../../Assets/Scripts/Items/ItemData.cs); the id is the index (never persist ids) |
+| [IItemHolder](../../Assets/Scripts/Items/IItemHolder.cs) | interface | server | Whoever can carry items ([PlayerInventory](../../Assets/Scripts/Player/PlayerInventory.cs)) |
+| [ItemPickup](../../Assets/Scripts/Items/ItemPickup.cs) | NetworkBehaviour | server | World item (Interactable "Pick up"): server-simulated Rigidbody, launch/throw, strikes [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) |
+| [ItemSpawnPoint](../../Assets/Scripts/Items/ItemSpawnPoint.cs) | MonoBehaviour | — | Scene marker where an item rests at game start |
+| [ItemSpawner](../../Assets/Scripts/Items/ItemSpawner.cs) | MonoBehaviour | server | On the NetworkManager: spawns each [ItemSpawnPoint](../../Assets/Scripts/Items/ItemSpawnPoint.cs)'s world prefab when hosting |
+| [TrashBin](../../Assets/Scripts/Items/TrashBin.cs) | NetworkBehaviour | server | In-scene Interactable: search for empty cans, refills after a delay |
+| [CanRecycler](../../Assets/Scripts/Items/CanRecycler.cs) | NetworkBehaviour | server | In-scene Interactable: takes empty cans from the holder, pays into the [IWallet](../../Assets/Scripts/Gameplay/IWallet.cs) |
+
+### Drinks — GoldenMile.Drinks
+Details: [Docs/Architecture.md](../Architecture.md) (Drinks and the bar).
+
+| File | Kind | Authority | Role |
+|---|---|---|---|
+| [DrinkData](../../Assets/Scripts/Drinks/DrinkData.cs) | ScriptableObject | — | A kind of drink (alcohol, volume, leftover `Empty`); [Assets/Data/Drinks/](../../Assets/Data/Drinks/) |
+| [IDrinker](../../Assets/Scripts/Drinks/IDrinker.cs) | interface | server | Someone who can drink a served drink ([PlayerDrinking](../../Assets/Scripts/Player/PlayerDrinking.cs)) |
+| [Bartender](../../Assets/Scripts/Drinks/Bartender.cs) | NetworkBehaviour | server | In-scene Interactable: E orders a beer, one mug on the counter at a time |
+| [DrinkPickup](../../Assets/Scripts/Drinks/DrinkPickup.cs) | NetworkBehaviour | server | Served mug (Interactable): E gives its [DrinkData](../../Assets/Scripts/Drinks/DrinkData.cs) to the [IDrinker](../../Assets/Scripts/Drinks/IDrinker.cs) and despawns it |
+
+### Darts — GoldenMile.Darts
+Details: [Docs/Architecture.md](../Architecture.md) (Darts), [Docs/Systems/Gameplay.md](../Systems/Gameplay.md).
+
+| File | Kind | Authority | Role |
+|---|---|---|---|
+| [Dartboard](../../Assets/Scripts/Darts/Dartboard.cs) | NetworkBehaviour | server | In-scene Interactable per bar: turn, scoring, best turn, throw broadcast |
+| [IDartThrower](../../Assets/Scripts/Darts/IDartThrower.cs) | interface | server | Someone who can play darts ([PlayerDarts](../../Assets/Scripts/Player/PlayerDarts.cs)) |
+| [DartboardLayout](../../Assets/Scripts/Darts/DartboardLayout.cs) | static | — | Board maths (sectors, rings, bull) shared by scoring and the face texture |
+| [DartFlight](../../Assets/Scripts/Darts/DartFlight.cs) | static | server | Ballistic arc `Simulate`/`Position`; also struct `DartHit` |
+| [DartBody](../../Assets/Scripts/Darts/DartBody.cs) | plain class | server | Tests a dart against a character's skinned mesh as posed now; hit kept relative to a bone |
+| [ThrownDart](../../Assets/Scripts/Darts/ThrownDart.cs) | MonoBehaviour | every client | Local dart flying the arc, sticking to the board or a bone; not a networked object |
+
+### Npc — GoldenMile.Npc
+Details: [Docs/Architecture.md](../Architecture.md) (Townsfolk NPCs, patrol),
+[Docs/Systems/Gameplay.md](../Systems/Gameplay.md), [Docs/Systems/Characters.md](../Systems/Characters.md).
+
+| File | Kind | Authority | Role |
+|---|---|---|---|
+| [NpcSpawner](../../Assets/Scripts/Npc/NpcSpawner.cs) | MonoBehaviour | server | On the NetworkManager: builds the NavMesh, starts [TownsfolkDirector](../../Assets/Scripts/Npc/TownsfolkDirector.cs), spawns patrol squads |
+| [TownsfolkDirector](../../Assets/Scripts/Npc/TownsfolkDirector.cs) | MonoBehaviour | server | Keeps ~16 townsfolk round each player; spawns out of doors, culls far ones |
+| [Townsperson](../../Assets/Scripts/Npc/Townsperson.cs) | NetworkBehaviour | server | One townsperson's errands and door phases (`Doorway` replicated) |
+| [NpcWander](../../Assets/Scripts/Npc/NpcWander.cs) | NetworkBehaviour | server | Runs the NavMeshAgent on the server, `Directed` mode, `WalkTo`, `Stagger`; drives Animator Speed |
+| [NpcHits](../../Assets/Scripts/Npc/NpcHits.cs) | NetworkBehaviour | server | Townsperson as [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs): shove and stagger |
+| [NpcAbduction](../../Assets/Scripts/Npc/NpcAbduction.cs) | NetworkBehaviour | server | Townsperson as `IAbductable`: suspends errand, moves body under the carrier |
+| [BarPatron](../../Assets/Scripts/Npc/BarPatron.cs) | NetworkBehaviour | server | In-scene seated bar customer; one replicated activity byte drives animation; [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) |
+| [PatronHead](../../Assets/Scripts/Npc/PatronHead.cs) | MonoBehaviour | every client | Turns a seated patron's head and shoulders towards the TV or neighbour (OnAnimatorIK) |
+| [GrandmaPatrol](../../Assets/Scripts/Npc/GrandmaPatrol.cs) | NetworkBehaviour | server | Anti-alcohol granny: patrol/alert/chase drunks via [IIntoxicated](../../Assets/Scripts/Gameplay/IIntoxicated.cs), beats them via `Impact.Strike`; [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) |
+| [PatrolSquad](../../Assets/Scripts/Npc/PatrolSquad.cs) | plain class | server | Shared state of a granny squad (leader, target, blows landed) |
+| [CaneGrip](../../Assets/Scripts/Npc/CaneGrip.cs) | MonoBehaviour | every client | Visual only: how a patrol granny holds and swings her cane |
+| [TownEntrances](../../Assets/Scripts/Npc/TownEntrances.cs) | static | server | The town's doors (houses, bars, hospital, prison) reachable on the NavMesh; also `Entrance`, enum `EntranceKind` |
+| [TownNavMesh](../../Assets/Scripts/Npc/TownNavMesh.cs) | static | server | Builds the town NavMesh from colliders and marks sidewalks/zebras as [Pedestrians](../../Assets/Scripts/Npc/Pedestrians.cs) area |
+| [Pedestrians](../../Assets/Scripts/Npc/Pedestrians.cs) | static | — | The `Sidewalk` NavMesh area index and mask |
+
+### Vehicles — GoldenMile.Vehicles
+Details: [Docs/Architecture.md](../Architecture.md) (Vehicles), [Docs/Systems/Gameplay.md](../Systems/Gameplay.md), ADR 0004.
+
+| File | Kind | Authority | Role |
+|---|---|---|---|
+| [TrafficSpawner](../../Assets/Scripts/Vehicles/TrafficSpawner.cs) | MonoBehaviour | server | On the NetworkManager: builds [TrafficNetwork](../../Assets/Scripts/Vehicles/TrafficNetwork.cs) and spawns `carCount` cars when hosting |
+| [TrafficNetwork](../../Assets/Scripts/Vehicles/TrafficNetwork.cs) | plain class | server | Lanes from [TownPlan](../../Assets/Scripts/Town/TownPlan.cs); also classes `TrafficLane` and `TrafficZone` (junction right of way) |
+| [CarDriver](../../Assets/Scripts/Vehicles/CarDriver.cs) | NetworkBehaviour | server | Drives one car along lanes (pure pursuit), brakes for people, turns at dead ends; implements [IKnockdownSource](../../Assets/Scripts/Gameplay/IKnockdownSource.cs) |
+| [CarWheels](../../Assets/Scripts/Vehicles/CarWheels.cs) | MonoBehaviour | every client | Spins and steers wheels from the car's actual movement; no network data |
+
+### Town — GoldenMile.Town
+Details: [Docs/Systems/Town.md](../Systems/Town.md), ADR 0009 (modular town).
+
+| File | Kind | Authority | Role |
+|---|---|---|---|
+| [TownPlan](../../Assets/Scripts/Town/TownPlan.cs) | plain class | — | The town as data (streets, junctions, lots, props, walls, houses, spawn); also lot/prop/segment structs and enums `LotKind`, `PropKind` |
+| [TownPlanner](../../Assets/Scripts/Town/TownPlanner.cs) | static | — | Grid-town plan from a seed (`System.Random`); also class `TownPlanSettings` |
+| [OrganicTownPlanner](../../Assets/Scripts/Town/OrganicTownPlanner.cs) | static | — | Organic-town plan from a seed (curved streets, line houses); also class `OrganicTownSettings` |
+| [TownKit](../../Assets/Scripts/Town/TownKit.cs) | ScriptableObject | — | Module prefabs the town is built from ([Assets/Prefabs/Town/TownKit.asset](../../Assets/Prefabs/Town/TownKit.asset)) |
+| [TownAssembler](../../Assets/Scripts/Town/TownAssembler.cs) | static | editor+runtime | Plan + kit → GameObjects and street/ground/wall meshes; also class `Result` |
+| [TownLayout](../../Assets/Scripts/Town/TownLayout.cs) | MonoBehaviour | every client | On the scene's `Town` root: keeps the plan at runtime (`Current`, `Set`) |
+| [TownHouse](../../Assets/Scripts/Town/TownHouse.cs) | MonoBehaviour | every client | Line house built from its outline by [WallMesher](../../Assets/Scripts/Town/Walls/WallMesher.cs) whenever enabled (mesh not saved) |
+| [TownMapTexture](../../Assets/Scripts/Town/TownMapTexture.cs) | static | — | Renders a [TownPlan](../../Assets/Scripts/Town/TownPlan.cs) into a top-down map texture; `Uv` for markers |
+| [DistantLights](../../Assets/Scripts/Town/DistantLights.cs) | MonoBehaviour | every client | Switches off point lights far from the camera (local); lives on the player camera |
+| [PolyLine](../../Assets/Scripts/Town/PolyLine.cs) | static | — | Flat polyline/polygon geometry in XZ, deterministic |
+| [MeshBuilder](../../Assets/Scripts/Town/MeshBuilder.cs) | plain class | — | Collects faces per material into one mesh with submeshes |
+
+### Town/Walls — GoldenMile.Town.Walls
+Details: [Docs/Systems/Town.md](../Systems/Town.md) (Spline walls), ADR 0005, ADR 0007.
+
+| File | Kind | Authority | Role |
+|---|---|---|---|
+| [WallMesher](../../Assets/Scripts/Town/Walls/WallMesher.cs) | static | editor+runtime | Sweeps wall body and mouldings along [WallPath](../../Assets/Scripts/Town/Walls/WallPath.cs), places kit sections; also `WallSpec`, `WallGeometry`, `DoorPlace` |
+| [WallPath](../../Assets/Scripts/Town/Walls/WallPath.cs) | plain class | — | Wall line as plain data: polyline cut into runs (also nested `Run`) |
+| [WallKit](../../Assets/Scripts/Town/Walls/WallKit.cs) | ScriptableObject | — | Window/door/moulding pieces of walls ([Assets/Prefabs/Town/WallKit.asset](../../Assets/Prefabs/Town/WallKit.asset)); also class `WallSection` |
+| [SplineWall](../../Assets/Scripts/Town/Walls/SplineWall.cs) | MonoBehaviour | editor+runtime | Hand tool: spline → [WallPath](../../Assets/Scripts/Town/Walls/WallPath.cs) → mesh; the only user of `com.unity.splines` |
+| [HouseDoor](../../Assets/Scripts/Town/Walls/HouseDoor.cs) | MonoBehaviour | every client | Local (not networked) swinging door, driven by [Townsperson](../../Assets/Scripts/Npc/Townsperson.cs)'s replicated phase; registry `All` |
+
+### UI — GoldenMile.UI
+Details: [Docs/Architecture.md](../Architecture.md) (UI).
+
+| File | Kind | Authority | Role |
+|---|---|---|---|
+| [SessionMenu](../../Assets/Scripts/UI/SessionMenu.cs) | MonoBehaviour | every client | Temporary IMGUI main menu: Play, Solo, Leave; talks only to `Connection.Service` |
+| [PlayerHud](../../Assets/Scripts/UI/PlayerHud.cs) | MonoBehaviour | every client | Temporary IMGUI HUD: vitals bars, inventory slots, money, E prompt, darts view, messages |
+| [TownMap](../../Assets/Scripts/UI/TownMap.cs) | MonoBehaviour | every client | Temporary IMGUI map (M), drawn from `TownLayout.Current` with bar/hospital/prison icons and player arrows |
+
+### Ufo — GoldenMile.Ufo
+Details: [Docs/Architecture.md](../Architecture.md) (Flying saucer),
+[Docs/Systems/Gameplay.md](../Systems/Gameplay.md), ADR 0008.
+
+| File | Kind | Authority | Role |
+|---|---|---|---|
+| [UfoDirector](../../Assets/Scripts/Ufo/UfoDirector.cs) | MonoBehaviour | server | On the NetworkManager: sends one saucer at a time at someone; U/I cheats (host, dev builds) |
+| [UfoSaucer](../../Assets/Scripts/Ufo/UfoSaucer.cs) | NetworkBehaviour | server | Saucer state machine (arrive, hunt, lift, carry, leave) over `IAbductable`; also enum `UfoState` |
+| [UfoVisuals](../../Assets/Scripts/Ufo/UfoVisuals.cs) | MonoBehaviour | every client | Hull lean and beam drawn from replicated state |
+| [UfoRescue](../../Assets/Scripts/Ufo/UfoRescue.cs) | NetworkBehaviour | server | Interactable on the saucer: E pulls a victim out of the beam while within reach |
+
+## Who lives where at runtime
+From the builders ([Assets/Editor/TownSceneBuilder.cs](../../Assets/Editor/TownSceneBuilder.cs),
+[PlayerPrefabBuilder.cs](../../Assets/Editor/PlayerPrefabBuilder.cs)); the scene and prefabs themselves were not
+opened.
+
+**`NetworkManager` object** (`TownSceneBuilder.AddPlayerRig` + `AddPlayer`):
+`UnityTransport`, `NetworkManager` (client-server, connection approval, player prefab `Player.prefab`,
+`DefaultNetworkPrefabs.asset`), [PlayerSpawner](../../Assets/Scripts/Networking/PlayerSpawner.cs),
+[SessionMenu](../../Assets/Scripts/UI/SessionMenu.cs), [PlayerHud](../../Assets/Scripts/UI/PlayerHud.cs),
+[FootballBroadcast](../../Assets/Scripts/Gameplay/FootballBroadcast.cs),
+[TownMap](../../Assets/Scripts/UI/TownMap.cs), [TownsfolkDirector](../../Assets/Scripts/Npc/TownsfolkDirector.cs), [NpcSpawner](../../Assets/Scripts/Npc/NpcSpawner.cs), [ItemSpawner](../../Assets/Scripts/Items/ItemSpawner.cs),
+[TrafficSpawner](../../Assets/Scripts/Vehicles/TrafficSpawner.cs),
+[UfoDirector](../../Assets/Scripts/Ufo/UfoDirector.cs) (added by `UfoPrefabBuilder.AddDirector`).
+
+**`Main Camera`**: `Camera`, `AudioListener`, `UniversalAdditionalCameraData`,
+[PlayerCamera](../../Assets/Scripts/Player/PlayerCamera.cs) (adds
+[DistantLights](../../Assets/Scripts/Town/DistantLights.cs) at runtime),
+[LocalPlayerCamera](../../Assets/Scripts/Player/LocalPlayerCamera.cs).
+
+**Root `Town` ** (the assembled town): [TownLayout](../../Assets/Scripts/Town/TownLayout.cs) (holds the plan;
+`Set(plan)`); under it the kit modules, generated street/ground/wall meshes and
+[TownHouse](../../Assets/Scripts/Town/TownHouse.cs) houses (houses spawn
+[HouseDoor](../../Assets/Scripts/Town/Walls/HouseDoor.cs)s as unsaved children).
+
+**`Player.prefab`** (`PlayerPrefabBuilder.Build`), on the root: `CharacterController`, `NetworkObject`,
+`NetworkTransform` (Owner), `NetworkAnimator` (Owner),
+[ThirdPersonPlayer](../../Assets/Scripts/Player/ThirdPersonPlayer.cs) (off; owner enables),
+[PlayerVitals](../../Assets/Scripts/Player/PlayerVitals.cs),
+[PlayerDrunkenness](../../Assets/Scripts/Player/PlayerDrunkenness.cs) (off; owner enables),
+[PlayerNetwork](../../Assets/Scripts/Player/PlayerNetwork.cs), [Ragdoll](../../Assets/Scripts/Player/Ragdoll.cs)
+(+ bodies/joints from [RagdollBuilder](../../Assets/Editor/RagdollBuilder.cs)),
+[PlayerKnockdown](../../Assets/Scripts/Player/PlayerKnockdown.cs),
+[PlayerDrinking](../../Assets/Scripts/Player/PlayerDrinking.cs),
+[PlayerDarts](../../Assets/Scripts/Player/PlayerDarts.cs),
+[HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs),
+[PlayerHits](../../Assets/Scripts/Player/PlayerHits.cs),
+[PlayerInventory](../../Assets/Scripts/Player/PlayerInventory.cs),
+[PlayerWallet](../../Assets/Scripts/Player/PlayerWallet.cs),
+[PlayerPersistence](../../Assets/Scripts/Player/PlayerPersistence.cs),
+[PlayerInteractor](../../Assets/Scripts/Player/PlayerInteractor.cs),
+[PlayerAbduction](../../Assets/Scripts/Player/PlayerAbduction.cs). On the model child (Animator):
+[RootMotionRelay](../../Assets/Scripts/Player/RootMotionRelay.cs),
+[DrinkHandIK](../../Assets/Scripts/Player/DrinkHandIK.cs), hand grips and the hidden `HeldMug`.
+
+**In-scene networked objects** placed by the scene builder: [Bartender](../../Assets/Scripts/Drinks/Bartender.cs)
+(one per bar), [Dartboard](../../Assets/Scripts/Darts/Dartboard.cs) (per bar),
+[BarPatron](../../Assets/Scripts/Npc/BarPatron.cs) (seated customers),
+[TrashBin](../../Assets/Scripts/Items/TrashBin.cs), [CanRecycler](../../Assets/Scripts/Items/CanRecycler.cs);
+[ItemSpawnPoint](../../Assets/Scripts/Items/ItemSpawnPoint.cs) markers (plain MonoBehaviours) mark where
+[ItemSpawner](../../Assets/Scripts/Items/ItemSpawner.cs) puts cues and balls.
+
+**Spawned prefabs** (all in `DefaultNetworkPrefabs.asset`): townsfolk
+([NpcWander](../../Assets/Scripts/Npc/NpcWander.cs), [Townsperson](../../Assets/Scripts/Npc/Townsperson.cs),
+[NpcHits](../../Assets/Scripts/Npc/NpcHits.cs), [NpcAbduction](../../Assets/Scripts/Npc/NpcAbduction.cs),
+[HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs), from
+[NpcPrefabBuilder](../../Assets/Editor/NpcPrefabBuilder.cs)), `PatrolGrandma`
+([GrandmaPatrol](../../Assets/Scripts/Npc/GrandmaPatrol.cs), [CaneGrip](../../Assets/Scripts/Npc/CaneGrip.cs)),
+cars ([CarDriver](../../Assets/Scripts/Vehicles/CarDriver.cs),
+[CarWheels](../../Assets/Scripts/Vehicles/CarWheels.cs)), `Saucer`
+([UfoSaucer](../../Assets/Scripts/Ufo/UfoSaucer.cs), [UfoVisuals](../../Assets/Scripts/Ufo/UfoVisuals.cs),
+[UfoRescue](../../Assets/Scripts/Ufo/UfoRescue.cs)), `BeerMug`
+([DrinkPickup](../../Assets/Scripts/Drinks/DrinkPickup.cs)), item world prefabs
+([ItemPickup](../../Assets/Scripts/Items/ItemPickup.cs)).
+
+**Created by themselves at start** (no scene object needed):
+[SoloTimeScale](../../Assets/Scripts/Gameplay/SoloTimeScale.cs),
+[DrunkVision](../../Assets/Scripts/Player/DrunkVision.cs),
+[DebugFreeCam](../../Assets/Scripts/Player/DebugFreeCam.cs).

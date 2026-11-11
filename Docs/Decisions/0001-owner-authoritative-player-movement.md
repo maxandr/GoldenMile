@@ -8,9 +8,9 @@ there is no combat or other interaction between players yet.
 ## Decision
 - The owning client simulates its own character. `NetworkTransform` and `NetworkAnimator`
   use `AuthorityMode = Owner`; position (XYZ) and yaw are synced, scale and pitch/roll are not.
-- The server decides who joins and where: `PlayerSpawner` does connection approval
+- The server decides who joins and where: [PlayerSpawner](../../Assets/Scripts/Networking/PlayerSpawner.cs) does connection approval
   (player limit, spawn slot and rotation).
-- `ThirdPersonPlayer` stays network-agnostic; `PlayerNetwork` enables it only on the owner.
+- [ThirdPersonPlayer](../../Assets/Scripts/Player/ThirdPersonPlayer.cs) stays network-agnostic; [PlayerNetwork](../../Assets/Scripts/Player/PlayerNetwork.cs) enables it only on the owner.
 - The Animator uses no triggers (replaced `Jump` with `VerticalSpeed`), because NetworkAnimator
   does not replicate `Animator.SetTrigger` and state must also reach late joiners.
 
