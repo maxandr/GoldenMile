@@ -9,7 +9,7 @@ namespace GoldenMile.Player
     /// Animator's head bone, so walking and drunk sway move the view), the head is hidden, and the
     /// body turns with the view (<see cref="ThirdPersonPlayer.FaceCamera"/>). V switches to an orbit
     /// view behind the player. While the player can't move (knocked down, getting up) the camera
-    /// always orbits the head, so the ragdoll is seen from outside.
+    /// always orbits the head, so the ragdoll is seen from outside, and the look input still turns it.
     /// The orbit pulls in when walls are in the way (needed inside the bar).
     /// Mouse / right stick to look, Esc frees the cursor, a click locks it again.
     /// Without a target (not in a game yet) the cursor stays free.
@@ -114,8 +114,8 @@ namespace GoldenMile.Player
                 }
                 if (!TryGetComponent(out DistantLights _)) gameObject.AddComponent<DistantLights>();
             }
-            look =actions.FindActionMap("Player", true).FindAction("Look", true);
             var cameraMap = actions.FindActionMap("Camera", true);
+            look = cameraMap.FindAction("Look", true);
             toggleView = cameraMap.FindAction("ToggleView", true);
             releaseCursor = cameraMap.FindAction("ReleaseCursor", true);
             lockCursor = cameraMap.FindAction("LockCursor", true);
@@ -129,7 +129,8 @@ namespace GoldenMile.Player
             toggleView.performed += OnToggleView;
             releaseCursor.performed += OnReleaseCursor;
             lockCursor.performed += OnLockCursor;
-            // Its own map: ThirdPersonPlayer disables the Player map while the body can't move.
+            // Its own map (Look lives here too): ThirdPersonPlayer disables the Player map while the
+            // body can't move, and the camera must still turn then (knocked down, getting up, abducted).
             actions.FindActionMap("Camera", true).Enable();
         }
 

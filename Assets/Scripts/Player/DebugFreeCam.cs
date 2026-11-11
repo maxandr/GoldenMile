@@ -35,7 +35,7 @@ namespace GoldenMile.Player
             go.AddComponent<DebugFreeCam>();
         }
 
-        // Cheats/DetachCamera (F8) and the Player map's movement, project-wide actions.
+        // Cheats/DetachCamera (F8), the Player map's movement and the Camera map's look, project-wide actions.
         InputAction toggleAction, moveAction, lookAction, upAction, downAction, sprintAction;
 
         PlayerCamera real;
@@ -56,7 +56,7 @@ namespace GoldenMile.Player
             if (actions == null) return;
             toggleAction = actions.FindAction("Cheats/DetachCamera");
             moveAction = actions.FindAction("Player/Move");
-            lookAction = actions.FindAction("Player/Look");
+            lookAction = actions.FindAction("Camera/Look");
             upAction = actions.FindAction("Player/Jump");
             downAction = actions.FindAction("Player/Crouch");
             sprintAction = actions.FindAction("Player/Sprint");

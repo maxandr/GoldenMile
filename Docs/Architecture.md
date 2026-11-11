@@ -22,7 +22,7 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
 - Movement and animation are **owner-authoritative** (ADR 0001): `NetworkTransform` and
   `NetworkAnimator` in Owner mode; `ThirdPersonPlayer` runs only on the owner.
 - `PlayerNetwork`: thin network layer; enables owner-only components, announces the local player.
-- `LocalPlayerCamera`: points the scene's `PlayerCamera` at the local player (first person by default, V toggles an orbit view; while knocked down it orbits the ragdoll).
+- `LocalPlayerCamera`: points the scene's `PlayerCamera` at the local player (first person by default, V toggles an orbit view; while knocked down it orbits the ragdoll, and the player can still rotate the camera).
 - Animator parameters are bools/floats only (`Speed`, `Grounded`, `VerticalSpeed`), so
   `NetworkAnimator` replicates them, including to late joiners.
 - **Knockdown** (`PlayerKnockdown` + `Ragdoll`): a car moving towards the player faster than
@@ -171,6 +171,8 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
   (maps `Player`, `Camera`, `Cheats`, `UI`); scripts subscribe to `performed`/`started` and
   unsubscribe on disable/despawn. No `Keyboard.current` / `Mouse.current` / `WasPressedThisFrame`
   polling; only continuous values (`Move`, `Look`, holding `Sprint`) are read every frame.
+  `Look` and the camera buttons live in the `Camera` map, not `Player`, because `ThirdPersonPlayer`
+  disables the `Player` map whenever the body is not controlled (knocked down, getting up, abducted).
 
 ## UI — `Assets/Scripts/UI/`, `GoldenMile.UI`
 - `SessionMenu`: temporary IMGUI menu with one Play button (`IConnectionService.PlayAsync`: quick-join any open game, or host a new open one; no join code); reads state and calls `Connection.Service` only.

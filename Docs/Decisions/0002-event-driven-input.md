@@ -27,6 +27,9 @@ not rebindable, keyboard-only, and every new cheat or hotkey added more polling 
 - Cheats are one map that can be disabled as a whole (e.g. in release builds).
 - Callbacks run in the Input System update (before `Update` by default), so they must only set
   state, not depend on frame order.
+- 2026-11-11: actions needed even when the body is not controlled (`Look`, ToggleView, ReleaseCursor,
+  LockCursor) live in the `Camera` map, not `Player`; `ThirdPersonPlayer` disables the `Player` map.
+  Add any new camera action to `Camera`.
 
 ## Rejected
 - Polling actions with `WasPressedThisFrame()`: still per-frame polling code in every script.
