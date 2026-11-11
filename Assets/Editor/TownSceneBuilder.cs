@@ -327,6 +327,9 @@ namespace GoldenMile.EditorTools
             netGo.AddComponent<GoldenMile.Items.ItemSpawner>();
 
             AddTraffic(netGo, options.cars);
+
+            // Now and then a flying saucer comes for someone.
+            UfoPrefabBuilder.AddDirector(netGo);
         }
 
         /// <summary>

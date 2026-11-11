@@ -51,7 +51,7 @@ namespace GoldenMile.EditorTools
             (BartenderModelPath, "M_Bartender", BartenderDir + "/Bartender_Albedo.png"),
         }.Concat(Townsfolk.Select(n => (TownsfolkModelPath(n), "M_" + n, $"Assets/Art/Characters/{n}/{n}_Albedo.png"))).ToArray();
         const string AnimDir = "Assets/Art/Characters/Animations";
-        static readonly string[] LoopingClips = { "Idle", "Walk", "Run", "Fall", "DrunkIdle", "DrunkIdle1", "WalkDrunk0", "WalkDrunk1", "WalkDrunk2", "WalkDrunk3", MeleeIdleClip,
+        static readonly string[] LoopingClips = { "Idle", "Walk", "Run", "Fall", "Abducted", "DrunkIdle", "DrunkIdle1", "WalkDrunk0", "WalkDrunk1", "WalkDrunk2", "WalkDrunk3", MeleeIdleClip,
             "GrandmaIdle", "GrandmaWalk", "ShakeFist",
             "SitIdle", "SitLook", "SitTalk", "SitCheer", "SitClap", "SitAngry", "SitYell" };
 
@@ -93,6 +93,12 @@ namespace GoldenMile.EditorTools
 
         // Get-up clips. They are trimmed to the movement in Mixamo already, so the whole take is used.
         static readonly string[] GetUpClips = { "GetUpBack", "GetUpFront" };
+
+        // The flying saucer. Abducted: Mixamo "Floating" (flailing in the air), looped while a tractor beam
+        // has the character. PullFree: Mixamo "Pulling A Rope" (14 s of it), cut to two heaves, played on the
+        // upper body by whoever pulls a victim out of the beam (PlayerAbduction).
+        public const float PullFirst = 20f, PullLast = 62f, PullSpeed = 1.2f;
+        public static float PullDuration => (PullLast - PullFirst) / ClipFrameRate / PullSpeed;
 
         // Speeds (m/s) at which the blend tree shows each clip; ThirdPersonPlayer feeds real speed,
         // so these must equal its walkSpeed / sprintSpeed.
@@ -251,6 +257,7 @@ namespace GoldenMile.EditorTools
                 if (name == "Throw") { clip.firstFrame = ThrowFirst; clip.lastFrame = ThrowLast; }
                 if (name == MeleeClip) { clip.firstFrame = SwingFirst; clip.lastFrame = SwingLast; }
                 if (name == "CaneStrike") { clip.firstFrame = CaneStrikeFirst; clip.lastFrame = CaneStrikeLast; }
+                if (name == "PullFree") { clip.firstFrame = PullFirst; clip.lastFrame = PullLast; }
             }
             importer.clipAnimations = clips;
         }
@@ -353,6 +360,8 @@ namespace GoldenMile.EditorTools
             ctrl.AddParameter("HoldMelee", AnimatorControllerParameterType.Bool);
             ctrl.AddParameter("Swinging", AnimatorControllerParameterType.Bool);
             ctrl.AddParameter("Throwing", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("Abducted", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("Pulling", AnimatorControllerParameterType.Bool);
             ctrl.parameters = ctrl.parameters.Select(p => { if (p.name == "Grounded") p.defaultBool = true; return p; }).ToArray();
 
             var sm = ctrl.layers[0].stateMachine;
@@ -417,9 +426,23 @@ namespace GoldenMile.EditorTools
                 t.hasExitTime = true; t.exitTime = 0.85f; t.hasFixedDuration = true; t.duration = 0.4f;
             }
 
+            // In a tractor beam (PlayerAbduction, NpcAbduction): flailing in the air, from any state,
+            // for as long as Abducted is set.
+            var abducted = LoadClip("Abducted");
+            if (abducted == null) Debug.LogWarning($"[CharacterSetup] {AnimDir}/Abducted.fbx is missing; the Abducted state will be empty.");
+            var abductedState = sm.AddState("Abducted", new Vector3(560, 180));
+            abductedState.motion = abducted;
+            var any = sm.AddAnyStateTransition(abductedState);
+            any.hasExitTime = false; any.hasFixedDuration = true; any.duration = 0.3f; any.canTransitionToSelf = false;
+            any.AddCondition(AnimatorConditionMode.If, 0, "Abducted");
+            t = abductedState.AddTransition(locomotion);
+            t.hasExitTime = false; t.hasFixedDuration = true; t.duration = 0.25f;
+            t.AddCondition(AnimatorConditionMode.IfNot, 0, "Abducted");
+
             // Item before Drink: drinking overrides a held stance.
             BuildItemLayer(ctrl);
             BuildDrinkLayer(ctrl);
+            BuildPullLayer(ctrl);
 
             EditorUtility.SetDirty(ctrl);
             AssetDatabase.SaveAssets();
@@ -486,6 +509,38 @@ namespace GoldenMile.EditorTools
             t = drink.AddTransition(empty);
             t.hasExitTime = false; t.hasFixedDuration = true; t.duration = 0.3f;
             t.AddCondition(AnimatorConditionMode.IfNot, 0, "Drinking");
+        }
+
+        /// <summary>
+        /// Layer "Pull" (PlayerAbduction): override, upper body only. Empty -> Pull (PullFree, two
+        /// heaves on a rope) while the Pulling bool is set: pulling someone out of a tractor beam.
+        /// </summary>
+        static void BuildPullLayer(AnimatorController ctrl)
+        {
+            var clip = LoadClip("PullFree");
+            if (clip == null) { Debug.LogWarning($"[CharacterSetup] {AnimDir}/PullFree.fbx is missing; no Pull layer."); return; }
+
+            ctrl.AddLayer("Pull");
+            var layers = ctrl.layers;
+            var layer = layers[layers.Length - 1];
+            layer.defaultWeight = 1f;
+            layer.blendingMode = AnimatorLayerBlendingMode.Override;
+            layer.avatarMask = UpperBodyMask();
+            ctrl.layers = layers;
+
+            var sm = layer.stateMachine;
+            var empty = sm.AddState("Empty", new Vector3(300, 0));
+            sm.defaultState = empty;
+            var pull = sm.AddState("Pull", new Vector3(300, 120));
+            pull.motion = clip;
+            pull.speed = PullSpeed;
+
+            var t = empty.AddTransition(pull);
+            t.hasExitTime = false; t.hasFixedDuration = true; t.duration = 0.15f;
+            t.AddCondition(AnimatorConditionMode.If, 0, "Pulling");
+            t = pull.AddTransition(empty);
+            t.hasExitTime = false; t.hasFixedDuration = true; t.duration = 0.25f;
+            t.AddCondition(AnimatorConditionMode.IfNot, 0, "Pulling");
         }
 
         /// <summary>

@@ -177,6 +177,16 @@ namespace GoldenMile.EditorTools
                 so.FindProperty("darts").objectReferenceValue = darts;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
+                // Tractor beams (the flying saucer): being carried off, and pulling others free.
+                var abduction = root.AddComponent<PlayerAbduction>();
+                so = new SerializedObject(abduction);
+                so.FindProperty("movement").objectReferenceValue = move;
+                so.FindProperty("controller").objectReferenceValue = cc;
+                so.FindProperty("knockdown").objectReferenceValue = knockdown;
+                so.FindProperty("animator").objectReferenceValue = animator;
+                so.FindProperty("pullDuration").floatValue = CharacterSetup.PullDuration;
+                so.ApplyModifiedPropertiesWithoutUndo();
+
                 System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(PrefabPath));
                 var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
                 Debug.Log("[GoldenMile] Player prefab built: " + PrefabPath);

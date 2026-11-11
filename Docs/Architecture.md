@@ -240,3 +240,12 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
   Vehicle Prefabs), registered in `DefaultNetworkPrefabs.asset`. Models: Meshy cars prepared by
   `Art/Blender/prepare_meshy_vehicle.py` (mesh cleanup + hole filling, wheels split off with
   their pivot on the axle), imported by `VehicleSetup` (list `VehicleSetup.Vehicles`).
+
+## Flying saucer — `Assets/Scripts/Ufo/`, `GoldenMile.Ufo` (ADR 0008)
+- Depends only on Gameplay: victims are `IAbductable` (`Gameplay/Abduction.cs`), implemented by
+  `PlayerAbduction` (Player) and `NpcAbduction` (Npc); neither references Ufo.
+- `UfoDirector` (server, NetworkManager) sends one `UfoSaucer` at a time. The saucer is
+  server-driven (state byte + victim reference replicated); `UfoVisuals` draws the hull and beam on
+  every machine; `UfoRescue` is the E interaction that pulls a victim out of the beam.
+- The server only tells a victim who carries it and since when (`Abduction`); the machine that
+  owns the victim's movement (the owner for a player, the server for an NPC) moves the body.

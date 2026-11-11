@@ -27,6 +27,7 @@ GameObject:
   - component: {fileID: 8010951922248644616}
   - component: {fileID: 9117056080922454774}
   - component: {fileID: 8221253527217246390}
+  - component: {fileID: 6872841718648588606}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -87,16 +88,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 0
+  GlobalObjectIdHash: 2824032653
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 0
+  m_InScenePlaced: 1
   ActiveSceneSynchronization: 0
-  SceneMigrationSynchronization: 1
+  SceneMigrationSynchronization: 0
   SpawnWithObservers: 1
   DontDestroyWithOwner: 0
   AutoObjectParentSync: 1
@@ -197,6 +198,14 @@ MonoBehaviour:
       ParameterType: 4
     - name: Throwing
       NameHash: -925255975
+      Synchronize: 1
+      ParameterType: 4
+    - name: Abducted
+      NameHash: 374718695
+      Synchronize: 1
+      ParameterType: 4
+    - name: Pulling
+      NameHash: -1479919055
       Synchronize: 1
       ParameterType: 4
   AnimatorParametersExpanded: 0
@@ -496,6 +505,27 @@ MonoBehaviour:
   darts: {fileID: 2553331145945948088}
   maxViewAngle: 35
   serverSlack: 1
+--- !u!114 &6872841718648588606
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1042039058564073675}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3380a89841a3ea9419a53211605358ed, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Player.PlayerAbduction
+  ShowTopMostFoldoutHeaderGroup: 1
+  movement: {fileID: 4572934381772753580}
+  controller: {fileID: 3411721735990953703}
+  knockdown: {fileID: 2506021671726370445}
+  animator: {fileID: 974042327807397304}
+  immunity: 45
+  ragdollHeight: 1.6
+  spin: 50
+  pullDuration: 1.1666666
 --- !u!1 &1716561066868907441
 GameObject:
   m_ObjectHideFlags: 0

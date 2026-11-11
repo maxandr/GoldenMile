@@ -18,6 +18,7 @@ GameObject:
   - component: {fileID: 4652843187666021447}
   - component: {fileID: 7812557707557925312}
   - component: {fileID: 4922779787595032659}
+  - component: {fileID: 6010747552197368616}
   m_Layer: 0
   m_Name: Skater
   m_TagString: Untagged
@@ -53,16 +54,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 0
+  GlobalObjectIdHash: 100401925
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 0
+  m_InScenePlaced: 1
   ActiveSceneSynchronization: 0
-  SceneMigrationSynchronization: 1
+  SceneMigrationSynchronization: 0
   SpawnWithObservers: 1
   DontDestroyWithOwner: 0
   AutoObjectParentSync: 1
@@ -163,6 +164,14 @@ MonoBehaviour:
       ParameterType: 4
     - name: Throwing
       NameHash: -925255975
+      Synchronize: 1
+      ParameterType: 4
+    - name: Abducted
+      NameHash: 374718695
+      Synchronize: 1
+      ParameterType: 4
+    - name: Pulling
+      NameHash: -1479919055
       Synchronize: 1
       ParameterType: 4
   AnimatorParametersExpanded: 0
@@ -279,6 +288,22 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   wander: {fileID: 861249716826641570}
   pushPerImpulse: 0.15
+--- !u!114 &6010747552197368616
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5803120211167987440}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 28b0d1c00f24c3846acc91f5c962ad8b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Npc.NpcAbduction
+  ShowTopMostFoldoutHeaderGroup: 1
+  animator: {fileID: 5377759478624848388}
+  spin: 50
+  gravity: 20
 --- !u!1001 &2002754284586547093
 PrefabInstance:
   m_ObjectHideFlags: 0

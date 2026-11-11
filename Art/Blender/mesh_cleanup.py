@@ -6,14 +6,23 @@
 clean() works on a mesh object in object mode:
 - merges duplicate vertices (closer than 1e-5),
 - deletes degenerate faces, loose edges and loose (hanging) vertices,
-- fills every hole (open boundary loop): holes_fill first, then each loop it skipped (pinched,
-  self-touching) on its own; new faces are triangulated and take the UVs, material and shading
-  of their neighbours,
-- recalculates normals.
-Prints what it did and returns the counts.
+- fills every hole (open boundary loop): a simple loop gets a fan of triangles round a new vertex
+  in its middle (a fan never reuses an edge that already has two faces, which a folded hull has
+  across its holes); anything else (pinched, self-touching) goes to holes_fill and is then closed
+  loop by loop. New faces take the material and shading of their neighbours and their UVs, unless
+  the hole lies across UV islands (the patch would show a smear of everything between them):
+  then the whole patch gets one neighbour's UV, i.e. one flat colour,
+- recalculates normals; if holes were filled, drops the file's custom normals (the patches have
+  none and would render black), so shading is computed from the faces again.
+Prints what it did and returns the counts, plus "patches": the middle of every filled hole (object
+space), for callers that tidy the surface round them.
 """
 import bmesh
 import bpy
+from mathutils import Vector
+
+# A hole whose rim spans more than this in UV space lies across UV islands.
+UV_ISLAND_GAP = 0.05
 
 
 def boundary_loops(bm):
@@ -32,6 +41,109 @@ def boundary_loops(bm):
                         stack.append(e2)
         loops.append(loop)
     return loops
+
+
+def ordered_ring(loop):
+    """The vertices of a simple boundary loop in order, or None if it is pinched or open."""
+    edges = set(loop)
+    start = loop[0].verts[0]
+    ring, v, came = [start], start, None
+    while True:
+        onward = [e for e in v.link_edges if e in edges and e is not came]
+        if len(onward) != (2 if came is None else 1):
+            return None
+        came = onward[0]
+        v = came.other_vert(v)
+        if v is start:
+            break
+        ring.append(v)
+        if len(ring) > len(loop):
+            return None
+    return ring if len(ring) == len(loop) and len(ring) >= 3 else None
+
+
+def face_groups(faces):
+    """Faces grouped into edge-connected patches."""
+    todo, groups = set(faces), []
+    while todo:
+        stack, group = [todo.pop()], []
+        while stack:
+            f = stack.pop()
+            group.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g in todo:
+                        todo.discard(g)
+                        stack.append(g)
+        groups.append(group)
+    return groups
+
+
+def fill_holes(bm):
+    """Closes every open boundary loop; returns the patches as (faces, middle)."""
+    patches, leftover = [], []
+    for loop in boundary_loops(bm):
+        ring = ordered_ring(loop)
+        if ring is None:
+            leftover.extend(loop)
+            continue
+        middle = sum((v.co for v in ring), Vector()) / len(ring)
+        if len(ring) == 3:
+            faces = [bm.faces.new(ring)]
+        else:
+            centre = bm.verts.new(middle)
+            faces = [bm.faces.new((ring[i], ring[(i + 1) % len(ring)], centre)) for i in range(len(ring))]
+        patches.append((faces, middle))
+    if leftover:
+        before = set(bm.faces)
+        bmesh.ops.holes_fill(bm, edges=[e for e in leftover if e.is_valid and e.is_boundary], sides=0)
+        for loop in boundary_loops(bm):
+            try:
+                bmesh.ops.contextual_create(bm, geom=loop)
+            except Exception:
+                try:
+                    bmesh.ops.edgenet_fill(bm, edges=loop)
+                except Exception as ex:
+                    print(f"[cleanup] could not fill a hole of {len(loop)} edges: {ex}")
+        made = [f for f in bm.faces if f not in before]
+        if made:
+            bmesh.ops.triangulate(bm, faces=made, quad_method="BEAUTY", ngon_method="BEAUTY")
+            made = [f for f in bm.faces if f not in before]
+            for group in face_groups(made):
+                vs = {v for f in group for v in f.verts}
+                patches.append((group, sum((v.co for v in vs), Vector()) / len(vs)))
+    return patches
+
+
+def dress_patch(bm, faces, old_faces):
+    """Material, shading and UVs for the faces that closed one hole."""
+    donors = {}   # vertex on the hole's rim -> a loop of an old face there
+    for f in faces:
+        for v in f.verts:
+            if v not in donors:
+                src = next((l for l in v.link_loops if l.face in old_faces), None)
+                if src is not None:
+                    donors[v] = src
+    if not donors:
+        return
+    old = next(iter(donors.values())).face
+    for f in faces:
+        f.material_index = old.material_index
+        f.smooth = old.smooth
+    uv = bm.loops.layers.uv.active
+    if uv is None:
+        return
+    uvs = [d[uv].uv.copy() for d in donors.values()]
+    spread = max(max(u[i] for u in uvs) - min(u[i] for u in uvs) for i in range(2))
+    mean = sum(uvs, Vector((0.0, 0.0))) / len(uvs)
+    for f in faces:
+        for loop in f.loops:
+            if spread > UV_ISLAND_GAP:
+                loop[uv].uv = uvs[0]
+            elif loop.vert in donors:
+                loop[uv].uv = donors[loop.vert][uv].uv.copy()
+            else:
+                loop[uv].uv = mean
 
 
 def clean(obj, merge_distance=1e-5):
@@ -54,42 +166,28 @@ def clean(obj, merge_distance=1e-5):
 
     open_edges = sum(1 for e in bm.edges if e.is_boundary)
     old_faces = set(bm.faces)
-    bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
-    for loop in boundary_loops(bm):
-        try:
-            bmesh.ops.contextual_create(bm, geom=loop)
-        except Exception:
-            try:
-                bmesh.ops.edgenet_fill(bm, edges=loop)
-            except Exception as ex:
-                print(f"[cleanup] could not fill a hole of {len(loop)} edges: {ex}")
-    new_faces = [f for f in bm.faces if f not in old_faces]
-    if new_faces:
-        bmesh.ops.triangulate(bm, faces=new_faces, quad_method="BEAUTY", ngon_method="BEAUTY")
-        new_faces = [f for f in bm.faces if f not in old_faces]
-        uv = bm.loops.layers.uv.active
-        for f in new_faces:
-            old = next((lf for v in f.verts for lf in v.link_faces if lf in old_faces), None)
-            if old is not None:
-                f.material_index = old.material_index
-                f.smooth = old.smooth
-            if uv is not None:
-                for loop in f.loops:
-                    src = next((l for l in loop.vert.link_loops if l.face in old_faces), None)
-                    if src is not None:
-                        loop[uv].uv = src[uv].uv.copy()
+    patches = fill_holes(bm)
+    for faces, _ in patches:
+        dress_patch(bm, faces, old_faces)
+    new_faces = sum(len(faces) for faces, _ in patches)
     open_left = sum(1 for e in bm.edges if e.is_boundary)
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    patch_points = [middle.copy() for _, middle in patches]
     bm.to_mesh(me)
     bm.free()
+    # Custom normals know nothing of the new faces (they come out black): back to computed ones.
+    dropped_normals = bool(patches) and "custom_normal" in me.attributes
+    if dropped_normals:
+        me.attributes.remove(me.attributes["custom_normal"])
     me.update()
 
     stats = dict(merged=merged, degenerate=len(degenerate), loose_edges=len(loose_edges),
-                 loose_verts=len(loose_verts), open_edges=open_edges, filled_faces=len(new_faces),
-                 open_left=open_left)
+                 loose_verts=len(loose_verts), open_edges=open_edges, filled_faces=new_faces,
+                 open_left=open_left, patches=patch_points)
     print(f"[cleanup] {obj.name}: {v0} verts / {f0} faces -> {len(me.vertices)} / {len(me.polygons)}; "
           f"merged {merged} duplicate verts; removed {len(degenerate)} degenerate faces, "
           f"{len(loose_edges)} loose edges, {len(loose_verts)} loose verts; "
-          f"filled holes: {open_edges} open edges -> {len(new_faces)} faces; open edges left: {open_left}")
+          f"filled holes: {open_edges} open edges -> {new_faces} faces; open edges left: {open_left}"
+          + ("; custom normals dropped (the patches had none)" if dropped_normals else ""))
     return stats

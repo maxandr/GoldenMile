@@ -54,6 +54,8 @@ namespace GoldenMile.Npc
         bool scriptEnter;
         int failures;
         Doorway pendingDoorway;
+        bool suspended;
+        bool rethink; // Pausing ends in a new errand, not the next stop
 
         public Doorway Phase => (Doorway)doorway.Value;
 
@@ -114,9 +116,32 @@ namespace GoldenMile.Npc
 
         // ------------------------------------------------------------ server
 
+        /// <summary>
+        /// Server: something else has the body (a tractor beam, <see cref="NpcAbduction"/>): the errand
+        /// stops and the agent is switched off until <see cref="ServerResume"/>.
+        /// </summary>
+        public void ServerSuspend()
+        {
+            if (!IsServer || suspended) return;
+            suspended = true;
+            wander.Halt();
+            wander.SetAgentActive(false);
+            wander.Animate(0f);
+        }
+
+        /// <summary>Server: back on their own feet where they now stand, on a new errand.</summary>
+        public void ServerResume()
+        {
+            if (!IsServer || !suspended) return;
+            suspended = false;
+            wander.SetAgentActive(true);
+            failures = 0;
+            NextErrand();
+        }
+
         void Update()
         {
-            if (!IsServer || !IsSpawned) return;
+            if (!IsServer || !IsSpawned || suspended) return;
             stateTime += Time.deltaTime;
             switch (state)
             {
@@ -127,7 +152,9 @@ namespace GoldenMile.Npc
                     Arrived();
                     break;
                 case State.Pausing:
-                    if (stateTime >= scriptDelay) NextStop();
+                    if (stateTime < scriptDelay) break;
+                    if (rethink) { rethink = false; NextErrand(); }
+                    else NextStop();
                     break;
                 case State.Lingering:
                     if (stateTime < 1f) break;
@@ -144,6 +171,7 @@ namespace GoldenMile.Npc
 
         void NextErrand()
         {
+            rethink = false;
             float roll = Random.value * director.ErrandWeightTotal;
             errand = roll < director.strollWeight ? Errand.Stroll
                 : roll < director.strollWeight + director.barWeight ? Errand.Bar
@@ -182,8 +210,12 @@ namespace GoldenMile.Npc
             }
             if (goal == null)
             {
-                // Nowhere to go in: keep strolling until the director drops them.
-                NextErrand();
+                // Nowhere to go and nowhere to go in (no stop could be found either): stand a moment and
+                // think again. Not straight away: picking the next errand in the same call recursed
+                // until the stack ran out when there was nothing to pick (StackOverflowException).
+                rethink = true;
+                scriptDelay = Random.Range(2f, 4f);
+                Enter(State.Pausing);
                 return;
             }
             wander.WalkTo(errand == Errand.Bar ? goal.inside : goal.street, errand == Errand.Bar ? NavMesh.AllAreas : Pedestrians.Mask);

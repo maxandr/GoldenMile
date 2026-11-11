@@ -153,6 +153,28 @@ namespace GoldenMile.Town
         public List<Wall> walls = new();
         /// <summary>The boundary of a town that is not a rectangle; no points: the town fills <see cref="bounds"/>.</summary>
         public Outline outline;
+        /// <summary>
+        /// Whether <paramref name="point"/> is inside the boundary wall (the play area), at least <paramref name="margin"/> m
+        /// from it. Height is ignored.
+        /// </summary>
+        public bool IsInside(Vector3 point, float margin = 0f)
+        {
+            if (outline.points is { Length: >= 3 })
+                return PolyLine.Contains(outline.points, point) && PolyLine.Distance(outline.points, point, true) >= margin;
+            return point.x >= bounds.min.x + margin && point.x <= bounds.max.x - margin
+                && point.z >= bounds.min.z + margin && point.z <= bounds.max.z - margin;
+        }
+
+        /// <summary>A random point on a street or its sidewalks (not on a stoop or in a yard): up to <paramref name="reach"/> m from a street's centre line.</summary>
+        public Vector3 RandomStreetPoint(System.Random rng, float reach)
+        {
+            StreetSegment street = streets[rng.Next(streets.Count)];
+            Vector3[] line = street.Points;
+            Vector3 p = PolyLine.At(line, (float)rng.NextDouble() * PolyLine.Length(line), out Vector3 direction);
+            float side = ((float)rng.NextDouble() * 2f - 1f) * reach;
+            return p + PolyLine.RightOf(direction) * side;
+        }
+
         public Vector3 spawnPoint;
         public float spawnYaw;
         /// <summary>Index in <see cref="lots"/> of the bar the players start in front of.</summary>

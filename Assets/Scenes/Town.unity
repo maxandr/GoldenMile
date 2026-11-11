@@ -99396,6 +99396,7 @@ GameObject:
   - component: {fileID: 1639470614}
   - component: {fileID: 1639470613}
   - component: {fileID: 1639470612}
+  - component: {fileID: 1639470624}
   m_Layer: 0
   m_Name: NetworkManager
   m_TagString: Untagged
@@ -99641,6 +99642,25 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1639470624
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1639470611}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc31e8464f178024c8e7b88ddc550f24, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Ufo.UfoDirector
+  saucerPrefab: {fileID: 7861983736755596527, guid: 0166137bf4d5f734ab3647f70770da96, type: 3}
+  firstVisit: {x: 90, y: 180}
+  interval: {x: 150, y: 300}
+  playerChance: 0.35
+  witnessRadius: 40
+  approachDistance: 150
+  approachHeight: 34
 --- !u!1001 &1640854866
 PrefabInstance:
   m_ObjectHideFlags: 0

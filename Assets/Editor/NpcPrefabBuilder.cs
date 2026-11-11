@@ -13,7 +13,7 @@ namespace GoldenMile.EditorTools
     /// Assets/Prefabs/Townsfolk/{name}.prefab and adds it to the network prefab list:
     ///   root  NetworkObject, NetworkTransform (Server), NetworkAnimator (Server),
     ///         NavMeshAgent (disabled; NpcWander enables it on the server), CapsuleCollider, NpcWander,
-    ///         Townsperson, HitReaction, NpcHits
+    ///         Townsperson, HitReaction, NpcHits, NpcAbduction
     ///   child the character model with its Animator (Mariner.controller, shared by all humanoids).
     /// GoldenMile > Build NPC Prefabs; TownSceneBuilder calls it too.
     /// </summary>
@@ -89,6 +89,12 @@ namespace GoldenMile.EditorTools
                 var hits = root.AddComponent<GoldenMile.Npc.NpcHits>();
                 so = new SerializedObject(hits);
                 so.FindProperty("wander").objectReferenceValue = wander;
+                so.ApplyModifiedPropertiesWithoutUndo();
+
+                // The flying saucer can carry them off (and players can pull them free).
+                var abduction = root.AddComponent<NpcAbduction>();
+                so = new SerializedObject(abduction);
+                so.FindProperty("animator").objectReferenceValue = animator;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
                 return PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabDir}/{name}.prefab");

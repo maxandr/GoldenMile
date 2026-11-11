@@ -728,6 +728,24 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
+                },
+                {
+                    "name": "SummonUfo",
+                    "type": "Button",
+                    "id": "b3f1a6d2-7c45-4e19-8a0b-6d2e9f4c1a57",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "SummonUfoForPlayer",
+                    "type": "Button",
+                    "id": "4d7a2c91-e5b3-4f08-9c6d-1a8e3b5f7d20",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
                 }
             ],
             "bindings": [
@@ -783,6 +801,28 @@
                     "processors": "",
                     "groups": ";Keyboard&Mouse",
                     "action": "DetachCamera",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "e84c2b17-5a93-4f6d-b1c8-27d0a3e96f44",
+                    "path": "<Keyboard>/u",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Keyboard&Mouse",
+                    "action": "SummonUfo",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "9b2e6f14-3c87-4a5d-b0e1-7f4c2d8a6e93",
+                    "path": "<Keyboard>/i",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Keyboard&Mouse",
+                    "action": "SummonUfoForPlayer",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }
