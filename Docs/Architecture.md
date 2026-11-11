@@ -1,7 +1,7 @@
 # GoldenMile architecture
 
 Overview of the systems and how they depend on each other. Decisions with their reasons are in
-`Docs/Decisions/`.
+`Docs/Decisions/`. A one-line-per-file index of the project is in `Docs/ProjectMap.md`.
 
 ```
 UI (SessionMenu) ──► Networking (IConnectionService, PlayerSpawner) ──► NGO / Multiplayer Services

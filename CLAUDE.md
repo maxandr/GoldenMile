@@ -31,7 +31,7 @@ Multiplayer is tested in the editor with **Multiplayer Play Mode** (`com.unity.m
 
 ## Systems (details in `Docs/`)
 
-Overview: `Docs/Architecture.md`; decisions: `Docs/Decisions/`.
+Where everything is: `Docs/ProjectMap.md`; overview: `Docs/Architecture.md`; decisions: `Docs/Decisions/`.
 
 - Town kit, planner/assembler, generated towns, spline walls, Irish pub: `Docs/Systems/Town.md`
 - Characters (Mariner, bartender, townsfolk), Mixamo animations, retargeting: `Docs/Systems/Characters.md` and the `character-pipeline` skill
@@ -52,4 +52,5 @@ Overview: `Docs/Architecture.md`; decisions: `Docs/Decisions/`.
 
 - Commit every asset together with its `.meta` file, and move or rename assets in the Unity Editor (or move the `.meta` along with the asset) so their GUIDs, and the references to them, stay intact. Scenes, prefabs and ScriptableObjects are YAML and reference each other by GUID.
 - **Input is event-driven** (`Docs/Decisions/0002-event-driven-input.md`): every key is an action in `Assets/InputSystem_Actions.inputactions` (cheats in the `Cheats` map), handled through `performed`/`started` callbacks. Never poll `Keyboard.current`/`Mouse.current`/`Gamepad.current` or `WasPressedThisFrame()` in `Update`; only continuous values (`Move`, `Look`, holding `Sprint`) are read per frame.
+- **Keep `Docs/ProjectMap.md` current**: a new script, scene, prefab folder, Blender script or GoldenMile menu item gets its line in the same change; GoldenMile > Check Project Map lists scripts, scenes and menu items the map is missing.
 - `Library/`, `Temp/`, `Obj/`, `Logs/` and `UserSettings/` are generated and git-ignored.
