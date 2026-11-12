@@ -13,9 +13,6 @@ MonoBehaviour:
   m_Name: SoundBank
   m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Gameplay.SoundBank
   peeStream: {fileID: 8300000, guid: 461d8330fb85bf547b1dabf7ea48cffa, type: 3}
-  zipDown: {fileID: 8300000, guid: aba5dcf89d37bfa41b4056bd4c05d6ca, type: 3}
-  zipUp: {fileID: 8300000, guid: 7a2f41401b8daa6448d4f35f9e3f9c86, type: 3}
-  peeSigh: {fileID: 8300000, guid: 3c78aeb4e5d2d464cbaca9945601896e, type: 3}
   hooliganWhistle: {fileID: 8300000, guid: 495ec47520f4753478ff8845b960cd64, type: 3}
   hooliganSobs:
   - {fileID: 8300000, guid: 64e583a394beee4499d8959ee70bea0f, type: 3}

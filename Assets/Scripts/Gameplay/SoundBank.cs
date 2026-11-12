@@ -15,10 +15,6 @@ namespace GoldenMile.Gameplay
         [Header("Peeing (PlayerPee)")]
         [Tooltip("Seamless loop of the stream hitting the ground.")]
         public AudioClip peeStream;
-        public AudioClip zipDown;
-        public AudioClip zipUp;
-        [Tooltip("Sigh of relief after a full bladder.")]
-        public AudioClip peeSigh;
 
         [Header("Hooligans")]
         public AudioClip hooliganWhistle;

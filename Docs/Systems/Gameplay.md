@@ -264,7 +264,7 @@ PeeHandIK, see [Characters](Characters.md)); the crotch is measured in the pelvi
 legs), so the mosaic and the stream follow the stance. From the
 flag every client plays the same scene locally: zip down, then a world-space particle stream from the crotch along
 the traced ballistic arc (speed falls as the bladder empties, it wanders more the drunker the player), splashes and a
-growing [PeePuddle](../../Assets/Scripts/Player/PeePuddle.cs) where it lands, a sigh, zip up; a flickering 6×6
+growing [PeePuddle](../../Assets/Scripts/Player/PeePuddle.cs) where it lands, zip up; a flickering 6×6
 mosaic quad faces the camera over the crotch for the whole time. Sounds come from the [sound bank](#sounds);
 materials `Assets/Art/Effects/M_Pee*` come from Build Player
 Prefab. The camera's orbit toggle moved from V to B for this;
@@ -329,7 +329,7 @@ too).
 
 Sound effects are WAV assets (16-bit mono, 44.1 kHz) in `Assets/Art/Audio/`, referenced by
 `Assets/Resources/SoundBank.asset` ([SoundBank](../../Assets/Scripts/Gameplay/SoundBank.cs), loaded once by name;
-audio only, every client reads the same bank): pee stream loop, zip down/up, sigh, hooligan whistle, three sobs.
+audio only, every client reads the same bank): pee stream loop, hooligan whistle, three sobs.
 Import settings: Decompress On Load, forced mono; the loop stays PCM so it does not click at the seam, the rest is
 Vorbis. Nothing is synthesized at runtime: the current WAVs were synthesized once and baked, and the synthesis code
 was removed (rule in [Development](../Development.md#assets-and-generated-content)). To change a sound, replace its WAV under the same name; a new

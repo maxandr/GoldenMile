@@ -13,7 +13,7 @@ namespace GoldenMile.Player
     /// peeing is a server-write NetworkVariable; from it every client plays the same scene locally: the fly
     /// zips down, the stream (a world-space particle system along the ballistic arc, stronger the fuller the
     /// bladder, wavering the drunker the player is) lands with splashes and leaves a growing
-    /// <see cref="PeePuddle"/>, a sigh of relief, then the zip up. The crotch is covered by a flickering
+    /// <see cref="PeePuddle"/>, then the zip up. The crotch is covered by a flickering
     /// mosaic quad facing the camera the whole time. The owner sets the Animator bool Peeing (the Pee layer
     /// of CharacterSetup, a Mixamo stance; NetworkAnimator replicates it). While peeing the owner stands still
     /// (<see cref="ThirdPersonPlayer.MovementLocked"/>; it can still turn in first person and aim).
@@ -59,7 +59,7 @@ namespace GoldenMile.Player
         [SerializeField] Color color = new(0.95f, 0.8f, 0.22f, 0.8f);
 
         // Timings of one session (s): the zip, then the stream; after the stop, the zip up, then the mosaic goes.
-        const float StreamDelay = 0.45f, SighDelay = 1.1f, ZipUpDelay = 0.35f, CoverAfter = 0.8f;
+        const float StreamDelay = 0.45f, ZipUpDelay = 0.35f, CoverAfter = 0.8f;
         const float StepTime = 0.025f, MaxFlight = 1.6f;
 
         readonly NetworkVariable<bool> peeing = new();
@@ -70,7 +70,6 @@ namespace GoldenMile.Player
 
         // Every client: the session as seen here.
         float sessionTime, afterTime = float.MaxValue;
-        bool sighed, zippedUp = true;
         Transform hips, leftLeg, rightLeg;
         const float HandBlend = 0.35f;
 
@@ -82,7 +81,7 @@ namespace GoldenMile.Player
         public Vector3 Crotch { get; private set; }
         public Quaternion PelvisRotation { get; private set; } = Quaternion.identity;
         ParticleSystem stream, splash;
-        AudioSource loopSource, oneShotSource;
+        AudioSource loopSource;
         Material streamInstance, puddleInstance;
         GameObject censor;
         Material censorInstance;
@@ -177,10 +176,7 @@ namespace GoldenMile.Player
             {
                 sessionTime = 0f;
                 afterTime = float.MaxValue;
-                sighed = false;
-                zippedUp = false;
                 puddle = null;
-                Play(SoundBank.Instance?.zipDown, 0.8f);
             }
             else
             {
@@ -217,16 +213,6 @@ namespace GoldenMile.Player
             if (peeing.Value) sessionTime += dt;
             else if (afterTime < float.MaxValue) afterTime += dt;
 
-            if (!peeing.Value && !zippedUp && afterTime >= ZipUpDelay)
-            {
-                zippedUp = true;
-                Play(SoundBank.Instance?.zipUp, 0.8f);
-            }
-            if (peeing.Value && !sighed && sessionTime >= SighDelay)
-            {
-                sighed = true;
-                if (vitals == null || vitals.Bladder > 0.25f) Play(SoundBank.Instance?.peeSigh, 0.7f);
-            }
         }
 
         void LateUpdate()
@@ -429,13 +415,12 @@ namespace GoldenMile.Player
             splashMain.startLifetime = new ParticleSystem.MinMaxCurve(0.15f, 0.35f);
             // No emission of its own: UpdateStream emits at world positions (world simulation space).
 
-            // Sound: a looping stream at the landing point, one-shots (zips, sigh) at the crotch.
+            // Sound: a looping stream at the landing point.
             var loopObject = new GameObject("PeeStreamAudio");
             loopObject.transform.SetParent(transform, false);
             loopSource = MakeSource(loopObject);
             loopSource.clip = SoundBank.Instance?.peeStream;
             loopSource.loop = true;
-            oneShotSource = MakeSource(stream.gameObject);
 
             censor = new GameObject("PeeCensor");
             censor.transform.SetParent(transform, false);
@@ -493,13 +478,6 @@ namespace GoldenMile.Player
             source.rolloffMode = AudioRolloffMode.Linear;
             source.dopplerLevel = 0f;
             return source;
-        }
-
-        void Play(AudioClip clip, float volume)
-        {
-            if (oneShotSource == null || clip == null) return;
-            oneShotSource.pitch = Random.Range(0.95f, 1.05f);
-            oneShotSource.PlayOneShot(clip, volume);
         }
 
         static Texture2D softDot;
