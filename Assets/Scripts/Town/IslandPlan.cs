@@ -4,12 +4,12 @@ using UnityEngine;
 
 namespace GoldenMile.Town
 {
-    public enum CoursePieceKind { Deck, Plank, Post, Crate, Barrel, Ramp, Step }
+    public enum CoursePieceKind { Deck, Plank, Post, Crate, Ramp, Step }
 
     /// <summary>
     /// One thing to stand on in the island bar's obstacle course. <see cref="center"/> is the middle of the
-    /// standable top face (world), <see cref="size"/> is x across, y thickness (Post/Barrel: height, Step: from the
-    /// basin floor to the tread), z along travel (Post/Barrel: x is the diameter). The rotation is
+    /// standable top face (world), <see cref="size"/> is x across, y thickness (Post: height, Step: from the
+    /// basin floor to the tread), z along travel (Post: x is the diameter). The rotation is
     /// <c>Quaternion.Euler(pitch, yaw, roll)</c>; a Ramp rises along its travel when <see cref="pitch"/> is negative.
     /// </summary>
     [Serializable]
@@ -20,7 +20,7 @@ namespace GoldenMile.Town
         public Vector3 size;
         public float yaw, pitch, roll;
 
-        public readonly bool IsRound => kind is CoursePieceKind.Post or CoursePieceKind.Barrel;
+        public readonly bool IsRound => kind == CoursePieceKind.Post;
         public readonly Quaternion Rotation => Quaternion.Euler(pitch, yaw, roll);
         public readonly Vector3 Forward => new(Mathf.Sin(yaw * Mathf.Deg2Rad), 0f, Mathf.Cos(yaw * Mathf.Deg2Rad));
         public readonly Vector3 Right => new(Mathf.Cos(yaw * Mathf.Deg2Rad), 0f, -Mathf.Sin(yaw * Mathf.Deg2Rad));

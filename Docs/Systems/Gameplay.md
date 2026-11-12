@@ -329,7 +329,7 @@ too).
 
 Sound effects are WAV assets (16-bit mono, 44.1 kHz) in `Assets/Art/Audio/`, referenced by
 `Assets/Resources/SoundBank.asset` ([SoundBank](../../Assets/Scripts/Gameplay/SoundBank.cs), loaded once by name;
-audio only, every client reads the same bank): pee stream loop, hooligan whistle, three sobs.
+audio only, every client reads the same bank): pee stream loop, hooligan whistle, three sobs, the pond splash (`waterSplash`, [PlayerWaterSplash](../../Assets/Scripts/Player/PlayerWaterSplash.cs)).
 Import settings: Decompress On Load, forced mono; the loop stays PCM so it does not click at the seam, the rest is
 Vorbis. Nothing is synthesized at runtime: the current WAVs were synthesized once and baked, and the synthesis code
 was removed (rule in [Development](../Development.md#assets-and-generated-content)). To change a sound, replace its WAV under the same name; a new

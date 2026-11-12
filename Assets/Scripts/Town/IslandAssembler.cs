@@ -170,11 +170,10 @@ namespace GoldenMile.Town
                 switch (p.kind)
                 {
                     case CoursePieceKind.Post:
-                    case CoursePieceKind.Barrel:
                     {
                         float h = p.size.y;
                         Prim(PrimitiveType.Cylinder, name, folder, p.center + down * (h * 0.5f), new Vector3(p.size.x, h * 0.5f, p.size.x), rot,
-                            p.kind == CoursePieceKind.Post ? kit.woodDark : kit.wood, true);
+                            kit.woodDark, true);
                         break;
                     }
                     default:

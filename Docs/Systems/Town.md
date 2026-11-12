@@ -189,7 +189,7 @@ star-shaped round the island centre (48 rays, kept a 2.5 m bank from the block f
 street and 1.8 m deep, the island radius 15 m, the bar's front 3.5 m inside the island wall, facing the end of the
 course. The course starts where the basin comes closest to the block front and runs either way round: 11 stone steps
 (1.6 m wide, 0.4 m tread, about 0.29 m rise) from the gate down the bank wall to a pier, then a plank, 4 stepping
-posts, 3 crates, 4 tilted barrels, checkpoint deck 1, a 15° ramp and platform, a 4-board broken bridge, checkpoint
+posts, 3 crates, checkpoint deck 1, a 15° ramp and platform, a 4-board broken bridge, checkpoint
 deck 2, a sprint plank across the 3 m gap, a landing deck and 11 steps up the island wall. Tops are 0.5-2.4 m above
 the water, so at least 1.8 m below the street. `Design` solves edge-to-edge gaps (≤ 2.8 m, one 3 m sprint gap; rises
 ≤ 0.8 m), drops the ramp and then the crates when the course would sweep over 300° or fail, and `Validate` (also run
@@ -201,7 +201,7 @@ either side of the gate.
 [TownAssembler](../../Assets/Scripts/Town/TownAssembler.cs), runtime-compatible) builds under a child `Island` of the
 town: `Pond` (stone walls, sand floor, MeshCollider), `Water` (no collider), `IslandGround` (stone wall, grass top),
 `Apron` (sidewalk slab at `TownPlan.SidewalkHeight`), `Course` (primitives with the `TownKit` island materials; posts
-and barrels have convex MeshColliders so their tops stay flat, the thin supports have none), `Lanterns` (point lights
+have convex MeshColliders so their tops stay flat, the thin supports have none), `Lanterns` (point lights
 registered with [DistantLights](../../Assets/Scripts/Town/DistantLights.cs)) and `Railing` (one mesh, a 1.7 m
 BoxCollider per segment). `TownAssembler.BuildGroundWithHole` replaces the ground quad by four box strips round the
 basin's bounding rectangle (plus 2 m) and a `GroundRing` mesh between that rectangle and the basin edge. The bar
@@ -213,6 +213,16 @@ and whether the island was reached (inside its radius at street height). A playe
 0.6 m below the water is teleported (1 s cooldown, not while knocked down) to the exit outside the gate if they had
 reached the island, else to the last checkpoint, else to the pier; `ThirdPersonPlayer.ResetVelocity` clears their
 motion.
+
+**Water and splash.** `Water` uses [M_Water](../../Assets/Art/Town/Materials/M_Water.mat) on the transparent URP shader
+[Water.shader](../../Assets/Art/Town/Water.shader) (`GoldenMile/Water`): world-space scrolling procedural noise ripples
+give the normal, fresnel blends the deep/shallow colour into a lighter sky tint, glints of the main light and of the
+lanterns (Forward and Forward+), faint foam on the crests, fog; no textures, flat mesh. `TownKitBuilder.EnsureWaterMaterial`
+switches the existing material to it without changing its GUID. [PlayerWaterSplash](../../Assets/Scripts/Player/PlayerWaterSplash.cs)
+runs on every client (not owner only; the replicated transform is enough): when the player's position goes from above
+`waterLevel` to below it inside `InPond`, at a downward speed of at least 1 m/s, it plays droplets, an expanding foam ring
+and the `waterSplash` clip of the [sound bank](Gameplay.md#sounds) at the surface point (louder and bigger with the fall
+speed; steps over 3 m in one frame, i.e. teleports, and a 0.5 s cooldown are ignored).
 
 **NPCs and map.** [TownNavMesh](../../Assets/Scripts/Npc/TownNavMesh.cs) marks the `Island` subtree Not Walkable,
 [TownEntrances](../../Assets/Scripts/Npc/TownEntrances.cs) skips the island bar, and

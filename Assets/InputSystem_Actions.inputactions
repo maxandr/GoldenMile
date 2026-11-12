@@ -777,6 +777,15 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
+                },
+                {
+                    "name": "TeleportToNextBar",
+                    "type": "Button",
+                    "id": "6f2b9d47-1c3e-4a85-b7d0-3e9a5c1f8b62",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
                 }
             ],
             "bindings": [
@@ -854,6 +863,17 @@
                     "processors": "",
                     "groups": ";Keyboard&Mouse",
                     "action": "SummonUfoForPlayer",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "c3a8e51d-7b24-4f96-a0d2-5e1b9c7f3a48",
+                    "path": "<Keyboard>/f7",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Keyboard&Mouse",
+                    "action": "TeleportToNextBar",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

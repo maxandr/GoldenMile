@@ -245,11 +245,6 @@ namespace GoldenMile.Town
                 Add(CoursePieceKind.Crate, Vector3.one, 1.8f, 1.8f, -0.3f, Jit(8f));
             }
 
-            float[] barrelTop = { 0.6f, 0.5f, 0.7f, 0.6f }, barrelV = { 0.6f, 0f, -0.6f, 0f }, barrelGap = { 2.15f, 1.9f, 1.9f, 2f };
-            for (int i = 0; i < 4; i++)
-                Add(CoursePieceKind.Barrel, new Vector3(0.8f, 1.2f, 0.8f), barrelTop[i], barrelGap[i], barrelV[i], Jit(180f),
-                    pitchJitter: Jit(3f), rollJitter: Jit(3f));
-
             Add(CoursePieceKind.Deck, new Vector3(3f, 0.15f, 3f), 1.2f, 2f, tag: 1);
 
             float deckTop = 1.2f;
@@ -278,7 +273,7 @@ namespace GoldenMile.Town
             for (int i = 0; i < list.Count; i++)
             {
                 Spec s = list[i];
-                float length = s.kind is CoursePieceKind.Post or CoursePieceKind.Barrel ? s.size.x
+                float length = s.kind == CoursePieceKind.Post ? s.size.x
                     : s.kind == CoursePieceKind.Ramp ? s.size.z * Mathf.Cos(s.pitch * Mathf.Deg2Rad) : s.size.z;
                 s.nominal = along + s.gap + length * 0.5f;
                 along = s.nominal + length * 0.5f;

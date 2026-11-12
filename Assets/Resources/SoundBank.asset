@@ -18,3 +18,4 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 64e583a394beee4499d8959ee70bea0f, type: 3}
   - {fileID: 8300000, guid: 59fe93f680ad85e4db99fe3e442cd4d3, type: 3}
   - {fileID: 8300000, guid: 37bc291497e028543ab1d294bade3f17, type: 3}
+  waterSplash: {fileID: 8300000, guid: 047266fb9f30f9241a90f77b0367eba4, type: 3}

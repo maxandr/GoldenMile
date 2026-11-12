@@ -34,6 +34,8 @@ Details: [Docs/Architecture.md](../Architecture.md) (Player), [Docs/Systems/Game
 | [PlayerDrinking](../../Assets/Scripts/Player/PlayerDrinking.cs) | NetworkBehaviour | server | Server hands over a [DrinkData](../../Assets/Scripts/Drinks/DrinkData.cs); owner plays the Drink layer; server applies it at the end; implements [IDrinker](../../Assets/Scripts/Drinks/IDrinker.cs) |
 | [PlayerDrunkenness](../../Assets/Scripts/Player/PlayerDrunkenness.cs) | MonoBehaviour | owner | Rounds intoxication to a drunk level, sets Animator `Drunk` and slows the player |
 | [PlayerWaterRespawn](../../Assets/Scripts/Player/PlayerWaterRespawn.cs) | MonoBehaviour | owner | Island bar of a generated town (reads `TownLayout.Current.Plan`): sinking 0.6 m below the water in the basin teleports the owner to the furthest checkpoint reached (or the start; after reaching the island, the exit); waits while knocked down; 1 s cooldown |
+| [PlayerWaterSplash](../../Assets/Scripts/Player/PlayerWaterSplash.cs) | MonoBehaviour | all clients | Local visual and sound only: when the transform crosses the island pond's water level downwards inside the basin, plays droplets, a foam ring and the sound bank `waterSplash` at the surface point; ignores teleports (>3 m per frame) and has a 0.5 s cooldown; material `M_WaterSplash` wired by Build Player Prefab |
+| [PlayerBarTeleportCheat](../../Assets/Scripts/Player/PlayerBarTeleportCheat.cs) | MonoBehaviour | owner | Cheat (editor and development builds): F7 (`Cheats/TeleportToNextBar`) teleports the owner 1.6 m in front of the next bar in plan order after the nearest one, facing its door; not while knocked down |
 | [DrinkHandIK](../../Assets/Scripts/Player/DrinkHandIK.cs) | MonoBehaviour | every client | On the model: IK pass moving the left hand so the mug reaches the mouth |
 | [DrunkVision](../../Assets/Scripts/Player/DrunkVision.cs) | MonoBehaviour | every client | Local drunk view (blur, bloom, vignette, hue); creates itself on start; G cheat toggles |
 | [DrunkScreenPass](../../Assets/Scripts/Player/DrunkScreenPass.cs) | plain class | every client | URP `ScriptableRenderPass` for the swim/double-vision pass; enqueued by [DrunkVision](../../Assets/Scripts/Player/DrunkVision.cs) |
@@ -231,7 +233,8 @@ opened.
 [PlayerInteractor](../../Assets/Scripts/Player/PlayerInteractor.cs),
 [PlayerAbduction](../../Assets/Scripts/Player/PlayerAbduction.cs),
 [PlayerPee](../../Assets/Scripts/Player/PlayerPee.cs),
-[PlayerWaterRespawn](../../Assets/Scripts/Player/PlayerWaterRespawn.cs) (off; owner enables). On the model child (Animator):
+[PlayerWaterRespawn](../../Assets/Scripts/Player/PlayerWaterRespawn.cs),
+[PlayerBarTeleportCheat](../../Assets/Scripts/Player/PlayerBarTeleportCheat.cs) (off; owner enables). On the model child (Animator):
 [RootMotionRelay](../../Assets/Scripts/Gameplay/RootMotionRelay.cs),
 [DrinkHandIK](../../Assets/Scripts/Player/DrinkHandIK.cs), [PeeHandIK](../../Assets/Scripts/Player/PeeHandIK.cs), hand grips and the hidden `HeldMug`.
 

@@ -128,13 +128,18 @@ namespace GoldenMile.EditorTools
                 var waterRespawn = root.AddComponent<PlayerWaterRespawn>();
                 waterRespawn.enabled = false;
 
+                // Cheat: F7 teleports to the next bar (owner-only, wired below).
+                var barCheat = root.AddComponent<PlayerBarTeleportCheat>();
+                barCheat.enabled = false;
+
                 var net = root.AddComponent<PlayerNetwork>();
                 so = new SerializedObject(net);
                 var ownerOnly = so.FindProperty("ownerOnly");
-                ownerOnly.arraySize = 3;
+                ownerOnly.arraySize = 4;
                 ownerOnly.GetArrayElementAtIndex(0).objectReferenceValue = move;
                 ownerOnly.GetArrayElementAtIndex(1).objectReferenceValue = drunkenness;
                 ownerOnly.GetArrayElementAtIndex(2).objectReferenceValue = waterRespawn;
+                ownerOnly.GetArrayElementAtIndex(3).objectReferenceValue = barCheat;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
                 // Ragdoll and getting knocked down by cars.
@@ -169,7 +174,20 @@ namespace GoldenMile.EditorTools
                 so.FindProperty("knockdown").objectReferenceValue = knockdown;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
-                var drinking = root.AddComponent<PlayerDrinking>();
+                so = new SerializedObject(barCheat);
+                so.FindProperty("controller").objectReferenceValue = cc;
+                so.FindProperty("networkTransform").objectReferenceValue = nt;
+                so.FindProperty("movement").objectReferenceValue = move;
+                so.FindProperty("knockdown").objectReferenceValue = knockdown;
+                so.ApplyModifiedPropertiesWithoutUndo();
+
+                // Splash when anyone falls into the island pond: runs on every client, not owner-only.
+                var waterSplash = root.AddComponent<PlayerWaterSplash>();
+                so = new SerializedObject(waterSplash);
+                so.FindProperty("particleMaterial").objectReferenceValue = PeeMaterial("M_WaterSplash", "Universal Render Pipeline/Particles/Unlit", true);
+                so.ApplyModifiedPropertiesWithoutUndo();
+
+                var drinking =root.AddComponent<PlayerDrinking>();
                 so = new SerializedObject(drinking);
                 so.FindProperty("animator").objectReferenceValue = animator;
                 so.FindProperty("knockdown").objectReferenceValue = knockdown;

@@ -2,7 +2,7 @@
 
 ## Context
 We want one bar that has to be earned: it stands on an island and players reach it by jumping across a
-course of planks, posts, crates and barrels over water. A first try was a separate hand-tuned map
+course of planks, posts and crates over water. A first try was a separate hand-tuned map
 (`IslandBar.unity`, its own scene builder and a Gameplay `WaterRespawn`). It had no town around it (no map,
 townsfolk, traffic, saucer), so it was a side level rather than part of the game. Towns are generated per game
 (ADR [0006](0006-generated-towns.md), ADR [0009](0009-modular-town.md)), so the island has to come out of the
@@ -63,3 +63,6 @@ same seed as the rest of the town, fit whatever block the generator makes, and s
 - **Trigger colliders for the water and checkpoints**: the plan already knows the basin outline, water level and
   checkpoints, so the owner tests its own position against them; no extra physics objects to build, network or
   keep in sync.
+
+Update 2026-11-12: the 4 tilted barrels between the crates and checkpoint deck 1 were removed from the course (and
+`CoursePieceKind.Barrel` from the code); players found them too hard to land on.

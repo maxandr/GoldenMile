@@ -109,7 +109,7 @@ namespace GoldenMile.EditorTools
             kit.laneLine = M("M_LineWhite");
             kit.grass = M("M_Grass");
             kit.wall = M("M_BrickDark");
-            kit.water = EnsureMaterial("M_Water", new Color(0.04f, 0.18f, 0.24f), 0.92f);
+            kit.water = EnsureWaterMaterial();
             kit.sand = EnsureMaterial("M_Sand", new Color(0.76f, 0.66f, 0.45f), 0.1f);
             kit.stone = M("M_Stone");
             kit.wood = M("M_Wood");
@@ -346,6 +346,24 @@ namespace GoldenMile.EditorTools
         /// <summary>The lamp glass as it is now (the wall kit uses it without rebuilding the materials).</summary>
         public static Material LoadLampGlass() =>
             AssetDatabase.LoadAssetAtPath<Material>(LampGlassPath) is { } glass ? glass : LampGlass(LoadPaletteMaterials());
+
+        /// <summary>M_Water on the GoldenMile/Water shader (Water.shader). An existing material keeps its asset and GUID: only the shader is switched.</summary>
+        public static Material EnsureWaterMaterial()
+        {
+            string path = $"{MaterialDir}/M_Water.mat";
+            var shader = Shader.Find("GoldenMile/Water");
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(shader) { name = "M_Water" };
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            else if (mat.shader != shader) mat.shader = shader;
+            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            EditorUtility.SetDirty(mat);
+            AssetDatabase.SaveAssets();
+            return mat;
+        }
 
         /// <summary>A plain lit material outside the palette: CreateMaterials recreates the palette ones on every build, this one is kept.</summary>
         static Material EnsureMaterial(string name, Color color, float smoothness)

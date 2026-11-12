@@ -21,6 +21,10 @@ namespace GoldenMile.Gameplay
         [Tooltip("Sobs of a fleeing hooligan; one is picked at random.")]
         public AudioClip[] hooliganSobs;
 
+        [Header("Water")]
+        [Tooltip("A player falling into the island bar's pond (PlayerWaterSplash).")]
+        public AudioClip waterSplash;
+
         static SoundBank instance;
 
         /// <summary>The bank in Resources, loaded once; null (with an error) if the asset is missing.</summary>
