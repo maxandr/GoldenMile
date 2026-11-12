@@ -17,7 +17,7 @@ namespace GoldenMile.Player
     /// mosaic quad facing the camera the whole time. The owner sets the Animator bool Peeing (the Pee layer
     /// of CharacterSetup, a Mixamo stance; NetworkAnimator replicates it). While peeing the owner stands still
     /// (<see cref="ThirdPersonPlayer.MovementLocked"/>; it can still turn in first person and aim).
-    /// Sounds are <see cref="PeeSounds"/>.
+    /// Sounds come from <see cref="SoundBank"/>.
     /// </summary>
     public class PlayerPee : NetworkBehaviour
     {
@@ -180,7 +180,7 @@ namespace GoldenMile.Player
                 sighed = false;
                 zippedUp = false;
                 puddle = null;
-                Play(PeeSounds.ZipDown, 0.8f);
+                Play(SoundBank.Instance?.zipDown, 0.8f);
             }
             else
             {
@@ -220,12 +220,12 @@ namespace GoldenMile.Player
             if (!peeing.Value && !zippedUp && afterTime >= ZipUpDelay)
             {
                 zippedUp = true;
-                Play(PeeSounds.ZipUp, 0.8f);
+                Play(SoundBank.Instance?.zipUp, 0.8f);
             }
             if (peeing.Value && !sighed && sessionTime >= SighDelay)
             {
                 sighed = true;
-                if (vitals == null || vitals.Bladder > 0.25f) Play(PeeSounds.Sigh, 0.7f);
+                if (vitals == null || vitals.Bladder > 0.25f) Play(SoundBank.Instance?.peeSigh, 0.7f);
             }
         }
 
@@ -433,7 +433,7 @@ namespace GoldenMile.Player
             var loopObject = new GameObject("PeeStreamAudio");
             loopObject.transform.SetParent(transform, false);
             loopSource = MakeSource(loopObject);
-            loopSource.clip = PeeSounds.Stream;
+            loopSource.clip = SoundBank.Instance?.peeStream;
             loopSource.loop = true;
             oneShotSource = MakeSource(stream.gameObject);
 
@@ -497,7 +497,7 @@ namespace GoldenMile.Player
 
         void Play(AudioClip clip, float volume)
         {
-            if (oneShotSource == null) return;
+            if (oneShotSource == null || clip == null) return;
             oneShotSource.pitch = Random.Range(0.95f, 1.05f);
             oneShotSource.PlayOneShot(clip, volume);
         }

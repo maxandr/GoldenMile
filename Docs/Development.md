@@ -107,6 +107,7 @@ Risks and open questions.
 - Scenes, prefabs and kits made by GoldenMile menu builders are build output: change the builder and rerun it (the editor tools reference, Rebuild order), never edit the YAML. Hand placement lives as offsets in the builder.
 - Move/rename assets in the editor, or together with the `.meta` (GUID references).
 - Every imported/generated model goes through [Art/Blender/mesh_cleanup.py](../Art/Blender/mesh_cleanup.py).
+- Sounds are WAV assets wired into the [sound bank](Systems/Gameplay.md#sounds), never generated at runtime (`AudioClip.Create`, `OnAudioFilterRead`). A sound synthesized in code is baked to WAV by a temporary script kept outside the project, which is deleted afterwards: no synthesis code stays in the repository.
 
 ### Recording decisions
 - Significant decisions: update [Docs/Architecture.md](Architecture.md) (or the right `Docs/Systems/*.md`) and add an ADR `Docs/Decisions/NNNN-short-title.md` (context, decision, consequences, rejected options).

@@ -59,7 +59,7 @@ Also a menu item, but defined through a constant and so not in the table: Golden
 | [PlayerPrefabBuilder](../../Assets/Editor/PlayerPrefabBuilder.cs) | Builds `Player.prefab` |
 | [NpcPrefabBuilder](../../Assets/Editor/NpcPrefabBuilder.cs) | Townsfolk prefabs; `AddNetworkedBody` shared by the patrol granny and police builders |
 | [PoliceBuilder](../../Assets/Editor/PoliceBuilder.cs) | Police prefabs (`PolicePatrol` instead of `Townsperson`/`NpcAbduction`), their migration from `Prefabs/Townsfolk` |
-| [HooliganBuilder](../../Assets/Editor/HooliganBuilder.cs) | Hooligan prefabs (`Hooligan`, `HooliganWhistle`, `HooliganSob`, stick in the hand) and `AddDirector` (`HooliganDirector` on the scene's NetworkManager; called by the scene builder and Refresh Town NPC Rosters) |
+| [HooliganBuilder](../../Assets/Editor/HooliganBuilder.cs) | Hooligan prefabs (`Hooligan` with its 3D AudioSource, stick in the hand) and `AddDirector` (`HooliganDirector` on the scene's NetworkManager; called by the scene builder and Refresh Town NPC Rosters) |
 | [GrandmaPatrolBuilder](../../Assets/Editor/GrandmaPatrolBuilder.cs) | Patrol granny prefab and her kit |
 | [PatronBuilder](../../Assets/Editor/PatronBuilder.cs) | Patron prefabs and seating them in a bar (seeded) |
 | [ItemPrefabBuilder](../../Assets/Editor/ItemPrefabBuilder.cs) | Item data, world/held prefabs, `AddSpawnPoints` for bars |

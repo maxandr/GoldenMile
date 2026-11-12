@@ -10,7 +10,7 @@ namespace GoldenMile.EditorTools
     /// Assets/Prefabs/Hooligans/Hooligan_{name}.prefab and adds it to the network prefab list:
     /// the networked NPC body (NpcPrefabBuilder.AddNetworkedBody: server-mode NetworkTransform and
     /// NetworkAnimator, a non-trigger capsule the players' blows find), <see cref="Hooligan"/>, HitReaction,
-    /// <see cref="HooliganWhistle"/> and <see cref="HooliganSob"/> on one AudioSource, Hooligan.controller (CharacterSetup) and the stick
+    /// a 3D AudioSource for the whistle and the sobs, Hooligan.controller (CharacterSetup) and the stick
     /// (the held Stick prefab of ItemPrefabBuilder) under the right-hand grip, placed as the player's cue is.
     /// No NpcWander, Townsperson, NpcHits or NpcAbduction: the hooligan walks himself.
     /// <see cref="AddDirector"/> puts the <see cref="HooliganDirector"/> on a scene's NetworkManager.
@@ -92,14 +92,16 @@ namespace GoldenMile.EditorTools
 
                 var source = root.AddComponent<AudioSource>();
                 source.playOnAwake = false;
-                var whistle = root.AddComponent<HooliganWhistle>();
-                var sob = root.AddComponent<HooliganSob>();
+                source.loop = false;
+                source.spatialBlend = 1f;
+                source.minDistance = 3f;
+                source.maxDistance = 70f;
+                source.rolloffMode = AudioRolloffMode.Linear;
 
                 var hooligan = root.AddComponent<Hooligan>();
                 var so = new SerializedObject(hooligan);
                 so.FindProperty("animator").objectReferenceValue = animator;
-                so.FindProperty("whistle").objectReferenceValue = whistle;
-                so.FindProperty("sob").objectReferenceValue = sob;
+                so.FindProperty("voice").objectReferenceValue = source;
                 so.FindProperty("walkSpeed").floatValue = WalkSpeed;
                 so.FindProperty("chaseSpeed").floatValue = ChaseSpeed;
                 // Same swing as the player's cue: the blow lands at the clip's impact frame plus the blend into it.

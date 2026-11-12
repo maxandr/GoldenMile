@@ -42,8 +42,8 @@ All of these are build output; do not edit by hand.
   - `Hud`: ToggleMap
   - `Cheats`: ToggleDrunkVision, InstantDrink, TimeScale, TimeScaleReset, DetachCamera, SummonUfo, SummonUfoForPlayer
   - `UI`: Navigate, Submit, Cancel, Point, Click, RightClick, MiddleClick, ScrollWheel, TrackedDevicePosition, TrackedDeviceOrientation
-- [Assets/Resources/](../../Assets/Resources/): only `DrunkScreen.shader` (loaded by name for the drunk screen pass).
-- [Assets/Art/](../../Assets/Art/): `Characters/` (models per character, Mixamo `Animations/`, `XBot/` avatar source, controllers), `Town/` (Town.fbx, palette, materials, textures, generated meshes, WallKit, FootballTv shader, volume profile), `Darts/`, `Ufo/`, `Vehicles/`, `UI/` (icons), `Effects/` (`M_PeeStream`, `M_PeePuddle`, `M_PeeCensor`; Build Player Prefab).
+- [Assets/Resources/](../../Assets/Resources/): `DrunkScreen.shader` (loaded by name for the drunk screen pass) and `SoundBank.asset` (clips of all sound effects).
+- [Assets/Art/](../../Assets/Art/): `Characters/` (models per character, Mixamo `Animations/`, `XBot/` avatar source, controllers), `Town/` (Town.fbx, palette, materials, textures, generated meshes, WallKit, FootballTv shader, volume profile), `Darts/`, `Ufo/`, `Vehicles/`, `UI/` (icons), `Audio/` (sound effect WAVs), `Effects/` (`M_PeeStream`, `M_PeePuddle`, `M_PeeCensor`; Build Player Prefab).
 
 ### Embedded package
 [Packages/com.unity.multiplayer.getting-started.casual/](../../Packages/com.unity.multiplayer.getting-started.casual/)

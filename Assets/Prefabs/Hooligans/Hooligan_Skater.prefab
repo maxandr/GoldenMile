@@ -16,8 +16,6 @@ GameObject:
   - component: {fileID: 7592366256693974994}
   - component: {fileID: 5212151099781123806}
   - component: {fileID: 7476618525972530498}
-  - component: {fileID: 2538844386643335235}
-  - component: {fileID: 8489054594830357809}
   - component: {fileID: 6390177030408994533}
   m_Layer: 0
   m_Name: Hooligan_Skater
@@ -54,7 +52,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 433450254
+  GlobalObjectIdHash: 540759697
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -237,10 +235,10 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 1
-  MinDistance: 1
-  MaxDistance: 500
+  MinDistance: 3
+  MaxDistance: 70
   Pan2D: 0
-  rolloffMode: 0
+  rolloffMode: 1
   BypassEffects: 0
   BypassListenerEffects: 0
   BypassReverbZones: 0
@@ -273,7 +271,7 @@ AudioSource:
     m_Curve:
     - serializedVersion: 3
       time: 0
-      value: 0
+      value: 1
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -313,30 +311,6 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
---- !u!114 &2538844386643335235
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5726113833643866791}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 27fddb62c3db8d143948599b028a7498, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Npc.HooliganWhistle
---- !u!114 &8489054594830357809
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5726113833643866791}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: bc94912998a4a8842a5a3f0aa422d41a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Npc.HooliganSob
 --- !u!114 &6390177030408994533
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -351,8 +325,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Npc.Hooligan
   ShowTopMostFoldoutHeaderGroup: 1
   animator: {fileID: 572756794849493870}
-  whistle: {fileID: 2538844386643335235}
-  sob: {fileID: 8489054594830357809}
+  voice: {fileID: 7476618525972530498}
   walkSpeed: 1.3
   chaseSpeed: 4.4
   spacing: 1.2

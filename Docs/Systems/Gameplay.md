@@ -184,8 +184,8 @@ every player for 6 s, and that is not after anyone, is despawned.
 [Hooligan](../../Assets/Scripts/Npc/Hooligan.cs) (server, one per member) + [HooliganGang](../../Assets/Scripts/Npc/HooliganGang.cs)
 (shared server data; the leader is the first member standing): the leader walks to random spots, the others
 follow. Every ~2 s the leader looks at the players within 30 m in sight; each check picks one with a chance of
-3% sober up to 35% blind drunk. Then the leader whistles ([HooliganWhistle](../../Assets/Scripts/Npc/HooliganWhistle.cs):
-a 3D wolf whistle from a procedural AudioClip, played on every client over RPC), the target gets a HUD message,
+3% sober up to 35% blind drunk. Then the leader whistles (a 3D wolf
+whistle from the [sound bank](#sounds) on the hooligan's AudioSource, played on every client over RPC), the target gets a HUD message,
 the gang raises its sticks for ~1.2 s and runs at them at 4.4 m/s (a sober player sprints 5.5 m/s and can get
 away; drunk ones are slower), anywhere on the NavMesh, surrounds them and swings (`Impact.Strike`, 0.06 health a
 blow, every 3rd knocks down, no blows while the target is down). After two knockdowns they stand round a moment and
@@ -198,8 +198,8 @@ model that is never dropped, so nothing else gives the player a `Stick`), and th
 HUD message. Further blows do nothing. He runs at 3.6 m/s anywhere on the NavMesh, every 1.5 s (or on arrival)
 picking, of a fan of directions away from the players (nearer ones weigh more) 25 m ahead, the end of the
 NavMesh path (it stops short in a dead end or on an island) that is furthest from the nearest player, and
-keeping his current goal unless a new one is 3 m better, and sobs on every client every 1.4-2.4 s ([HooliganSob](../../Assets/Scripts/Npc/HooliganSob.cs): procedural
-falling "hoo"s and a gasp, on the whistle's 3D AudioSource). Every 0.25 s the server checks whether any player
+keeping his current goal unless a new one is 3 m better, and sobs on every client every 1.4-2.4 s (one of
+three [baked](#sounds) sobs of falling "hoo"s and a gasp, on the hooligan's 3D AudioSource). Every 0.25 s the server checks whether any player
 sees him: within 70° of where they face and a clear line from their eyes (1.6 m) to his chest or head (static
 geometry hides him; people, hooligans and loose items do not). He is despawned once he has been out of every
 player's sight for 1.5 s and is at least 25 m from all of them, or out of sight for 1.5 s after 60 s of running
@@ -265,8 +265,8 @@ legs), so the mosaic and the stream follow the stance. From the
 flag every client plays the same scene locally: zip down, then a world-space particle stream from the crotch along
 the traced ballistic arc (speed falls as the bladder empties, it wanders more the drunker the player), splashes and a
 growing [PeePuddle](../../Assets/Scripts/Player/PeePuddle.cs) where it lands, a sigh, zip up; a flickering 6×6
-mosaic quad faces the camera over the crotch for the whole time. Sounds are procedural
-([PeeSounds](../../Assets/Scripts/Player/PeeSounds.cs)); materials `Assets/Art/Effects/M_Pee*` come from Build Player
+mosaic quad faces the camera over the crotch for the whole time. Sounds come from the [sound bank](#sounds);
+materials `Assets/Art/Effects/M_Pee*` come from Build Player
 Prefab. The camera's orbit toggle moved from V to B for this;
 [PlayerHud](../../Assets/Scripts/UI/PlayerHud.cs) ([Assets/Scripts/UI/](../../Assets/Scripts/UI/), temporary IMGUI
 on the NetworkManager) shows the local player's bars. [TownMap](../../Assets/Scripts/UI/TownMap.cs) (same place, M
@@ -324,3 +324,13 @@ the underside, emission map cut from the albedo's green) →
 material, beam meshes and prefab, rebuilds the animator, player and townsfolk prefabs, and adds the
 [UfoDirector](../../Assets/Scripts/Ufo/UfoDirector.cs) to the town scenes (TownSceneBuilder calls `AddDirector`
 too).
+
+## Sounds
+
+Sound effects are WAV assets (16-bit mono, 44.1 kHz) in `Assets/Art/Audio/`, referenced by
+`Assets/Resources/SoundBank.asset` ([SoundBank](../../Assets/Scripts/Gameplay/SoundBank.cs), loaded once by name;
+audio only, every client reads the same bank): pee stream loop, zip down/up, sigh, hooligan whistle, three sobs.
+Import settings: Decompress On Load, forced mono; the loop stays PCM so it does not click at the seam, the rest is
+Vorbis. Nothing is synthesized at runtime: the current WAVs were synthesized once and baked, and the synthesis code
+was removed (rule in [Development](../Development.md#assets-and-generated-content)). To change a sound, replace its WAV under the same name; a new
+sound gets a field in SoundBank and its clip in the asset. A missing bank logs an error and the sounds stay silent.

@@ -38,9 +38,8 @@ Details: [Docs/Architecture.md](../Architecture.md) (Player), [Docs/Systems/Game
 | [DrunkScreenPass](../../Assets/Scripts/Player/DrunkScreenPass.cs) | plain class | every client | URP `ScriptableRenderPass` for the swim/double-vision pass; enqueued by [DrunkVision](../../Assets/Scripts/Player/DrunkVision.cs) |
 | [PlayerDarts](../../Assets/Scripts/Player/PlayerDarts.cs) | NetworkBehaviour | server | Darts at the oche: owner aims/throws, server flies and scores; implements [IDartThrower](../../Assets/Scripts/Darts/IDartThrower.cs) |
 | [PlayerAbduction](../../Assets/Scripts/Player/PlayerAbduction.cs) | NetworkBehaviour | server | Server seizes/releases; owner floats the body in the beam; implements `IAbductable`, `IRescuer` |
-| [PlayerPee](../../Assets/Scripts/Player/PlayerPee.cs) | NetworkBehaviour | server (peeing flag replicated) | Hold V: owner asks, server drains the bladder and stops when empty; every client plays the stream, splashes, [PeePuddle](../../Assets/Scripts/Player/PeePuddle.cs), crotch mosaic and [PeeSounds](../../Assets/Scripts/Player/PeeSounds.cs); owner stands still meanwhile |
+| [PlayerPee](../../Assets/Scripts/Player/PlayerPee.cs) | NetworkBehaviour | server (peeing flag replicated) | Hold V: owner asks, server drains the bladder and stops when empty; every client plays the stream, splashes, [PeePuddle](../../Assets/Scripts/Player/PeePuddle.cs), crotch mosaic and sounds from the [SoundBank](../../Assets/Scripts/Gameplay/SoundBank.cs); owner stands still meanwhile |
 | [PeePuddle](../../Assets/Scripts/Player/PeePuddle.cs) | MonoBehaviour | every client | Local puddle disc that grows while fed and dries after ~35 s; at most 12 |
-| [PeeSounds](../../Assets/Scripts/Player/PeeSounds.cs) | static | every client | Procedural clips of [PlayerPee](../../Assets/Scripts/Player/PlayerPee.cs): stream loop, zip down/up, sigh |
 | [PeeHandIK](../../Assets/Scripts/Player/PeeHandIK.cs) | MonoBehaviour | every client | On the model: Pee layer IK pass puts both hands at the fly (crotch and pelvis frame from [PlayerPee](../../Assets/Scripts/Player/PlayerPee.cs)), elbows out |
 | [PlayerPersistence](../../Assets/Scripts/Player/PlayerPersistence.cs) | NetworkBehaviour | server | Hands position, vitals, money and inventory to [PlayerSpawner](../../Assets/Scripts/Networking/PlayerSpawner.cs) on leave; restores on return |
 | [DebugFreeCam](../../Assets/Scripts/Player/DebugFreeCam.cs) | MonoBehaviour | every client | F8 debug fly camera (local only, nothing networked); creates itself on start |
@@ -64,6 +63,7 @@ Details: [Docs/Systems/Gameplay.md](../Systems/Gameplay.md).
 | [FootballBroadcast](../../Assets/Scripts/Gameplay/FootballBroadcast.cs) | MonoBehaviour | every client | Fixed goal timetable from the network clock for the bar TVs; sets shader globals |
 | [NavBlocker](../../Assets/Scripts/Gameplay/NavBlocker.cs) | static | server | Makes a fixed street object a carving NavMeshObstacle hole in the NPC NavMesh |
 | [SoloTimeScale](../../Assets/Scripts/Gameplay/SoloTimeScale.cs) | MonoBehaviour | every client | Solo game only: mouse wheel changes `Time.timeScale`; creates itself on start |
+| [SoundBank](../../Assets/Scripts/Gameplay/SoundBank.cs) | ScriptableObject | every client | The WAV clips of all sound effects (`Resources/SoundBank.asset`, WAVs in `Assets/Art/Audio/`); `SoundBank.Instance` |
 | [Abduction](../../Assets/Scripts/Gameplay/Abduction.cs) | interface | server | `IAbductable`, `Abductables` registry, `IRescuer`, structs `TractorLift` and [Abduction](../../Assets/Scripts/Gameplay/Abduction.cs) (replicated carrier + time + ground height) |
 
 ### Items — GoldenMile.Items
@@ -120,11 +120,9 @@ Details: [Docs/Architecture.md](../Architecture.md) (Townsfolk NPCs, patrol, pol
 | [PolicePatrol](../../Assets/Scripts/Npc/PolicePatrol.cs) | NetworkBehaviour | server | Police officer role marker over `NpcWander` (free wander, `Assign(beatCentre, beatRadius)` before Spawn); not a Townsperson, no NpcAbduction |
 | [PatrolSquad](../../Assets/Scripts/Npc/PatrolSquad.cs) | plain class | server | Shared state of a granny squad (leader, target, blows landed) |
 | [CaneGrip](../../Assets/Scripts/Npc/CaneGrip.cs) | MonoBehaviour | every client | Visual only: how a patrol granny holds and swings her cane |
-| [Hooligan](../../Assets/Scripts/Npc/Hooligan.cs) | NetworkBehaviour | server (fleeing flag replicated) | Street hooligan: roam, whistle, chase and beat a player with a stick; health, beaten he covers his face and runs from the players crying, despawned once far and out of their sight; [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) |
+| [Hooligan](../../Assets/Scripts/Npc/Hooligan.cs) | NetworkBehaviour | server (fleeing flag replicated) | Street hooligan: roam, whistle (3D, clips from the [SoundBank](../../Assets/Scripts/Gameplay/SoundBank.cs)), chase and beat a player with a stick; health, beaten he covers his face and runs from the players crying, despawned once far and out of their sight; [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) |
 | [HooliganGang](../../Assets/Scripts/Npc/HooliganGang.cs) | plain class | server | Shared state of a gang of 1-4 hooligans (leader = first member; a beaten one leaves it, target, blows, knockdowns, cooldown) |
 | [HooliganDirector](../../Assets/Scripts/Npc/HooliganDirector.cs) | MonoBehaviour | server | On the NetworkManager: spawns gangs 45-80 m from the players, despawns those left far behind |
-| [HooliganWhistle](../../Assets/Scripts/Npc/HooliganWhistle.cs) | MonoBehaviour | every client | 3D wolf whistle from a procedural AudioClip, played by `Hooligan` over RPC |
-| [HooliganSob](../../Assets/Scripts/Npc/HooliganSob.cs) | MonoBehaviour | every client | Sobs of a hooligan running away (procedural clips on the whistle's 3D AudioSource), played by `Hooligan` while it is fleeing |
 | [TownEntrances](../../Assets/Scripts/Npc/TownEntrances.cs) | static | server | The town's doors (houses, bars, hospital, prison) reachable on the NavMesh; also `Entrance`, enum `EntranceKind` |
 | [TownNavMesh](../../Assets/Scripts/Npc/TownNavMesh.cs) | static | server | Builds the town NavMesh from colliders and marks sidewalks/zebras as [Pedestrians](../../Assets/Scripts/Npc/Pedestrians.cs) area |
 | [Pedestrians](../../Assets/Scripts/Npc/Pedestrians.cs) | static | — | The `Sidewalk` NavMesh area index and mask |
@@ -247,7 +245,7 @@ opened.
 ([NpcWander](../../Assets/Scripts/Npc/NpcWander.cs), [PolicePatrol](../../Assets/Scripts/Npc/PolicePatrol.cs),
 [NpcHits](../../Assets/Scripts/Npc/NpcHits.cs), [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs), from
 [PoliceBuilder](../../Assets/Editor/PoliceBuilder.cs)), `PatrolGrandma`
-([GrandmaPatrol](../../Assets/Scripts/Npc/GrandmaPatrol.cs), [CaneGrip](../../Assets/Scripts/Npc/CaneGrip.cs)), hooligans `Hooligan_{Skater,Streetwise}` ([Hooligan](../../Assets/Scripts/Npc/Hooligan.cs), [HooliganWhistle](../../Assets/Scripts/Npc/HooliganWhistle.cs), [HooliganSob](../../Assets/Scripts/Npc/HooliganSob.cs), [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs), from [HooliganBuilder](../../Assets/Editor/HooliganBuilder.cs)),
+([GrandmaPatrol](../../Assets/Scripts/Npc/GrandmaPatrol.cs), [CaneGrip](../../Assets/Scripts/Npc/CaneGrip.cs)), hooligans `Hooligan_{Skater,Streetwise}` ([Hooligan](../../Assets/Scripts/Npc/Hooligan.cs), [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs), from [HooliganBuilder](../../Assets/Editor/HooliganBuilder.cs)),
 cars ([CarDriver](../../Assets/Scripts/Vehicles/CarDriver.cs),
 [CarWheels](../../Assets/Scripts/Vehicles/CarWheels.cs)), `Saucer`
 ([UfoSaucer](../../Assets/Scripts/Ufo/UfoSaucer.cs), [UfoVisuals](../../Assets/Scripts/Ufo/UfoVisuals.cs),

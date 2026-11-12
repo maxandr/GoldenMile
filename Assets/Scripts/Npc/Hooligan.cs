@@ -15,7 +15,7 @@ namespace GoldenMile.Npc
     /// fun and leaves, with a long cooldown. Hitting a hooligan sets the whole gang on you.
     /// Hooligans have health: when it runs out the hooligan is beaten. He leaves his gang, covers his face
     /// with his hands (upper-body Cry pose, stick still in hand) and runs away from the players sobbing
-    /// (<see cref="HooliganSob"/>, on every client while the replicated fleeing flag is set); once he is
+    /// (clips from the <see cref="SoundBank"/>, on every client while the replicated fleeing flag is set); once he is
     /// far enough and no player has him in sight, the server despawns him.
     /// On patrol they keep to the sidewalks and zebras (<see cref="Pedestrians"/>); a chase or a flight
     /// goes anywhere, and after a chase each goes back to the nearest sidewalk.
@@ -28,8 +28,8 @@ namespace GoldenMile.Npc
     public class Hooligan : NetworkBehaviour, IHittable
     {
         [SerializeField] Animator animator;
-        [SerializeField] HooliganWhistle whistle;
-        [SerializeField] HooliganSob sob;
+        [Tooltip("3D source of the whistle and the sobs (clips from the SoundBank).")]
+        [SerializeField] AudioSource voice;
 
         [Header("Speeds (m/s)")]
         [SerializeField] float walkSpeed = 1.3f;
@@ -138,7 +138,7 @@ namespace GoldenMile.Npc
             fleePath = new NavMeshPath();
             agent.enabled = false;
             if (animator == null) animator = GetComponentInChildren<Animator>();
-            if (sob == null) sob = GetComponent<HooliganSob>();
+            if (voice == null) voice = GetComponent<AudioSource>();
             eyeHeight = Mathf.Max(0.8f, agent.height * 0.85f);
             health = maxHealth;
         }
@@ -300,7 +300,10 @@ namespace GoldenMile.Npc
         [Rpc(SendTo.ClientsAndHost)]
         void WhistleRpc()
         {
-            if (whistle != null) whistle.Play();
+            var clip = SoundBank.Instance?.hooliganWhistle;
+            if (voice == null || clip == null) return;
+            voice.pitch = Random.Range(0.95f, 1.05f);
+            voice.PlayOneShot(clip);
         }
 
         // ---------------------------------------------------------------- modes
@@ -669,14 +672,17 @@ namespace GoldenMile.Npc
         /// <summary>Every peer: sobs now and then while he runs.</summary>
         void Sob()
         {
-            if (sob == null || Time.time < nextSob) return;
+            if (voice == null || Time.time < nextSob) return;
             if (nextSob <= 0f)
             {
                 nextSob = Time.time + Random.Range(0f, 0.4f); // the first one almost at once
                 return;
             }
             nextSob = Time.time + Random.Range(sobInterval.x, sobInterval.y);
-            sob.Play();
+            var clips = SoundBank.Instance?.hooliganSobs;
+            if (clips == null || clips.Length == 0) return;
+            voice.pitch = Random.Range(0.92f, 1.1f);
+            voice.PlayOneShot(clips[Random.Range(0, clips.Length)], 0.9f);
         }
 
         // ---------------------------------------------------------------- messages to the target
