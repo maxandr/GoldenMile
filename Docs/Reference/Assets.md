@@ -9,6 +9,7 @@
 |---|---|---|
 | [Town.unity](../../Assets/Scenes/Town.unity) | Build Town Scene ([TownSceneBuilder](../../Assets/Editor/TownSceneBuilder.cs)); first in build settings | No: overwritten on rebuild; manual moves belong in builder offsets |
 | [GeneratedTown.unity](../../Assets/Scenes/GeneratedTown.unity) | Town Generator ([TownGeneratorWindow](../../Assets/Editor/TownGeneratorWindow.cs)); not first in build | No: regenerate |
+| [Town_1](../../Assets/Scenes/Towns/Town_1.unity), [Town_2](../../Assets/Scenes/Towns/Town_2.unity), [Town_3](../../Assets/Scenes/Towns/Town_3.unity), [Town_4](../../Assets/Scenes/Towns/Town_4.unity), [Town_5](../../Assets/Scenes/Towns/Town_5.unity) | Bake Town Scenes ([TownGeneratorWindow](../../Assets/Editor/TownGeneratorWindow.cs)); the generated towns played for now, seeds in `TownSceneSeeds`; not first in build | No: rebake |
 | [WallSandbox.unity](../../Assets/Scenes/WallSandbox.unity) | Build Wall Sandbox ([SplineWallEditor](../../Assets/Editor/SplineWallEditor.cs)) | Yes: a scratch scene for drawing walls (rebuild overwrites it) |
 | [SampleScene.unity](../../Assets/Scenes/SampleScene.unity) | URP template | Yes: unused template |
 

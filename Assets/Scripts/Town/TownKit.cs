@@ -50,5 +50,14 @@ namespace GoldenMile.Town
         public Material laneLine;
         public Material grass;
         public Material wall;
+
+        [Header("Island")]
+        public Material water;
+        public Material stone;
+        public Material sand;
+        public Material wood;
+        public Material woodDark;
+        public Material woodFloor;
+        public Material lampGlow;
     }
 }

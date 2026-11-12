@@ -141,6 +141,8 @@ namespace GoldenMile.Town
         /// <summary>How far from the curb people walk on the sidewalk, so nobody's body hangs over the road.</summary>
         public const float CurbClearance = 0.3f;
         const float MaxSetback = 24f;
+        /// <summary>Most degrees of the outside of a turn one sidewalk box covers (<see cref="PedestrianAreas"/>).</summary>
+        const float MaxCornerSlice = 20f;
 
         public int seed;
         public Bounds bounds;
@@ -179,6 +181,9 @@ namespace GoldenMile.Town
         public float spawnYaw;
         /// <summary>Index in <see cref="lots"/> of the bar the players start in front of.</summary>
         public int spawnBar = -1;
+        /// <summary>The island bar (a sunken basin with a stepping-stone course); see <see cref="HasIsland"/>.</summary>
+        public IslandPlan island = new();
+        public bool HasIsland => island != null && island.exists;
 
         [NonSerialized] List<JunctionArm>[] arms;
         [NonSerialized] float[] setbackA, setbackB;
@@ -330,11 +335,21 @@ namespace GoldenMile.Town
                     Add(center, next.direction, start, next.setback, Inner, S);
                     if (angle <= 182f) continue;
 
-                    // The outside of a turn: the gap between the two sidewalks, along the line halfway between them.
-                    Vector3 middle = (-PolyLine.RightOf(arm.direction) + PolyLine.RightOf(next.direction)).normalized;
-                    float half = (angle - 180f) * 0.5f * Mathf.Deg2Rad;
-                    float wide = S * Mathf.Sin(half) + 0.5f;
-                    Add(center, middle, Inner, S / Mathf.Cos(half), -wide, wide);
+                    // The outside of a turn: the sector between the ends of the two sidewalks, filled slice by
+                    // slice. One box along the line halfway between them leaves the sector's sides uncovered near
+                    // the curb on a sharp turn (it starts Inner out along that line, the sides come nearer), and
+                    // that gap cuts the sidewalk in two for the townsfolk.
+                    float turn = angle - 180f;
+                    Vector3 from = -PolyLine.RightOf(arm.direction);
+                    float sign = Vector3.Dot(Quaternion.AngleAxis(turn * 0.5f, Vector3.up) * from, arm.direction + next.direction) <= 0f ? 1f : -1f;
+                    int slices = Mathf.CeilToInt(turn / MaxCornerSlice);
+                    float half = turn / slices * 0.5f;
+                    float cos = Mathf.Cos(half * Mathf.Deg2Rad), wide = S * Mathf.Sin(half * Mathf.Deg2Rad) + 0.5f;
+                    for (int k = 0; k < slices; k++)
+                    {
+                        Vector3 middle = Quaternion.AngleAxis(sign * (2 * k + 1) * half, Vector3.up) * from;
+                        Add(center, middle, Inner * cos, S / cos, -wide, wide);
+                    }
                 }
             }
             return areas;

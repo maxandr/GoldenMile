@@ -65,13 +65,18 @@ Blender object names are unique, so folders have distinct names (`Lights_BarInte
 
 Generated towns (ADR [Docs/Decisions/0006-generated-towns.md](../Decisions/0006-generated-towns.md))
 
+For now the game is played in five fixed generated towns: GoldenMile > Bake Town Scenes bakes the seeds in
+`TownGeneratorWindow.TownSceneSeeds` (1-5, each checked clean by the walk below) into `Assets/Scenes/Towns/Town_<seed>.unity`.
+
 GoldenMile > Town Generator ([TownGeneratorWindow](../../Assets/Editor/TownGeneratorWindow.cs): seed, settings,
 live map preview, Generate Town) bakes `OrganicTownPlanner.Plan(OrganicTownSettings, seed)` into
 [Assets/Scenes/GeneratedTown.unity](../../Assets/Scenes/GeneratedTown.unity) with `TownSceneBuilder.Bake` (same
 contents as Town.unity) and then walks it on the game's NavMesh
 ([TownNavMesh](../../Assets/Scripts/Npc/TownNavMesh.cs), shared with
-[NpcSpawner](../../Assets/Scripts/Npc/NpcSpawner.cs)) from the first bar to every bar, the hospital and the
-prison.
+[NpcSpawner](../../Assets/Scripts/Npc/NpcSpawner.cs)) from the first bar to every street bar, the hospital and the
+prison (the island bar is checked from its gate), and on the sidewalks alone (as the townsfolk walk) between the
+street spots in front of all of them, with `TownNavMesh.CanWalk` (see
+[Characters](Characters.md) for why a single `CalculatePath` is not enough).
 
 The planner warps and turns a lattice, keeps an uneven blob of it, merges some blocks, curves some streets
 (`StreetSegment.bends`; junction arms/setbacks are computed by `TownPlan.ArmsAt`/`SetbackAt`, so streets, zebras,
@@ -79,7 +84,7 @@ lanes, sidewalk NavMesh boxes (`PedestrianArea`, rotated) and the map work at an
 bars/hospital/prison where their footprint fits on a straight stretch, and fills the rest of every block's building
 line with `HousePlan` outlines that [TownHouse](../../Assets/Scripts/Town/TownHouse.cs) builds with
 [WallMesher](../../Assets/Scripts/Town/Walls/WallMesher.cs) when enabled (meshes not saved; only the street side
-has windows).
+has windows). One of the bars can be the [island bar](#island-bar-generated-towns) in a sunken basin.
 
 Geometry helpers: [PolyLine](../../Assets/Scripts/Town/PolyLine.cs).
 
@@ -162,3 +167,54 @@ so every light in range adds up on each surface, and the town volume adds +0.6 E
 with range 4.5 make warm pools over the tables, fills 0.45, neon/jukebox/TV lights 0.45–0.5; the table candles'
 `LIGHT_BarIn_candle_*` empties have no palette entry, so they get no light and only glow through `M_Candle`. The bar's
 neon materials have emission strength 5. Raise them with care: a few more units turn the room white.
+
+## Island bar (generated towns)
+
+Island bar (ADR [Docs/Decisions/0010-island-bar.md](../Decisions/0010-island-bar.md)); generated towns only, the
+grid town (`TownPlanner`, `Town.unity`) has none.
+
+**Planning.** With `OrganicTownSettings.islandBar` on (default; Town Generator toggle "Island bar") and `bars ≥ 2`,
+`OrganicTownPlanner.ChooseIsland` (after the boundary, before the parks) sorts the non-outer blocks by the radius of
+their inner circle (times a random 0.8-1) and tries `IslandCourse.Design` up to 4 times on each block whose radius is
+at least `IslandCourse.MinBlockRadius` (23.5 m = island 15 + water 6 + bank 2.5); if none fits, the attempt fails
+("no block big enough for the island bar") and the next sub-seed is tried. With the setting off nothing is drawn
+from the random stream, so old seeds reproduce. That block gets no houses, parks or sites. The island bar is one of
+`bars`: it is appended to `TownPlan.lots` after the street bars (`TownPlan.island.bar` is its index) and never
+becomes the spawn bar. `PlantIsland` puts up to 5 trees on the back half of the island and a street lamp at each
+front corner of the apron; `TownPlanner.AddStreetFurniture` keeps street props away from the gate as from a bar.
+
+**Basin and course** ([IslandCourse](../../Assets/Scripts/Town/IslandCourse.cs); data in
+[IslandPlan](../../Assets/Scripts/Town/IslandPlan.cs) as `TownPlan.island`, `HasIsland`/`exists`). The basin edge is
+star-shaped round the island centre (48 rays, kept a 2.5 m bank from the block front); the water is 4.2 m below the
+street and 1.8 m deep, the island radius 15 m, the bar's front 3.5 m inside the island wall, facing the end of the
+course. The course starts where the basin comes closest to the block front and runs either way round: 11 stone steps
+(1.6 m wide, 0.4 m tread, about 0.29 m rise) from the gate down the bank wall to a pier, then a plank, 4 stepping
+posts, 3 crates, 4 tilted barrels, checkpoint deck 1, a 15° ramp and platform, a 4-board broken bridge, checkpoint
+deck 2, a sprint plank across the 3 m gap, a landing deck and 11 steps up the island wall. Tops are 0.5-2.4 m above
+the water, so at least 1.8 m below the street. `Design` solves edge-to-edge gaps (≤ 2.8 m, one 3 m sprint gap; rises
+≤ 0.8 m), drops the ramp and then the crates when the course would sweep over 300° or fail, and `Validate` (also run
+by the Town Generator) checks gaps, rises, wall drop (≥ 1.6 m), basin/island clearance and overlaps. Lanterns stand on
+deck corners and about every 12 m beside the course; the railing follows the basin edge 0.4 m outside it, open 1.2 m
+either side of the gate.
+
+**Assembly** ([IslandAssembler](../../Assets/Scripts/Town/IslandAssembler.cs), called by
+[TownAssembler](../../Assets/Scripts/Town/TownAssembler.cs), runtime-compatible) builds under a child `Island` of the
+town: `Pond` (stone walls, sand floor, MeshCollider), `Water` (no collider), `IslandGround` (stone wall, grass top),
+`Apron` (sidewalk slab at `TownPlan.SidewalkHeight`), `Course` (primitives with the `TownKit` island materials; posts
+and barrels have convex MeshColliders so their tops stay flat, the thin supports have none), `Lanterns` (point lights
+registered with [DistantLights](../../Assets/Scripts/Town/DistantLights.cs)) and `Railing` (one mesh, a 1.7 m
+BoxCollider per segment). `TownAssembler.BuildGroundWithHole` replaces the ground quad by four box strips round the
+basin's bounding rectangle (plus 2 m) and a `GroundRing` mesh between that rectangle and the basin edge. The bar
+itself is an ordinary bar lot, dressed by the scene builder like the others.
+
+**Respawn.** [PlayerWaterRespawn](../../Assets/Scripts/Player/PlayerWaterRespawn.cs) (owner only, reads
+`TownLayout.Current.Plan`) tracks the furthest checkpoint deck reached (within 2.5 m, at most 0.3 m below its top)
+and whether the island was reached (inside its radius at street height). A player inside the basin outline who sinks
+0.6 m below the water is teleported (1 s cooldown, not while knocked down) to the exit outside the gate if they had
+reached the island, else to the last checkpoint, else to the pier; `ThirdPersonPlayer.ResetVelocity` clears their
+motion.
+
+**NPCs and map.** [TownNavMesh](../../Assets/Scripts/Npc/TownNavMesh.cs) marks the `Island` subtree Not Walkable,
+[TownEntrances](../../Assets/Scripts/Npc/TownEntrances.cs) skips the island bar, and
+[TownMapTexture](../../Assets/Scripts/Town/TownMapTexture.cs) draws the basin as water, the island as park and each
+course piece as wood.

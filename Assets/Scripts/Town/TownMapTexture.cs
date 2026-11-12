@@ -29,6 +29,8 @@ namespace GoldenMile.Town
         public static readonly Color Wall = new(0.1f, 0.08f, 0.08f);
         public static readonly Color Outside = new(0.07f, 0.1f, 0.09f);
         public static readonly Color Park = new(0.24f, 0.42f, 0.2f);
+        public static readonly Color Water = new(0.08f, 0.22f, 0.3f);
+        public static readonly Color Wood = new(0.45f, 0.32f, 0.2f);
 
         public static Texture2D Render(TownPlan plan, float pixelsPerMetre = 3f, bool readable = false)
         {
@@ -83,6 +85,12 @@ namespace GoldenMile.Town
 
             if (shaped) Polygon(plan.outline.points, Ground);
             foreach (var park in plan.parks) Polygon(park.points, Park);
+            if (plan.HasIsland)
+            {
+                Polygon(plan.island.pond, Water);
+                Polygon(plan.island.IslandOutline(), Park);
+                foreach (CoursePiece piece in plan.island.pieces) Polygon(piece.Footprint(), Wood);
+            }
 
             foreach (var s in plan.streets) Strip(s, TownPlan.SidewalkHalfWidth, Sidewalk);
             for (int j = 0; j < plan.junctions.Count; j++) Polygon(plan.JunctionOutline(j, TownPlan.SidewalkHalfWidth), Sidewalk);

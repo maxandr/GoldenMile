@@ -15,7 +15,7 @@ and source files. Verify details against the code before editing.
 | Flying saucer | [Abduction](Systems/Gameplay.md#flying-saucer) · [Abduction decision](Decisions/0008-flying-saucer.md) | [UfoDirector](../Assets/Scripts/Ufo/UfoDirector.cs), [UfoSaucer](../Assets/Scripts/Ufo/UfoSaucer.cs) |
 | Sounds | [Sounds](Systems/Gameplay.md#sounds) · [WAV rule](Development.md#assets-and-generated-content) | [SoundBank](../Assets/Scripts/Gameplay/SoundBank.cs) |
 | HUD, session menu, town map | [UI](Architecture.md#ui) | [PlayerHud](../Assets/Scripts/UI/PlayerHud.cs), [SessionMenu](../Assets/Scripts/UI/SessionMenu.cs), [TownMap](../Assets/Scripts/UI/TownMap.cs) |
-| Town planning, generation, walls, Irish pub | [Town](Systems/Town.md) | [TownPlanner](../Assets/Scripts/Town/TownPlanner.cs), [OrganicTownPlanner](../Assets/Scripts/Town/OrganicTownPlanner.cs), [TownAssembler](../Assets/Scripts/Town/TownAssembler.cs), [WallMesher](../Assets/Scripts/Town/Walls/WallMesher.cs) |
+| Town planning, generation, walls, Irish pub, island bar | [Town](Systems/Town.md) · [Island bar](Systems/Town.md#island-bar-generated-towns) | [TownPlanner](../Assets/Scripts/Town/TownPlanner.cs), [OrganicTownPlanner](../Assets/Scripts/Town/OrganicTownPlanner.cs), [TownAssembler](../Assets/Scripts/Town/TownAssembler.cs), [WallMesher](../Assets/Scripts/Town/Walls/WallMesher.cs) |
 | Lights, visibility, rendering | [Lighting](Systems/Town.md#lighting-and-visibility) · [Settings](Development.md#settings) | [DistantLights](../Assets/Scripts/Town/DistantLights.cs), [LampLightPlacement](../Assets/Editor/LampLightPlacement.cs) |
 | Rigging, retargeting, animation | [Characters](Systems/Characters.md) | [CharacterSetup](../Assets/Editor/CharacterSetup.cs), [RetargetCheck](../Assets/Editor/RetargetCheck.cs) |
 | Models, export, materials, art style | [Art pipeline](Systems/ArtPipeline.md) · [Blender scripts](Reference/Blender.md) | [TownKitBuilder](../Assets/Editor/TownKitBuilder.cs), [mesh_cleanup](../Art/Blender/mesh_cleanup.py) |
@@ -41,6 +41,7 @@ and source files. Verify details against the code before editing.
 - [0007. Townsfolk come out of doors and go in again, round the players; house doors open onto a vestibule](Decisions/0007-townsfolk-lifecycle.md)
 - [0008. A flying saucer abducts players and townsfolk; a victim can be pulled out of the beam](Decisions/0008-flying-saucer.md)
 - [0009. The town is a plan assembled from modules (ready for generated locations)](Decisions/0009-modular-town.md) (renumbered from a second 0002; written before 0003)
+- [0010. The island bar is a sunken basin in a generated town, with a course designed by the planner](Decisions/0010-island-bar.md)
 
 ## Keeping this map useful
 

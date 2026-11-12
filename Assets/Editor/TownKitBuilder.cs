@@ -109,6 +109,13 @@ namespace GoldenMile.EditorTools
             kit.laneLine = M("M_LineWhite");
             kit.grass = M("M_Grass");
             kit.wall = M("M_BrickDark");
+            kit.water = EnsureMaterial("M_Water", new Color(0.04f, 0.18f, 0.24f), 0.92f);
+            kit.sand = EnsureMaterial("M_Sand", new Color(0.76f, 0.66f, 0.45f), 0.1f);
+            kit.stone = M("M_Stone");
+            kit.wood = M("M_Wood");
+            kit.woodDark = M("M_WoodDark");
+            kit.woodFloor = M("M_WoodFloor");
+            kit.lampGlow = M("M_LampGlow");
             EditorUtility.SetDirty(kit);
             AssetDatabase.SaveAssets();
             WallKitBuilder.Build(); // the materials it refers to have just been recreated
@@ -339,6 +346,21 @@ namespace GoldenMile.EditorTools
         /// <summary>The lamp glass as it is now (the wall kit uses it without rebuilding the materials).</summary>
         public static Material LoadLampGlass() =>
             AssetDatabase.LoadAssetAtPath<Material>(LampGlassPath) is { } glass ? glass : LampGlass(LoadPaletteMaterials());
+
+        /// <summary>A plain lit material outside the palette: CreateMaterials recreates the palette ones on every build, this one is kept.</summary>
+        static Material EnsureMaterial(string name, Color color, float smoothness)
+        {
+            string path = $"{MaterialDir}/{name}.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat != null) return mat;
+            mat = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = name };
+            mat.SetColor("_BaseColor", color);
+            mat.SetFloat("_Smoothness", smoothness);
+            mat.SetFloat("_Metallic", 0f);
+            AssetDatabase.CreateAsset(mat, path);
+            AssetDatabase.SaveAssets();
+            return mat;
+        }
 
         static Dictionary<string, Material> CreateMaterials(Palette palette)
         {

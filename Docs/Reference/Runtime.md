@@ -21,7 +21,7 @@ Details: [Docs/Architecture.md](../Architecture.md) (Player), [Docs/Systems/Game
 | File | Kind | Authority | Role |
 |---|---|---|---|
 | [PlayerNetwork](../../Assets/Scripts/Player/PlayerNetwork.cs) | NetworkBehaviour | owner | Thin network layer: enables owner-only components, announces `PlayerNetwork.Local` |
-| [ThirdPersonPlayer](../../Assets/Scripts/Player/ThirdPersonPlayer.cs) | MonoBehaviour | owner | Movement and Animator parameters from input; enabled only on the owner; `SpeedMultiplier`, `MovementLocked` |
+| [ThirdPersonPlayer](../../Assets/Scripts/Player/ThirdPersonPlayer.cs) | MonoBehaviour | owner | Movement and Animator parameters from input; enabled only on the owner; `SpeedMultiplier`, `MovementLocked`, `ResetVelocity` (after a teleport) |
 | [PlayerCamera](../../Assets/Scripts/Player/PlayerCamera.cs) | MonoBehaviour | owner | Scene camera: first person by default, B orbit view, orbits the ragdoll when down (look still works); adds [DistantLights](../../Assets/Scripts/Town/DistantLights.cs) |
 | [LocalPlayerCamera](../../Assets/Scripts/Player/LocalPlayerCamera.cs) | MonoBehaviour | owner | Points the scene's [PlayerCamera](../../Assets/Scripts/Player/PlayerCamera.cs) at this client's own player when it spawns |
 | [PlayerVitals](../../Assets/Scripts/Player/PlayerVitals.cs) | NetworkBehaviour | server | Health, intoxication, bladder (server-write NetworkVariables); implements [IIntoxicated](../../Assets/Scripts/Gameplay/IIntoxicated.cs); `Damage`, `Drink`, `Relieve(amount)` |
@@ -33,6 +33,7 @@ Details: [Docs/Architecture.md](../Architecture.md) (Player), [Docs/Systems/Game
 | [GetUpState](../../Assets/Scripts/Player/GetUpState.cs) | StateMachineBehaviour | owner | On GetUpBack/GetUpFront states: tells [PlayerKnockdown](../../Assets/Scripts/Player/PlayerKnockdown.cs) when getting up starts and ends |
 | [PlayerDrinking](../../Assets/Scripts/Player/PlayerDrinking.cs) | NetworkBehaviour | server | Server hands over a [DrinkData](../../Assets/Scripts/Drinks/DrinkData.cs); owner plays the Drink layer; server applies it at the end; implements [IDrinker](../../Assets/Scripts/Drinks/IDrinker.cs) |
 | [PlayerDrunkenness](../../Assets/Scripts/Player/PlayerDrunkenness.cs) | MonoBehaviour | owner | Rounds intoxication to a drunk level, sets Animator `Drunk` and slows the player |
+| [PlayerWaterRespawn](../../Assets/Scripts/Player/PlayerWaterRespawn.cs) | MonoBehaviour | owner | Island bar of a generated town (reads `TownLayout.Current.Plan`): sinking 0.6 m below the water in the basin teleports the owner to the furthest checkpoint reached (or the start; after reaching the island, the exit); waits while knocked down; 1 s cooldown |
 | [DrinkHandIK](../../Assets/Scripts/Player/DrinkHandIK.cs) | MonoBehaviour | every client | On the model: IK pass moving the left hand so the mug reaches the mouth |
 | [DrunkVision](../../Assets/Scripts/Player/DrunkVision.cs) | MonoBehaviour | every client | Local drunk view (blur, bloom, vignette, hue); creates itself on start; G cheat toggles |
 | [DrunkScreenPass](../../Assets/Scripts/Player/DrunkScreenPass.cs) | plain class | every client | URP `ScriptableRenderPass` for the swim/double-vision pass; enqueued by [DrunkVision](../../Assets/Scripts/Player/DrunkVision.cs) |
@@ -123,8 +124,8 @@ Details: [Docs/Architecture.md](../Architecture.md) (Townsfolk NPCs, patrol, pol
 | [Hooligan](../../Assets/Scripts/Npc/Hooligan.cs) | NetworkBehaviour | server (fleeing flag replicated) | Street hooligan: roam, whistle (3D, clips from the [SoundBank](../../Assets/Scripts/Gameplay/SoundBank.cs)), chase and beat a player with a stick; health, beaten he covers his face and runs from the players crying, despawned once far and out of their sight; [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) |
 | [HooliganGang](../../Assets/Scripts/Npc/HooliganGang.cs) | plain class | server | Shared state of a gang of 1-4 hooligans (leader = first member; a beaten one leaves it, target, blows, knockdowns, cooldown) |
 | [HooliganDirector](../../Assets/Scripts/Npc/HooliganDirector.cs) | MonoBehaviour | server | On the NetworkManager: spawns gangs 45-80 m from the players, despawns those left far behind |
-| [TownEntrances](../../Assets/Scripts/Npc/TownEntrances.cs) | static | server | The town's doors (houses, bars, hospital, prison) reachable on the NavMesh; also `Entrance`, enum `EntranceKind` |
-| [TownNavMesh](../../Assets/Scripts/Npc/TownNavMesh.cs) | static | server | Builds the town NavMesh from colliders and marks sidewalks/zebras as [Pedestrians](../../Assets/Scripts/Npc/Pedestrians.cs) area |
+| [TownEntrances](../../Assets/Scripts/Npc/TownEntrances.cs) | static | server | The town's doors (houses, bars except the island bar, hospital, prison) reachable on the NavMesh; also `Entrance`, enum `EntranceKind` |
+| [TownNavMesh](../../Assets/Scripts/Npc/TownNavMesh.cs) | static | server | Builds the town NavMesh from colliders and marks sidewalks/zebras as [Pedestrians](../../Assets/Scripts/Npc/Pedestrians.cs) area; a `NavMeshBuildMarkup` makes the island bar subtree (`IslandAssembler.RootName`) Not Walkable; `CanWalk` tests reachability leg by leg past `CalculatePath`'s search budget |
 | [Pedestrians](../../Assets/Scripts/Npc/Pedestrians.cs) | static | — | The `Sidewalk` NavMesh area index and mask |
 
 ### Vehicles — GoldenMile.Vehicles
@@ -142,16 +143,19 @@ Details: [Docs/Systems/Town.md](../Systems/Town.md), ADR 0009 (modular town).
 
 | File | Kind | Authority | Role |
 |---|---|---|---|
-| [TownPlan](../../Assets/Scripts/Town/TownPlan.cs) | plain class | — | The town as data (streets, junctions, lots, props, walls, houses, spawn); also lot/prop/segment structs and enums `LotKind`, `PropKind` |
+| [TownPlan](../../Assets/Scripts/Town/TownPlan.cs) | plain class | — | The town as data (streets, junctions, lots, props, walls, houses, spawn, `island` / `HasIsland`); also lot/prop/segment structs and enums `LotKind`, `PropKind` |
 | [TownPlanner](../../Assets/Scripts/Town/TownPlanner.cs) | static | — | Grid-town plan from a seed (`System.Random`); also class `TownPlanSettings` |
-| [OrganicTownPlanner](../../Assets/Scripts/Town/OrganicTownPlanner.cs) | static | — | Organic-town plan from a seed (curved streets, line houses); also class `OrganicTownSettings` |
-| [TownKit](../../Assets/Scripts/Town/TownKit.cs) | ScriptableObject | — | Module prefabs the town is built from ([Assets/Prefabs/Town/TownKit.asset](../../Assets/Prefabs/Town/TownKit.asset)) |
-| [TownAssembler](../../Assets/Scripts/Town/TownAssembler.cs) | static | editor+runtime | Plan + kit → GameObjects and street/ground/wall meshes; also class `Result` |
+| [OrganicTownPlanner](../../Assets/Scripts/Town/OrganicTownPlanner.cs) | static | — | Organic-town plan from a seed (curved streets, line houses, optional island bar); also class `OrganicTownSettings` |
+| [TownKit](../../Assets/Scripts/Town/TownKit.cs) | ScriptableObject | — | Module prefabs the town is built from ([Assets/Prefabs/Town/TownKit.asset](../../Assets/Prefabs/Town/TownKit.asset)), plus the island bar materials (water, stone, sand, wood, lamp glow) |
+| [TownAssembler](../../Assets/Scripts/Town/TownAssembler.cs) | static | editor+runtime | Plan + kit → GameObjects and street/ground/wall meshes (ground with a hole for the island basin); also class `Result` |
+| [IslandAssembler](../../Assets/Scripts/Town/IslandAssembler.cs) | static | editor+runtime | Island bar plan → basin, water, island, apron, course, lanterns, railing under a root named `Island`; called by TownAssembler |
 | [TownLayout](../../Assets/Scripts/Town/TownLayout.cs) | MonoBehaviour | every client | On the scene's `Town` root: keeps the plan at runtime (`Current`, `Set`) |
 | [TownHouse](../../Assets/Scripts/Town/TownHouse.cs) | MonoBehaviour | every client | Line house built from its outline by [WallMesher](../../Assets/Scripts/Town/Walls/WallMesher.cs) whenever enabled (mesh not saved) |
-| [TownMapTexture](../../Assets/Scripts/Town/TownMapTexture.cs) | static | — | Renders a [TownPlan](../../Assets/Scripts/Town/TownPlan.cs) into a top-down map texture; `Uv` for markers |
+| [TownMapTexture](../../Assets/Scripts/Town/TownMapTexture.cs) | static | — | Renders a [TownPlan](../../Assets/Scripts/Town/TownPlan.cs) into a top-down map texture (island basin, island and course included); `Uv` for markers |
 | [DistantLights](../../Assets/Scripts/Town/DistantLights.cs) | MonoBehaviour | every client | Switches off point lights far from the camera (local); lives on the player camera |
 | [PolyLine](../../Assets/Scripts/Town/PolyLine.cs) | static | — | Flat polyline/polygon geometry in XZ, deterministic |
+| [IslandPlan](../../Assets/Scripts/Town/IslandPlan.cs) | plain class | — | Island bar data in `TownPlan.island` (`exists` flag): basin outline, water level, gate, start/checkpoints/exit, course pieces, lanterns, railing; also structs `CoursePiece`, `CoursePoint`, enum `CoursePieceKind` |
+| [IslandCourse](../../Assets/Scripts/Town/IslandCourse.cs) | static | — | Designs and validates the island bar course (`Design`, `Validate`, `EdgeGap`); seed-deterministic, `System.Random` only |
 | [MeshBuilder](../../Assets/Scripts/Town/MeshBuilder.cs) | plain class | — | Collects faces per material into one mesh with submeshes |
 
 ### Town/Walls — GoldenMile.Town.Walls
@@ -206,7 +210,7 @@ opened.
 
 **Root `Town` ** (the assembled town): [TownLayout](../../Assets/Scripts/Town/TownLayout.cs) (holds the plan;
 `Set(plan)`); under it the kit modules, generated street/ground/wall meshes and
-[TownHouse](../../Assets/Scripts/Town/TownHouse.cs) houses (houses spawn
+[TownHouse](../../Assets/Scripts/Town/TownHouse.cs) houses and, in a generated town with an island bar, the `Island` child built by [IslandAssembler](../../Assets/Scripts/Town/IslandAssembler.cs) (houses spawn
 [HouseDoor](../../Assets/Scripts/Town/Walls/HouseDoor.cs)s as unsaved children).
 
 **`Player.prefab`** (`PlayerPrefabBuilder.Build`), on the root: `CharacterController`, `NetworkObject`,
@@ -226,7 +230,8 @@ opened.
 [PlayerPersistence](../../Assets/Scripts/Player/PlayerPersistence.cs),
 [PlayerInteractor](../../Assets/Scripts/Player/PlayerInteractor.cs),
 [PlayerAbduction](../../Assets/Scripts/Player/PlayerAbduction.cs),
-[PlayerPee](../../Assets/Scripts/Player/PlayerPee.cs). On the model child (Animator):
+[PlayerPee](../../Assets/Scripts/Player/PlayerPee.cs),
+[PlayerWaterRespawn](../../Assets/Scripts/Player/PlayerWaterRespawn.cs) (off; owner enables). On the model child (Animator):
 [RootMotionRelay](../../Assets/Scripts/Gameplay/RootMotionRelay.cs),
 [DrinkHandIK](../../Assets/Scripts/Player/DrinkHandIK.cs), [PeeHandIK](../../Assets/Scripts/Player/PeeHandIK.cs), hand grips and the hidden `HeldMug`.
 

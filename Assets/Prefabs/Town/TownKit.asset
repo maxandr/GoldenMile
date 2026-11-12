@@ -38,3 +38,10 @@ MonoBehaviour:
   laneLine: {fileID: 2100000, guid: 9fe72f50796a47a4c8031bcbeddadeec, type: 2}
   grass: {fileID: 2100000, guid: ca4203b27758b6146b59ceb392f923b5, type: 2}
   wall: {fileID: 2100000, guid: 6bcb265567cf8ec439cfa572f7d8cc32, type: 2}
+  water: {fileID: 2100000, guid: bae281c1fd9df024cb558ff2ba41653d, type: 2}
+  stone: {fileID: 2100000, guid: d72c50ea346003746a249a82c30b2d11, type: 2}
+  sand: {fileID: 2100000, guid: dca4e450186945940a2f94cce9bc2d55, type: 2}
+  wood: {fileID: 2100000, guid: 88b2c28652ad4274d85e36668c41af80, type: 2}
+  woodDark: {fileID: 2100000, guid: 3a97a8605ac0e1441a9a6357803cc804, type: 2}
+  woodFloor: {fileID: 2100000, guid: fdb5389f6467064489fc601e0198054e, type: 2}
+  lampGlow: {fileID: 2100000, guid: cc70cbf534129e940be1f1beb260ba45, type: 2}

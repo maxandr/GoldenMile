@@ -10,7 +10,10 @@ namespace GoldenMile.Town
     public class OrganicTownSettings
     {
         [Min(4)] public int blocks = 14;
+        [Tooltip("Total number of bars. With the island bar on, one of them is the island bar (needs at least 2 bars).")]
         [Min(1)] public int bars = 8;
+        [Tooltip("Make one of the bars an island in a sunken pond with a jumping course (needs a big block).")]
+        public bool islandBar = true;
         [Min(0)] public int hospitals = 1;
         [Min(0)] public int prisons = 1;
         [Min(0)] public int parks = 1;
@@ -86,11 +89,15 @@ namespace GoldenMile.Town
             readonly List<Site> sites = new();
             readonly List<(Vector3[] outline, Bounds box)> solids = new();
 
+            IslandPlan islandDesign;
+            Vector3 islandBarPosition;
+            float islandBarYaw;
+
             sealed class Block
             {
                 public List<Vector3> center, front, unrolled;
                 public float perimeter, maxDepth = 14f;
-                public bool outer, park;
+                public bool outer, park, island;
                 public readonly List<Vector2> reserved = new();
                 public readonly List<Vector2> corners = new(); // x: where, y: half the stretch no cut may fall in
             }
@@ -125,11 +132,13 @@ namespace GoldenMile.Town
                 if (!MakeStreets()) return null;
                 if (!MakeBlocks()) return null;
                 if (!MakeBoundary()) return null;
+                if (!ChooseIsland()) return null;
                 ChooseParks();
                 if (!PlaceModules()) return null;
-                foreach (Block block in blockList) if (!block.park) FillWithHouses(block);
+                foreach (Block block in blockList) if (!block.park && !block.island) FillWithHouses(block);
                 TownPlanner.AddStreetFurniture(plan, new TownPlanSettings(), rng);
                 PlantParks();
+                PlantIsland();
                 ChooseSpawn();
                 if (!plan.AllStreetsConnected()) { Fail("the streets are not all connected"); return null; }
                 return plan;
@@ -513,6 +522,38 @@ namespace GoldenMile.Town
                 }
             }
 
+            /// <summary>The widest circle inside a polygon (4 m grid, then refined to 1 m): its radius and middle.</summary>
+            static float InnerCircle(List<Vector3> polygon, out Vector3 centre)
+            {
+                float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
+                foreach (Vector3 p in polygon)
+                {
+                    minX = Mathf.Min(minX, p.x); maxX = Mathf.Max(maxX, p.x);
+                    minZ = Mathf.Min(minZ, p.z); maxZ = Mathf.Max(maxZ, p.z);
+                }
+                float best = 0f;
+                centre = new Vector3((minX + maxX) * 0.5f, 0f, (minZ + maxZ) * 0.5f);
+                const float Step = 4f;
+                for (float x = minX; x <= maxX; x += Step)
+                    for (float z = minZ; z <= maxZ; z += Step)
+                    {
+                        var p = new Vector3(x, 0f, z);
+                        if (!PolyLine.Contains(polygon, p)) continue;
+                        float d = PolyLine.Distance(polygon, p, true);
+                        if (d > best) { best = d; centre = p; }
+                    }
+                Vector3 coarse = centre;
+                for (float x = coarse.x - Step; x <= coarse.x + Step; x += 1f)
+                    for (float z = coarse.z - Step; z <= coarse.z + Step; z += 1f)
+                    {
+                        var p = new Vector3(x, 0f, z);
+                        if (!PolyLine.Contains(polygon, p)) continue;
+                        float d = PolyLine.Distance(polygon, p, true);
+                        if (d > best) { best = d; centre = p; }
+                    }
+                return best;
+            }
+
             static float InnerRadius(List<Vector3> polygon)
             {
                 float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
@@ -710,9 +751,41 @@ namespace GoldenMile.Town
             void ChooseParks()
             {
                 var inner = new List<Block>();
-                foreach (Block block in blockList) if (!block.outer) inner.Add(block);
+                foreach (Block block in blockList) if (!block.outer && !block.island) inner.Add(block);
                 Shuffle(inner);
                 for (int i = 0; i < settings.parks && i < inner.Count; i++) inner[i].park = true;
+            }
+
+            /// <summary>
+            /// Picks the block for the island bar: the biggest ones first (with some chance), the first one
+            /// <see cref="IslandCourse.Design"/> can lay a course in. Draws nothing when the island is off.
+            /// </summary>
+            bool ChooseIsland()
+            {
+                if (!settings.islandBar || settings.bars < 2) return true;
+                var candidates = new List<(Block block, Vector3 centre, float key)>();
+                foreach (Block block in blockList)
+                {
+                    if (block.outer) continue;
+                    float radius = InnerCircle(block.front, out Vector3 centre);
+                    if (radius < IslandCourse.MinBlockRadius) continue;
+                    candidates.Add((block, centre, radius * Range(0.8f, 1f)));
+                }
+                candidates.Sort((a, b) => b.key.CompareTo(a.key));
+                foreach (var (block, centre, _) in candidates)
+                    for (int tries = 0; tries < 4; tries++)
+                    {
+                        IslandPlan design = IslandCourse.Design(block.front, centre, new Random(rng.Next()),
+                            out Vector3 barPosition, out float barYaw, out _);
+                        if (design == null) continue;
+                        design.exists = true;
+                        block.island = true;
+                        islandDesign = design;
+                        islandBarPosition = barPosition;
+                        islandBarYaw = barYaw;
+                        return true;
+                    }
+                return Fail("no block big enough for the island bar");
             }
 
             float DistanceToStreets(Vector3 point)
@@ -729,13 +802,21 @@ namespace GoldenMile.Town
                 List<Site> bars = FindSites(BarSpan, BarDepth, 0.45f);
 
                 var placed = new List<Vector3>();
+                int streetBars = settings.bars - (islandDesign != null ? 1 : 0);
                 var kinds = new List<LotKind>();
                 for (int i = 0; i < settings.hospitals; i++) kinds.Add(LotKind.Hospital);
                 for (int i = 0; i < settings.prisons; i++) kinds.Add(LotKind.Prison);
                 foreach (LotKind kind in kinds)
                     if (!Take(civic, kind, placed, 0f)) return Fail($"no room for a {kind}");
-                for (int i = 0; i < settings.bars; i++)
+                if (islandDesign != null) placed.Add(islandBarPosition);
+                for (int i = 0; i < streetBars; i++)
                     if (!Take(bars, LotKind.Bar, placed, MinBarSpacing)) return Fail($"room for only {i} bars");
+                if (islandDesign != null)
+                {
+                    plan.lots.Add(new Lot { kind = LotKind.Bar, variant = 0, position = islandBarPosition, yaw = islandBarYaw });
+                    islandDesign.bar = plan.lots.Count - 1;
+                    plan.island = islandDesign;
+                }
                 return true;
             }
 
@@ -744,7 +825,7 @@ namespace GoldenMile.Town
                 var found = new List<Site>();
                 foreach (Block block in blockList)
                 {
-                    if (block.park) continue;
+                    if (block.park || block.island) continue;
                     for (float at = 0f; at < block.perimeter; at += 3f)
                         if (TrySite(block, at, span, depth, maxSag, out Site site)) found.Add(site);
                 }
@@ -953,11 +1034,44 @@ namespace GoldenMile.Town
                 }
             }
 
+            /// <summary>Trees on the island behind the bar, and a street lamp at each front corner of its apron.</summary>
+            void PlantIsland()
+            {
+                if (!plan.HasIsland) return;
+                IslandPlan island = plan.island;
+                Lot bar = plan.lots[island.bar];
+                Vector3 facing = bar.Facing, right = bar.Rotation * Vector3.right;
+                const float BarHalfWidth = 6.3f, BarDepth = 21f, Margin = 1.5f;
+                var trees = new List<Vector3>();
+                for (int tries = 0; trees.Count < 5 && tries < 400; tries++)
+                {
+                    float angle = Range(0f, Mathf.PI * 2f), reach = Mathf.Sqrt(Range(0f, 1f)) * (island.radius - 1.5f);
+                    Vector3 at = island.center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * reach;
+                    Vector3 local = at - bar.position;
+                    float x = Vector3.Dot(local, right), z = Vector3.Dot(local, facing);
+                    bool inBar = Mathf.Abs(x) < BarHalfWidth + Margin && z > -BarDepth - Margin && z < Margin;
+                    if (z > 0f || inBar) continue; // the back half of the island only
+                    bool crowded = false;
+                    foreach (Vector3 other in trees) if ((other - at).magnitude < 3f) crowded = true;
+                    if (crowded) continue;
+                    trees.Add(at);
+                    plan.props.Add(new Prop { kind = PropKind.Tree, position = at, yaw = Range(0f, 360f) });
+                }
+                foreach (float side in new[] { -1f, 1f })
+                    plan.props.Add(new Prop
+                    {
+                        kind = PropKind.StreetLamp,
+                        position = bar.position + right * (side * (BarHalfWidth + 1f)) + facing * 0.5f + Vector3.up * TownPlan.SidewalkHeight,
+                        yaw = bar.yaw,
+                    });
+            }
+
             /// <summary>Players start on the sidewalk in front of a random bar, the Irish pub, looking at it.</summary>
             void ChooseSpawn()
             {
                 var bars = new List<int>();
-                for (int i = 0; i < plan.lots.Count; i++) if (plan.lots[i].kind == LotKind.Bar) bars.Add(i);
+                for (int i = 0; i < plan.lots.Count; i++)
+                    if (plan.lots[i].kind == LotKind.Bar && !(plan.HasIsland && i == plan.island.bar)) bars.Add(i);
                 plan.spawnBar = bars[rng.Next(bars.Count)];
                 Lot bar = plan.lots[plan.spawnBar];
                 bar.variant = 1;

@@ -20,6 +20,8 @@ namespace GoldenMile.Town
             /// <summary>The bar instances, in plan order; <see cref="spawnBar"/> is the one the players start at.</summary>
             public readonly List<GameObject> bars = new();
             public GameObject spawnBar;
+            /// <summary>The "Island" root (<see cref="IslandAssembler.RootName"/>) when the plan has an island bar, else null.</summary>
+            public GameObject island;
             /// <summary>The hospital and prison instances, in plan order.</summary>
             public readonly List<GameObject> civic = new();
             /// <summary>Meshes created here (the editor saves them as assets).</summary>
@@ -106,13 +108,14 @@ namespace GoldenMile.Town
             BuildGround(plan, kit, root, result);
             BuildStreets(plan, kit, root, result);
             BuildWalls(plan, kit, root, result);
+            if (plan.HasIsland) result.island = IslandAssembler.Build(plan, kit, root, result);
             return result;
         }
 
         static GameObject Pick(GameObject[] list, int variant) =>
             list == null || list.Length == 0 ? null : list[Mathf.Abs(variant) % list.Length];
 
-        static GameObject MeshObject(string name, Transform parent, Mesh mesh, Material[] materials)
+        internal static GameObject MeshObject(string name, Transform parent, Mesh mesh, Material[] materials)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -126,6 +129,11 @@ namespace GoldenMile.Town
             var mb = new MeshBuilder();
             Bounds b = plan.bounds;
             b.Expand(new Vector3(40f, 0f, 40f));
+            if (plan.HasIsland)
+            {
+                BuildGroundWithHole(plan, kit, root, result, b);
+                return;
+            }
             mb.Slab(kit.grass, Vector3.zero, Vector3.forward, b.min.z, b.max.z, b.min.x, b.max.x, 0f, topOnly: true);
             var mesh = mb.ToMesh("Ground");
             result.meshes.Add(mesh);
@@ -135,7 +143,76 @@ namespace GoldenMile.Town
             box.size = new Vector3(b.size.x, 1f, b.size.z);
         }
 
-        /// <summary>A band along a line, <paramref name="c0"/>..<paramref name="c1"/> to its right, with its sides unless <paramref name="topOnly"/>.</summary>
+        /// <summary>
+        /// The ground with the island's basin cut out: four box strips round the basin's bounding rectangle (plus 2 m)
+        /// and a ring mesh (one wedge per basin vertex) between the rectangle and the basin edge.
+        /// </summary>
+        static void BuildGroundWithHole(TownPlan plan, TownKit kit, Transform root, Result result, Bounds b)
+        {
+            const float margin = 2f;
+            IslandPlan island = plan.island;
+            Vector3[] pond = island.pond;
+            float minX = float.PositiveInfinity, maxX = float.NegativeInfinity, minZ = float.PositiveInfinity, maxZ = float.NegativeInfinity;
+            foreach (Vector3 p in pond)
+            {
+                minX = Mathf.Min(minX, p.x); maxX = Mathf.Max(maxX, p.x);
+                minZ = Mathf.Min(minZ, p.z); maxZ = Mathf.Max(maxZ, p.z);
+            }
+            minX = Mathf.Max(minX - margin, b.min.x + 0.1f); maxX = Mathf.Min(maxX + margin, b.max.x - 0.1f);
+            minZ = Mathf.Max(minZ - margin, b.min.z + 0.1f); maxZ = Mathf.Min(maxZ + margin, b.max.z - 0.1f);
+
+            var mb = new MeshBuilder();
+            var go = new GameObject("Ground");
+            go.transform.SetParent(root, false);
+            void Strip(float x0, float x1, float z0, float z1)
+            {
+                mb.Slab(kit.grass, Vector3.zero, Vector3.forward, z0, z1, x0, x1, 0f, topOnly: true);
+                var box = go.AddComponent<BoxCollider>();
+                box.center = new Vector3((x0 + x1) * 0.5f, -0.5f, (z0 + z1) * 0.5f);
+                box.size = new Vector3(x1 - x0, 1f, z1 - z0);
+            }
+            Strip(b.min.x, minX, b.min.z, b.max.z);
+            Strip(maxX, b.max.x, b.min.z, b.max.z);
+            Strip(minX, maxX, b.min.z, minZ);
+            Strip(minX, maxX, maxZ, b.max.z);
+            Mesh mesh = mb.ToMesh("Ground");
+            result.meshes.Add(mesh);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterials = mb.Materials;
+
+            // The ring: wedge k runs from the ray at angle k to the ray at angle k + 1 round the island centre.
+            Vector3 centre = new(island.center.x, 0f, island.center.z);
+            int n = pond.Length;
+            Vector3 RectHit(Vector3 direction)
+            {
+                float tx = direction.x > 1e-6f ? (maxX - centre.x) / direction.x : direction.x < -1e-6f ? (minX - centre.x) / direction.x : float.PositiveInfinity;
+                float tz = direction.z > 1e-6f ? (maxZ - centre.z) / direction.z : direction.z < -1e-6f ? (minZ - centre.z) / direction.z : float.PositiveInfinity;
+                return centre + direction * Mathf.Min(tx, tz);
+            }
+            var corners = new[] { new Vector3(maxX, 0f, minZ), new Vector3(maxX, 0f, maxZ), new Vector3(minX, 0f, maxZ), new Vector3(minX, 0f, minZ) };
+            var ring = new MeshBuilder();
+            for (int k = 0; k < n; k++)
+            {
+                int next = (k + 1) % n;
+                var wedge = new List<Vector3> { new(pond[k].x, 0f, pond[k].z), RectHit(island.PondDirection(k)) };
+                float a0 = Mathf.PI * 2f * k / n, a1 = Mathf.PI * 2f * (k + 1) / n;
+                foreach (Vector3 corner in corners)
+                {
+                    float angle = Mathf.Atan2(corner.z - centre.z, corner.x - centre.x);
+                    if (angle < 0f) angle += Mathf.PI * 2f;
+                    if (angle > a0 + 1e-4f && angle < a1 - 1e-4f) wedge.Add(corner);
+                }
+                wedge.Add(RectHit(island.PondDirection(next)));
+                wedge.Add(new Vector3(pond[next].x, 0f, pond[next].z));
+                Polygon(ring, kit.grass, Distinct(wedge), 0f);
+            }
+            Mesh ringMesh = ring.ToMesh("GroundRing");
+            result.meshes.Add(ringMesh);
+            GameObject ringGo = MeshObject("GroundRing", go.transform, ringMesh, ring.Materials);
+            ringGo.AddComponent<MeshCollider>().sharedMesh = ringMesh;
+        }
+
+        /// <summary>A band along a line,<paramref name="c0"/>..<paramref name="c1"/> to its right, with its sides unless <paramref name="topOnly"/>.</summary>
         static void Band(MeshBuilder mb, Material mat, IReadOnlyList<Vector3> line, float c0, float c1, float top, bool topOnly = false)
         {
             Vector3[] mitres = PolyLine.Mitres(line, false);

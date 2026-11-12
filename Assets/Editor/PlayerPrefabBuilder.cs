@@ -124,12 +124,17 @@ namespace GoldenMile.EditorTools
                 so.FindProperty("animator").objectReferenceValue = animator;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
+                // Island bar: put back on a checkpoint after falling into the pond (wired below, once PlayerKnockdown exists).
+                var waterRespawn = root.AddComponent<PlayerWaterRespawn>();
+                waterRespawn.enabled = false;
+
                 var net = root.AddComponent<PlayerNetwork>();
                 so = new SerializedObject(net);
                 var ownerOnly = so.FindProperty("ownerOnly");
-                ownerOnly.arraySize = 2;
+                ownerOnly.arraySize = 3;
                 ownerOnly.GetArrayElementAtIndex(0).objectReferenceValue = move;
                 ownerOnly.GetArrayElementAtIndex(1).objectReferenceValue = drunkenness;
+                ownerOnly.GetArrayElementAtIndex(2).objectReferenceValue = waterRespawn;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
                 // Ragdoll and getting knocked down by cars.
@@ -155,6 +160,13 @@ namespace GoldenMile.EditorTools
                 so.FindProperty("movement").objectReferenceValue = move;
                 so.FindProperty("controller").objectReferenceValue = cc;
                 so.FindProperty("networkTransform").objectReferenceValue = nt;
+                so.ApplyModifiedPropertiesWithoutUndo();
+
+                so = new SerializedObject(waterRespawn);
+                so.FindProperty("controller").objectReferenceValue = cc;
+                so.FindProperty("networkTransform").objectReferenceValue = nt;
+                so.FindProperty("movement").objectReferenceValue = move;
+                so.FindProperty("knockdown").objectReferenceValue = knockdown;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
                 var drinking = root.AddComponent<PlayerDrinking>();

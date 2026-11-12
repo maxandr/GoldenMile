@@ -98,6 +98,9 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
   hand stops at his cheek. Its weight follows the animated hand height, so lifting and lowering
   stay the clip's. At the end the owner reports back and the server
   applies the drink it handed over, so a client cannot choose the numbers. A knockdown loses it.
+- **Water respawn** ([PlayerWaterRespawn](../Assets/Scripts/Player/PlayerWaterRespawn.cs), owner only): in a town with an island bar it
+  reads the course from `TownLayout.Current.Plan` and teleports its own player out of the basin (owner-authoritative
+  movement). Player depends on Town for that plan; Town never references Player. Details: [Town](Systems/Town.md#island-bar-generated-towns).
 
 ## Items — [Assets/Scripts/Items/](../Assets/Scripts/Items/), `GoldenMile.Items`
 - [ItemData](../Assets/Scripts/Items/ItemData.cs) (ScriptableObject in [Assets/Data/Items/](../Assets/Data/Items/)): name, HUD colour, use (Melee / Throw),
@@ -202,6 +205,8 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
   module prefabs facing +Z with the pivot on the building line, lights included.
 - `TownAssembler.Build(plan, kit)`: instantiates the modules and generates the street, ground
   and wall meshes; editor- and runtime-safe.
+- Generated towns may hold one island bar (ADR 0010): `TownPlan.island` ([IslandPlan](../Assets/Scripts/Town/IslandPlan.cs)), designed by
+  [IslandCourse](../Assets/Scripts/Town/IslandCourse.cs) and built by [IslandAssembler](../Assets/Scripts/Town/IslandAssembler.cs), both runtime code like the planners.
 - [TownLayout](../Assets/Scripts/Town/TownLayout.cs) (on the scene's `Town` root): keeps the plan at runtime (`TownLayout.Current.Plan`)
   for the map and anything else that needs the layout; a runtime generator calls `Set(plan)`.
 - Now: fixed seed (`TownSceneBuilder.Seed`), 6 avenues × 4 segments × 5 plots per row, 16 bars,
@@ -261,7 +266,7 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
 
 ## Dependency rules
 When changing these boundaries, verify [Assets/Scripts](../Assets/Scripts/) (no namespace of Vehicles or Ufo is
-used outside its own folder; no `UnityEditor` in the four Town planners/assemblers).
+used outside its own folder; no `UnityEditor` in the Town planners/assemblers, including `IslandCourse` and `IslandAssembler`).
 
 | Who                                                                       | Sees                                   | Only through                                                                                                                                                                                       | Never references                                       |
 | ------------------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
@@ -282,6 +287,6 @@ used outside its own folder; no `UnityEditor` in the four Town planners/assemble
 | [WallMesher](../Assets/Scripts/Town/Walls/WallMesher.cs)                                                              | wall lines                             | `Walls.WallPath` (plain polyline); only [SplineWall](../Assets/Scripts/Town/Walls/SplineWall.cs) uses `com.unity.splines`                                                                                                                      | Splines package                                        |
 | Map and runtime consumers of the layout                                   | town layout                            | `Town.TownLayout.Current.Plan`                                                                                                                                                                     | the scene's geometry                                   |
 
-Notes: `Player` may use `Items`, `Drinks`, `Darts` and `Gameplay`; `Npc` may use `Town`
+Notes: `Player` may use `Items`, `Drinks`, `Darts`, `Gameplay` and `Town` (the plan via `TownLayout`, [DistantLights](../Assets/Scripts/Town/DistantLights.cs)); `Npc` may use `Town`
 ([TownEntrances](../Assets/Scripts/Npc/TownEntrances.cs), [Pedestrians](../Assets/Scripts/Npc/Pedestrians.cs)) and
 `Gameplay`; `Ufo` uses `Gameplay` only.

@@ -46,8 +46,7 @@ namespace GoldenMile.Npc
             var anywhere = new NavMeshQueryFilter { agentTypeID = 0, areaMask = NavMesh.AllAreas };
             var path = new NavMeshPath();
 
-            bool Reachable(Vector3 to, NavMeshQueryFilter filter) =>
-                NavMesh.CalculatePath(origin, to, filter, path) && path.status == NavMeshPathStatus.PathComplete;
+            bool Reachable(Vector3 to, NavMeshQueryFilter filter) => TownNavMesh.CanWalk(origin, to, filter, path);
 
             bool OnSidewalk(Vector3 near, out Vector3 point)
             {
@@ -64,8 +63,11 @@ namespace GoldenMile.Npc
                 result.Add(new Entrance { kind = EntranceKind.House, door = door.Sill, outward = outward, street = street, houseDoor = door });
             }
 
-            foreach (Lot lot in plan.lots)
+            for (int i = 0; i < plan.lots.Count; i++)
             {
+                // The island bar is out of the townsfolk's reach (a basin and a course for players).
+                if (plan.HasIsland && i == plan.island.bar) continue;
+                Lot lot = plan.lots[i];
                 Vector3 outward = Flat(lot.Facing);
                 EntranceKind kind;
                 switch (lot.kind)

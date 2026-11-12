@@ -16,6 +16,7 @@ GameObject:
   - component: {fileID: 4572934381772753580}
   - component: {fileID: 2414861828053710753}
   - component: {fileID: 9077598053335057231}
+  - component: {fileID: 3647164380995191720}
   - component: {fileID: 3299171747081933376}
   - component: {fileID: 6284154267296781300}
   - component: {fileID: 2506021671726370445}
@@ -89,16 +90,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 1170817427
+  GlobalObjectIdHash: 0
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 1
+  m_InScenePlaced: 0
   ActiveSceneSynchronization: 0
-  SceneMigrationSynchronization: 0
+  SceneMigrationSynchronization: 1
   SpawnWithObservers: 1
   DontDestroyWithOwner: 0
   AutoObjectParentSync: 1
@@ -275,6 +276,22 @@ MonoBehaviour:
   animator: {fileID: 974042327807397304}
   drunkSpeedFactor: 0.7
   blendTime: 1.5
+--- !u!114 &3647164380995191720
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1042039058564073675}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8f26e19c36f4c734e9a172e6ed5c9237, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Player.PlayerWaterRespawn
+  controller: {fileID: 3411721735990953703}
+  networkTransform: {fileID: 7866356902956205520}
+  movement: {fileID: 4572934381772753580}
+  knockdown: {fileID: 2506021671726370445}
 --- !u!114 &3299171747081933376
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -291,6 +308,7 @@ MonoBehaviour:
   ownerOnly:
   - {fileID: 4572934381772753580}
   - {fileID: 9077598053335057231}
+  - {fileID: 3647164380995191720}
 --- !u!114 &6284154267296781300
 MonoBehaviour:
   m_ObjectHideFlags: 0

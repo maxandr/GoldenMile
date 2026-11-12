@@ -174,12 +174,17 @@ when no player is within 25 m) with [NpcWander](../../Assets/Scripts/Npc/NpcWand
 and vestibule) and replicates only its `Doorway` phase, from which every machine swings its own
 [HouseDoor](../../Assets/Scripts/Town/Walls/HouseDoor.cs).
 
-They walk only on the sidewalks and zebra crossings: `TownPlan.PedestrianAreas()` gives those as boxes,
+They walk only on the sidewalks and zebra crossings: `TownPlan.PedestrianAreas()` gives those as boxes (the outside
+of a turn at a junction as slices of at most 20°, so its corner by the curb is covered and the sidewalk round it
+is not cut in two),
 [NpcSpawner](../../Assets/Scripts/Npc/NpcSpawner.cs) marks them as the NavMesh area `Sidewalk` (`Pedestrians.Area`)
 and the agents' `areaMask` is `Pedestrians.Mask`, so paths, avoidance and shoves all stay on it (the rest stays
 Walkable for the patrol's chases). [NpcSpawner](../../Assets/Scripts/Npc/NpcSpawner.cs) raises
 `NavMesh.pathfindingIterationsPerFrame` to 1000: at Unity's default of 100 this many walkers queue for seconds for
-a path.
+a path. One `NavMesh.CalculatePath` searches only a few thousand polygons and returns `PathPartial` for a long walk
+across a generated town even when the way is open, so "can it be walked to" is asked with `TownNavMesh.CanWalk`,
+which follows a partial path on from its end leg by leg while each leg gets nearer the goal (used by
+[TownEntrances](../../Assets/Scripts/Npc/TownEntrances.cs) and the Town Generator's walk).
 
 The Grandma's shoulder bag is a separate skinned object `Grandma_Bag` weighted to the hips/chest
 ([Art/Blender/fix_grandma_bag.py](../../Art/Blender/fix_grandma_bag.py); automatic weights had given it to the

@@ -91,6 +91,14 @@ namespace GoldenMile.Player
             actions.FindActionMap("Player", true).Disable();
         }
 
+        /// <summary>Stops all motion (after a teleport, e.g. a respawn from the water).</summary>
+        public void ResetVelocity()
+        {
+            planarVelocity = Vector3.zero;
+            verticalVelocity = airTime = 0f;
+            jumpPressed = false;
+        }
+
         void OnJump(InputAction.CallbackContext _) => jumpPressed = true;
 
         void Update()

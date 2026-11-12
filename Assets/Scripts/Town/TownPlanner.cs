@@ -293,6 +293,7 @@ namespace GoldenMile.Town
                 if (lot.kind == LotKind.Bar) bars.Add(lot.position);
                 else if (lot.IsCivic) civic.Add(lot);
             }
+            if (plan.HasIsland) bars.Add(plan.island.gate);
 
             bool NearJunction(Vector3 p)
             {
