@@ -117,8 +117,14 @@ shared with the seated townsfolk. `Patron.controller`
 claim), walks to its approach point and sits (the body slides to the seat pose over 0.5 s, agent off). While seated it does the
 same things as a BarPatron; the server sets the Animator's `Seated`/`Activity`/`Drinking` (NetworkAnimator replicates them, the
 sitting states are in `Mariner.controller`) and replicates seat id, activity and, for a chat, the neighbour's seat id (mugs and
-head on every client). After 90-240 s it stands up and leaves like after a standing visit (`Townsperson.LeaveAgain`); with no
-player within `BarPrivacy` it just vanishes, seated or not. A blow does not shove a seated one (only the flinch and the
+head on every client). After 90-240 s it stands up and leaves like after a standing visit (`Townsperson.LeaveAgain`); a standing
+visitor with no player within `BarPrivacy` just vanishes, a seated one stays while the bar is in the life zone (the director's
+cull drops it beyond `PlayerPresence.CullRadius`).
+
+Bars are lively by default: `TownsfolkDirector` seats 2-3 townsfolk in each bar within 90 m of a player, out of sight
+(`BarSitter.SitNow`: straight into the pose, visit 60-200 s), at most `maxBarSitters` (18) in all; in the first seconds of a game
+it also fills the bar the players spawn in. A bar is filled again only after it has left the life zone and emptied. They do not
+count towards the street population (`Townsperson.InBar`). Errand weights default to stroll 45 / bar 50 / civic 5; GoldenMile > Refresh Town NPC Rosters sets them on existing scenes. A blow does not shove a seated one (only the flinch and the
 anger); with no free seat (or no path to one) they stand in the bar as before. The seat is released on standing up, on
 despawn and when a tractor beam takes the body.
 
@@ -136,8 +142,15 @@ goals from the network clock, so all clients see the same score and patrons reac
 
 Grannies Against Booze.
 
-[NpcSpawner](../../Assets/Scripts/Npc/NpcSpawner.cs) also spawns `TownSceneBuilder.PatrolSquads` squads of
-`PatrolSquadSize` grannies
+The squads are a game event ([PatrolEvent](../../Assets/Scripts/Npc/PatrolEvent.cs), ADR
+[0011](../Decisions/0011-game-event-director.md)): the GameEventDirector starts one near the players, 55-110 m away
+on a sidewalk out of sight ([SidewalkSpots](../../Assets/Scripts/Npc/SidewalkSpots.cs)), `squadSize` (4) grannies
+([PatrolSquad](../../Assets/Scripts/Npc/PatrolSquad.cs) `Center` = the nearest player, `Radius` = `roamRadius` 50 m).
+At most `maxSquads` at once (also `1 + (players - 1) / 2`), first after 40-90 s, then 90-180 s apart. While a squad
+is not after a drunk its `Center` is moved to the nearest player every 20 s, so it drifts where the players are. A
+squad is removed 6 s after all its members are out of the life zone (130 m, [PlayerPresence](../../Assets/Scripts/Gameplay/PlayerPresence.cs))
+and not chasing; after `lifetime` (240 s) it walks off (`Center` away from the players) and is removed once beyond 60 m
+of everyone. The grannies
 ([Assets/Prefabs/Townsfolk/PatrolGrandma.prefab](../../Assets/Prefabs/Townsfolk/PatrolGrandma.prefab), built by
 [GrandmaPatrolBuilder](../../Assets/Editor/GrandmaPatrolBuilder.cs), GoldenMile > Build Patrol Grandma, also
 called by TownSceneBuilder: the Grandma model with the bag hidden, a cane from
@@ -170,12 +183,15 @@ TownSceneBuilder and Refresh Town NPC Rosters).
 
 [PolicePatrol](../../Assets/Scripts/Npc/PolicePatrol.cs) (server) is a thin role marker on top of
 [NpcWander](../../Assets/Scripts/Npc/NpcWander.cs) in free-wander mode: `Assign(beatCentre, beatRadius)` (before
-Spawn) gives the beat, the town centre and `NpcSpawner.radius`, i.e. the whole town. The officer picks a random
-sidewalk spot, walks there (OfficerDonut 1.0 m/s, PoliceOfficer 1.3 m/s), pauses 1-4 s and repeats.
+Spawn) gives the beat. The officer picks a random sidewalk spot in it, walks there (OfficerDonut 1.0 m/s,
+PoliceOfficer 1.3 m/s), pauses 1-4 s and repeats.
 
-[NpcSpawner](../../Assets/Scripts/Npc/NpcSpawner.cs) spawns `policeCount` officers once per session when the server
-starts (after the granny squads) at random sidewalk points over the whole town; the count comes from the scene
-builders (`TownSceneBuilder.PoliceOfficers` = 6 for the full town, scaled by the town's share in the Town Generator).
+Officers are a game event ([PoliceEvent](../../Assets/Scripts/Npc/PoliceEvent.cs), ADR
+[0011](../Decisions/0011-game-event-director.md)): the GameEventDirector starts one at a time on a sidewalk 55-110 m
+from a player and out of sight (prefabs used in turn), with a 45 m beat round the nearest player, re-centred every 20 s.
+At most `maxOfficers` (3, also `players + 1`), first after 20-60 s, then 40-90 s apart. An officer is removed 6 s after
+leaving the life zone (130 m from every player); after `lifetime` (240 s) it walks off and is removed once beyond 60 m
+of everyone. `maxOfficers` is set by the scene builders from `TownSceneBuilder.PoliceOfficers`.
 
 What they do not do: react to drunks ([IIntoxicated](../../Assets/Scripts/Gameplay/IIntoxicated.cs) is not used),
 arrest or chase anyone, walk in groups, or get abducted (no [NpcAbduction](../../Assets/Scripts/Npc/NpcAbduction.cs)).
@@ -241,7 +257,7 @@ pivot on the axle), which saves `Art/Blender/<Name>.blend` and exports `Assets/A
 Server-authoritative: [TrafficNetwork](../../Assets/Scripts/Vehicles/TrafficNetwork.cs) computes the lanes from
 [TownPlan](../../Assets/Scripts/Town/TownPlan.cs) on server start (a right-hand lane each way on every street,
 connectors through junctions, a turnaround at each dead end);
-[TrafficSpawner](../../Assets/Scripts/Vehicles/TrafficSpawner.cs) places `carCount` cars on them. `TrafficZone`
+[TrafficSpawner](../../Assets/Scripts/Vehicles/TrafficSpawner.cs) keeps cars only in the life zone round the players: `carsPerPlayer` (3) each, at most `carCount` in all, appearing on free lane spots 55-110 m from a player and removed beyond 130 m from everyone for 5 s (no players, no cars); see [PlayerPresence](../../Assets/Scripts/Gameplay/PlayerPresence.cs). `TrafficZone`
 gives right of way at each junction or dead end (first come, first served; connectors that stay 2.6 m apart run
 together; a car enters only with room on its way out). [CarDriver](../../Assets/Scripts/Vehicles/CarDriver.cs)
 follows its route (no NavMesh, no NavMeshAgent): pure pursuit, bicycle model about the rear axle, sees cars through
@@ -308,9 +324,11 @@ Systems overview: [Docs/Architecture.md](../Architecture.md); decisions: [Docs/D
 Flying saucer (ADR [Docs/Decisions/0008-flying-saucer.md](../Decisions/0008-flying-saucer.md))
 
 [Assets/Scripts/Ufo/](../../Assets/Scripts/Ufo/) (`GoldenMile.Ufo`, depends only on Gameplay).
-[UfoDirector](../../Assets/Scripts/Ufo/UfoDirector.cs) (server, on the NetworkManager) sends one
+[UfoDirector](../../Assets/Scripts/Ufo/UfoDirector.cs) (server, on the NetworkManager) is a game event
+([IGameEvent](../../Assets/Scripts/Gameplay/IGameEvent.cs), paced by the GameEventDirector, ADR
+[0011](../Decisions/0011-game-event-director.md); it has no timer of its own; weight 2) and sends one
 [Assets/Prefabs/Ufo/Saucer.prefab](../../Assets/Prefabs/Ufo/Saucer.prefab) at a time: the first 90-180 s into a
-game, then 150-300 s after the last one left, 35% for a player, otherwise for a townsperson within 40 m of a
+game, then 150-300 s after the last one started, 35% for a player, otherwise for a townsperson within 40 m of a
 player; cheats (host only): U (`Cheats/SummonUfo`) sends one at once for anyone, I (`Cheats/SummonUfoForPlayer`)
 one for a player only, appearing close by. [UfoSaucer](../../Assets/Scripts/Ufo/UfoSaucer.cs) (server-driven;
 replicated state and victim): `Arriving` → `Hunting` (19 m over the victim with a pale searchlight, follows at 6.5
@@ -343,8 +361,8 @@ the underside, emission map cut from the albedo's green) →
 [Assets/Art/Ufo/Saucer.fbx](../../Assets/Art/Ufo/Saucer.fbx) + `_Albedo`/`_Emission`.
 [Assets/Editor/UfoPrefabBuilder.cs](../../Assets/Editor/UfoPrefabBuilder.cs) (GoldenMile > Build UFO) makes the
 material, beam meshes and prefab, rebuilds the animator, player and townsfolk prefabs, and adds the
-[UfoDirector](../../Assets/Scripts/Ufo/UfoDirector.cs) to the town scenes (TownSceneBuilder calls `AddDirector`
-too).
+[UfoDirector](../../Assets/Scripts/Ufo/UfoDirector.cs) and, if missing, the GameEventDirector to the town scenes
+(TownSceneBuilder calls `AddDirector` too).
 
 ## Sounds
 

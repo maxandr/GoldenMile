@@ -124,7 +124,8 @@ namespace GoldenMile.Npc
             agent.areaMask = areaMask;
             // A walk that may leave the sidewalks (into a bar, out of one) still prefers them: the road
             // and the yards cost more, so it only cuts across them where a sidewalk path is far longer.
-            agent.SetAreaCost(0, areaMask == Pedestrians.Mask ? 1f : OffSidewalkCost);
+            // SetAreaCost needs an agent that is on the NavMesh; UpdateDirected applies it when the walk starts later.
+            if (AgentActive) ApplyAreaCost();
             if (AgentActive && Time.time >= staggerUntil)
             {
                 agent.SetDestination(point);
@@ -132,6 +133,8 @@ namespace GoldenMile.Npc
             }
             else waiting = true;
         }
+
+        void ApplyAreaCost() => agent.SetAreaCost(0, agent.areaMask == Pedestrians.Mask ? 1f : OffSidewalkCost);
 
         /// <summary>Server, directed: stand where it is.</summary>
         public void Halt()
@@ -174,6 +177,7 @@ namespace GoldenMile.Npc
             {
                 // After a shove: go on to where it was going.
                 if (Time.time < waitUntil) return;
+                ApplyAreaCost();
                 agent.SetDestination(destination);
                 waiting = false;
                 return;

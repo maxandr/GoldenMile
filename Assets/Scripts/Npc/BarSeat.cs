@@ -118,6 +118,22 @@ namespace GoldenMile.Npc
             return pick;
         }
 
+        /// <summary>Server: someone has claimed a seat in the bar nearest <paramref name="near"/> (within <see cref="SearchRadius"/>).</summary>
+        public static bool AnyOccupied(Vector3 near)
+        {
+            Transform bar = null;
+            float best = SearchRadius * SearchRadius;
+            foreach (BarSeat s in all)
+            {
+                float d = (s.transform.position - near).sqrMagnitude;
+                if (d < best) { best = d; bar = s.Bar; }
+            }
+            if (bar == null) return false;
+            foreach (BarSeat s in all)
+                if (s.Bar == bar && s.Occupant != null) return true;
+            return false;
+        }
+
         /// <summary>Server: the nearest seat within <paramref name="radius"/> of this one that someone is sitting on (not <paramref name="except"/>), or null.</summary>
         public BarSeat NearestOccupied(float radius, BarSitter except)
         {

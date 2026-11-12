@@ -112,7 +112,14 @@ namespace GoldenMile.EditorTools
             if (added) director = netGo.AddComponent<UfoDirector>();
             var so = new SerializedObject(director);
             so.FindProperty("saucerPrefab").objectReferenceValue = prefab;
-            return so.ApplyModifiedPropertiesWithoutUndo() || added;
+            bool changed = so.ApplyModifiedPropertiesWithoutUndo() || added;
+            // The saucer only comes when the game event director paces it.
+            if (!netGo.TryGetComponent(out GoldenMile.Events.GameEventDirector _))
+            {
+                netGo.AddComponent<GoldenMile.Events.GameEventDirector>();
+                changed = true;
+            }
+            return changed;
         }
 
         /// <summary>Builds Assets/Prefabs/Ufo/Saucer.prefab and adds it to the network prefab list.</summary>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GoldenMile.Gameplay;
 using GoldenMile.Town;
 using Unity.Netcode;
 using UnityEngine;
@@ -31,7 +32,7 @@ namespace GoldenMile.Npc
         [Tooltip("New ones come out of doors this far from a player (m, min and max).")]
         [SerializeField] float spawnMin = 15f, spawnMax = 80f;
         [Tooltip("Further than this from every player (m) for cullDelay seconds: dropped, out of sight beyond the fog.")]
-        [SerializeField] float cullRadius = 130f;
+        [SerializeField] float cullRadius = PlayerPresence.CullRadius;
         [SerializeField] float cullDelay = 5f;
         [Tooltip("At most one new townsperson per this many seconds.")]
         [SerializeField] float spawnInterval = 1.2f;
@@ -41,16 +42,23 @@ namespace GoldenMile.Npc
         [Header("Errands")]
         [Tooltip("How far a townsperson goes for an errand (m).")]
         public float errandRange = 120f;
-        public float strollWeight = 55f, barWeight = 35f, civicWeight = 10f;
+        public float strollWeight = 45f, barWeight = 50f, civicWeight = 5f;
 
         public float ErrandWeightTotal => strollWeight + barWeight + civicWeight;
+
+        [Header("Bars")]
+        [Tooltip("Townsfolk sitting in bars put there by the director (not those who came in), all bars together.")]
+        [SerializeField, Min(0)] int maxBarSitters = 18;
+        [Tooltip("A bar is not filled while a player is this close (m): they would see them pop in. Not for the first seconds of a game.")]
+        [SerializeField] float seedHiddenRadius = 25f;
+        [SerializeField] float startWindow = 5f;
 
         NetworkManager network;
         List<Entrance> entrances = new();
         readonly List<Townsperson> alive = new();
-        readonly List<Vector3> players = new();
+        readonly HashSet<Entrance> seeded = new();
         bool running;
-        float nextTick, nextSpawn;
+        float nextTick, nextSpawn, startWindowEnd = -1f;
         int prefabTurn;
 
         void Awake()
@@ -69,6 +77,8 @@ namespace GoldenMile.Npc
             running = false;
             alive.Clear();
             entrances.Clear();
+            seeded.Clear();
+            startWindowEnd = -1f;
         }
 
         /// <summary>Server, once the NavMesh is built: gathers the doors and puts the first townsfolk on the sidewalks round <paramref name="origin"/>.</summary>
@@ -94,26 +104,83 @@ namespace GoldenMile.Npc
             if (!running || !network.IsServer || Time.time < nextTick) return;
             nextTick = Time.time + 0.5f;
 
-            players.Clear();
-            foreach (NetworkClient client in network.ConnectedClientsList)
-                if (client.PlayerObject != null) players.Add(client.PlayerObject.transform.position);
+            IReadOnlyList<Vector3> players = PlayerPresence.Positions;
             if (players.Count == 0) return;
+            if (startWindowEnd < 0f) startWindowEnd = Time.time + startWindow;
 
-            int near = 0;
+            int near = 0, onStreets = 0;
             for (int i = alive.Count - 1; i >= 0; i--)
             {
                 Townsperson t = alive[i];
                 if (t == null) { alive.RemoveAt(i); continue; }
-                float nearest = NearestPlayer(t.transform.position);
-                if (nearest <= activeRadius) near++;
+                float nearest = PlayerPresence.Nearest(t.transform.position);
+                if (!t.InBar)
+                {
+                    onStreets++;
+                    if (nearest <= activeRadius) near++;
+                }
                 if (nearest <= cullRadius || t.Phase != Townsperson.Doorway.None) { t.FarSince = -1f; continue; }
                 if (t.FarSince < 0f) t.FarSince = Time.time;
                 else if (Time.time - t.FarSince >= cullDelay) t.NetworkObject.Despawn();
             }
 
+            SeedBars();
+
             int target = Mathf.Min(maxTownsfolk, perPlayer * players.Count);
-            if (near >= target || alive.Count >= maxTownsfolk || Time.time < nextSpawn) return;
+            if (near >= target || onStreets >= maxTownsfolk || Time.time < nextSpawn) return;
             if (SpawnAtDoor(players[Random.Range(0, players.Count)])) nextSpawn = Time.time + spawnInterval;
+        }
+
+        /// <summary>Bars near a player get 2-3 seated townsfolk (once, out of sight); a bar that has left the life zone empty may be filled again.</summary>
+        void SeedBars()
+        {
+            bool atStart = Time.time < startWindowEnd;
+            int sitters = 0;
+            foreach (Townsperson t in alive)
+                if (t != null && t.Seeded && t.InBar) sitters++;
+
+            foreach (Entrance bar in entrances)
+            {
+                if (bar.kind != EntranceKind.Bar) continue;
+                float distance = PlayerPresence.Nearest(bar.inside);
+                if (seeded.Contains(bar))
+                {
+                    if (distance > PlayerPresence.CullRadius && !BarSeat.AnyOccupied(bar.inside)) seeded.Remove(bar);
+                    continue;
+                }
+                if (distance > activeRadius || (!atStart && distance < seedHiddenRadius)) continue;
+
+                int wanted = Mathf.Min(Random.Range(2, 4), maxBarSitters - sitters);
+                if (wanted <= 0) continue;
+                for (int i = 0; i < wanted; i++)
+                {
+                    BarSeat free = BarSeat.PickFree(bar.inside, out _);
+                    if (free == null || !SpawnSeated(free, bar)) break;
+                    sitters++;
+                }
+                seeded.Add(bar);
+            }
+        }
+
+        bool SpawnSeated(BarSeat seat, Entrance bar)
+        {
+            // The next prefab that can sit (Grandma cannot).
+            GameObject prefab = null;
+            for (int i = 0; i < prefabs.Length && prefab == null; i++)
+            {
+                GameObject candidate = prefabs[prefabTurn++ % prefabs.Length];
+                if (candidate != null && candidate.GetComponent<BarSitter>() != null) prefab = candidate;
+            }
+            if (prefab == null) return false;
+            var go = Instantiate(prefab, seat.transform.position, seat.transform.rotation);
+            if (!go.TryGetComponent(out Townsperson person) || !person.PrepareSeated(this, seat, bar))
+            {
+                Destroy(go);
+                return false;
+            }
+            go.GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
+            alive.Add(person);
+            return true;
         }
 
         bool SpawnAtDoor(Vector3 player)
@@ -149,18 +216,7 @@ namespace GoldenMile.Npc
         /// <summary>A Townsperson that has left the game.</summary>
         public void Forget(Townsperson person) => alive.Remove(person);
 
-        public bool AnyPlayerWithin(Vector3 point, float radius) => NearestPlayer(point) <= radius;
-
-        float NearestPlayer(Vector3 point)
-        {
-            float best = float.MaxValue;
-            foreach (Vector3 p in players)
-            {
-                float d = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(point.x, point.z));
-                if (d < best) best = d;
-            }
-            return best;
-        }
+        public bool AnyPlayerWithin(Vector3 point, float radius) => PlayerPresence.AnyWithin(point, radius);
 
         /// <summary>A random entrance that <paramref name="match"/>es, between <paramref name="min"/> and <paramref name="max"/> metres (straight line) from <paramref name="near"/>; the nearest one if none is that close.</summary>
         public Entrance PickEntrance(Vector3 near, float max, Predicate<Entrance> match, float min = 0f)

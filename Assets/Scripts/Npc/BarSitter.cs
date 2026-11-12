@@ -66,6 +66,13 @@ namespace GoldenMile.Npc
             seatId.OnValueChanged += OnSeatChanged;
             activity.OnValueChanged += OnActivityChanged;
             neighbourId.OnValueChanged += OnNeighbourChanged;
+            if (IsServer && phase == Phase.Seated && seat != null)
+            {
+                // Sat down by SitNow before the spawn.
+                neighbourId.Value = -1;
+                activity.Value = 0;
+                seatId.Value = (short)seat.Id;
+            }
             Refresh();
         }
 
@@ -143,6 +150,34 @@ namespace GoldenMile.Npc
             neighbourId.Value = -1;
             activity.Value = 0;
             seatId.Value = (short)target.Id;
+            return true;
+        }
+
+        /// <summary>
+        /// Server, before spawning: claims <paramref name="target"/> and puts the body straight into the seated pose
+        /// (no slide); <paramref name="standPoint"/> is where <see cref="StandUp"/> brings them back to. The replicated
+        /// values are set when the object spawns. False if someone else has the seat.
+        /// </summary>
+        public bool SitNow(BarSeat target, Vector3 standPoint)
+        {
+            if (IsSpawned || phase != Phase.None || target == null || !target.TryClaim(this)) return false;
+            seat = target;
+            Vector3 facing = target.transform.forward;
+            facing.y = 0f;
+            Quaternion rotation = Quaternion.LookRotation(facing);
+            standPosition = standPoint;
+            transform.SetPositionAndRotation(target.transform.position - rotation * seatContact, rotation);
+            phase = Phase.Seated;
+
+            mood = new PatronMood(drinkSeconds) { HasTv = target.Tv != null, SupportsHome = Random.value < 0.5f };
+            mood.Begin(Time.time, 8f);
+            nextContext = 0f;
+            neighbour = null;
+
+            animator.SetFloat(SpeedId, 0f);
+            animator.SetBool(SeatedId, true);
+            animator.SetInteger(ActivityId, 0);
+            animator.SetBool(DrinkingId, false);
             return true;
         }
 

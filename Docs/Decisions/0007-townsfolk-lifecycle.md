@@ -58,3 +58,13 @@ The bar patrons are no longer "always there" except on the island. Ordinary bars
 standing visit. The island bar keeps its pre-seated BarPatrons. The `BarPrivacy` rule is unchanged: with no player near, a visitor
 (seated or not) despawns. Seat claims are server-side and released on standing up, despawn and abduction. See
 [Gameplay](../Systems/Gameplay.md#bar-patrons-and-the-football-tv).
+
+## Addendum: Life zone and seeded bars
+
+Everything alive lives in a "life zone" round the players ([PlayerPresence](../../Assets/Scripts/Gameplay/PlayerPresence.cs): culled beyond
+130 m from every player, new things appear 55-110 m away); cars follow the same rule
+([TrafficSpawner](../../Assets/Scripts/Vehicles/TrafficSpawner.cs): `carsPerPlayer` each, at most `carCount`). Bars are lively by default:
+[TownsfolkDirector](../../Assets/Scripts/Npc/TownsfolkDirector.cs) seats 2-3 townsfolk in a bar within 90 m of a player, not while a player is
+within 25 m (except at game start), at most `maxBarSitters` (18); they leave on their own after 60-200 s. A bar is seeded again only after it left
+the life zone with no occupied seat. This supersedes the `BarPrivacy` rule for seated visitors (the cull handles them; standing visitors keep it).
+Bar patrons are not counted in the street population. Errand weights default to stroll 45 / bar 50 / civic 5.

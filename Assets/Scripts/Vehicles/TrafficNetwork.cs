@@ -201,12 +201,16 @@ namespace GoldenMile.Vehicles
         }
 
         /// <summary>A random free spot on a street lane, at least <paramref name="spacing"/> from the other cars on it.</summary>
-        public bool TrySpawn(float spacing, out TrafficLane lane, out float s)
+        public bool TrySpawn(float spacing, out TrafficLane lane, out float s) => TrySpawn(spacing, null, out lane, out s);
+
+        /// <summary>As above, and only at a spot <paramref name="accept"/> (a world position on the lane; null: any) allows.</summary>
+        public bool TrySpawn(float spacing, System.Predicate<Vector3> accept, out TrafficLane lane, out float s)
         {
-            for (int i = 0; i < 80; i++)
+            for (int i = 0; i < 200; i++)
             {
                 lane = streetLanes[random.Next(streetLanes.Count)];
                 s = 4f + (float)random.NextDouble() * Mathf.Max(0f, lane.Length - 16f);
+                if (accept != null && !accept(lane.PointAt(s))) continue;
                 bool free = true;
                 foreach (var car in lane.Cars)
                     if (Mathf.Abs(car.LaneDistance - s) < spacing) { free = false; break; }

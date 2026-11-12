@@ -140,7 +140,7 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
   `NavMeshAgent` on the server only, masked to that area; clients see `NetworkTransform`/
   `NetworkAnimator` in Server mode.
 - **Coming and going** (ADR 0007): [TownsfolkDirector](../Assets/Scripts/Npc/TownsfolkDirector.cs) keeps ~16 townsfolk round each player
-  (out of house doors 15-80 m away, dropped beyond 130 m from everyone); [TownEntrances](../Assets/Scripts/Npc/TownEntrances.cs) lists the
+  (out of house doors 15-80 m away, dropped beyond 130 m from everyone: the "life zone" of [PlayerPresence](../Assets/Scripts/Gameplay/PlayerPresence.cs); it also seats 2-3 townsfolk in every bar near a player, ADR 0007 addendum); [TownEntrances](../Assets/Scripts/Npc/TownEntrances.cs) lists the
   doors (every [HouseDoor](../Assets/Scripts/Town/Walls/HouseDoor.cs), else the house lots; bars, hospital, prison). Each [Townsperson](../Assets/Scripts/Npc/Townsperson.cs) comes
   out of a door, runs one errand (stroll then another house / bar / hospital or prison) and goes in;
   [NpcWander](../Assets/Scripts/Npc/NpcWander.cs) in `Directed` mode walks the legs. Only its `Doorway` phase is replicated; every
@@ -152,8 +152,8 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
 
 ### Anti-alcohol patrol ("Grannies Against Booze")
 - `PatrolGrandma.prefab` ([GrandmaPatrolBuilder](../Assets/Editor/GrandmaPatrolBuilder.cs), GoldenMile > Build Patrol Grandma): the Grandma
-  model without her bag, with a cane ([CaneGrip](../Assets/Scripts/Npc/CaneGrip.cs)), a "no alcohol" badge and armband. [NpcSpawner](../Assets/Scripts/Npc/NpcSpawner.cs)
-  spawns `squadCount` squads of `squadSize` (6 × 4 in `TownSceneBuilder`) after the townsfolk.
+  model without her bag, with a cane ([CaneGrip](../Assets/Scripts/Npc/CaneGrip.cs)), a "no alcohol" badge and armband. Squads of `squadSize`
+  appear near the players as a game event ([PatrolEvent](../Assets/Scripts/Npc/PatrolEvent.cs), see "Game events" below), not at server start.
 - **Server-authoritative**: [PatrolSquad](../Assets/Scripts/Npc/PatrolSquad.cs) (plain server data) is shared by its members
   ([GrandmaPatrol](../Assets/Scripts/Npc/GrandmaPatrol.cs)); the first member leads and ticks it. Patrol: the leader walks to far random
   points, the others keep a column behind her. Every 0.25 s each granny looks for an
@@ -173,8 +173,8 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
   [Assets/Prefabs/Police/](../Assets/Prefabs/Police/) built by [PoliceBuilder](../Assets/Editor/PoliceBuilder.cs). Neither townsfolk nor bar patrons.
 - [PolicePatrol](../Assets/Scripts/Npc/PolicePatrol.cs) is a role marker over [NpcWander](../Assets/Scripts/Npc/NpcWander.cs) (free wander across the whole town,
   pauses 1-4 s). Not a `Townsperson` (the director does not touch them), no `NpcAbduction` (the saucer leaves them be), no
-  [IIntoxicated](../Assets/Scripts/Gameplay/IIntoxicated.cs) dependency. [NpcSpawner](../Assets/Scripts/Npc/NpcSpawner.cs) spawns `policeCount` once per session
-  after the squads. Server-authoritative like the townsfolk. Behaviour: [Docs/Systems/Gameplay.md](Systems/Gameplay.md#police).
+  [IIntoxicated](../Assets/Scripts/Gameplay/IIntoxicated.cs) dependency. Officers appear near the players as a game event
+  ([PoliceEvent](../Assets/Scripts/Npc/PoliceEvent.cs)). Server-authoritative like the townsfolk. Behaviour: [Docs/Systems/Gameplay.md](Systems/Gameplay.md#police).
 
 ## Input
 - Event-driven only (ADR 0002): every key is an action in [Assets/InputSystem_Actions.inputactions](../Assets/InputSystem_Actions.inputactions)
@@ -242,7 +242,7 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
   connectors run together only if they stay 2.6 m apart (computed from the geometry). A car enters
   only with room on its way out, so a junction is never blocked by a queue beyond it.
 - **Server-authoritative**, like the NPCs: [TrafficSpawner](../Assets/Scripts/Vehicles/TrafficSpawner.cs) (on the NetworkManager) builds the
-  network and spawns `carCount` cars at free spots on it when the server starts. [CarDriver](../Assets/Scripts/Vehicles/CarDriver.cs) follows
+  network once at server start and keeps cars only in the life zone round the players (`carsPerPlayer` each, at most `carCount`; spawned out of sight 55-110 m away, removed beyond 130 m). [CarDriver](../Assets/Scripts/Vehicles/CarDriver.cs) follows
   its route (pure pursuit about the rear axle, limited steering angle, never sideways, speed from
   the curve), picks a way at each junction, keeps its distance through the lanes (not physics),
   brakes for people ahead (box casts along the route), turns round at a dead end in three legs and
@@ -255,10 +255,17 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
   [Art/Blender/prepare_meshy_vehicle.py](../Art/Blender/prepare_meshy_vehicle.py) (mesh cleanup + hole filling, wheels split off with
   their pivot on the axle), imported by [VehicleSetup](../Assets/Editor/VehicleSetup.cs) (list `VehicleSetup.Vehicles`).
 
+## Game events — [Assets/Scripts/Events/](../Assets/Scripts/Events/), `GoldenMile.Events` (ADR 0011)
+- [GameEventDirector](../Assets/Scripts/Events/GameEventDirector.cs) (server, NetworkManager) paces everything that turns up near the players now and then: it finds
+  the `Gameplay.IGameEvent` components on its object ([PatrolEvent](../Assets/Scripts/Npc/PatrolEvent.cs), [PoliceEvent](../Assets/Scripts/Npc/PoliceEvent.cs), [UfoDirector](../Assets/Scripts/Ufo/UfoDirector.cs)),
+  picks an eligible one by weight and calls `TryStart()`. Each event owns and removes what it spawned (out of the life zone of
+  [PlayerPresence](../Assets/Scripts/Gameplay/PlayerPresence.cs)). Depends only on Gameplay.
+
 ## Flying saucer — [Assets/Scripts/Ufo/](../Assets/Scripts/Ufo/), `GoldenMile.Ufo` (ADR 0008)
 - Depends only on Gameplay: victims are `IAbductable` (`Gameplay/Abduction.cs`), implemented by
   [PlayerAbduction](../Assets/Scripts/Player/PlayerAbduction.cs) (Player) and [NpcAbduction](../Assets/Scripts/Npc/NpcAbduction.cs) (Npc); neither references Ufo.
-- [UfoDirector](../Assets/Scripts/Ufo/UfoDirector.cs) (server, NetworkManager) sends one [UfoSaucer](../Assets/Scripts/Ufo/UfoSaucer.cs) at a time. The saucer is
+- [UfoDirector](../Assets/Scripts/Ufo/UfoDirector.cs) (server, NetworkManager) is a game event ([IGameEvent](../Assets/Scripts/Gameplay/IGameEvent.cs), paced by the
+  GameEventDirector) that sends one [UfoSaucer](../Assets/Scripts/Ufo/UfoSaucer.cs) at a time. The saucer is
   server-driven (state byte + victim reference replicated); [UfoVisuals](../Assets/Scripts/Ufo/UfoVisuals.cs) draws the hull and beam on
   every machine; [UfoRescue](../Assets/Scripts/Ufo/UfoRescue.cs) is the E interaction that pulls a victim out of the beam.
 - The server only tells a victim who carries it and since when ([Abduction](../Assets/Scripts/Gameplay/Abduction.cs)); the machine that
@@ -289,4 +296,4 @@ used outside its own folder; no `UnityEditor` in the Town planners/assemblers, i
 
 Notes: `Player` may use `Items`, `Drinks`, `Darts`, `Gameplay` and `Town` (the plan via `TownLayout`, [DistantLights](../Assets/Scripts/Town/DistantLights.cs)); `Npc` may use `Town`
 ([TownEntrances](../Assets/Scripts/Npc/TownEntrances.cs), [Pedestrians](../Assets/Scripts/Npc/Pedestrians.cs)) and
-`Gameplay`; `Ufo` uses `Gameplay` only.
+`Gameplay`; `Ufo` uses `Gameplay` only; `Events` uses `Gameplay` only (events are found through `Gameplay.IGameEvent`; [PatrolEvent](../Assets/Scripts/Npc/PatrolEvent.cs), [PoliceEvent](../Assets/Scripts/Npc/PoliceEvent.cs) and [UfoDirector](../Assets/Scripts/Ufo/UfoDirector.cs) implement it, so `Events` never names Npc or Ufo).

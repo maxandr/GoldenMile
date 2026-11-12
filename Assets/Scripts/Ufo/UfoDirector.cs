@@ -7,17 +7,20 @@ using UnityEngine.InputSystem;
 namespace GoldenMile.Ufo
 {
     /// <summary>
-    /// Server: now and then sends a flying saucer (<see cref="UfoSaucer"/>) for someone: a player, or
-    /// a townsperson near a player (so that somebody is there to see it and to save them). One saucer
-    /// at a time; the next visit is counted from when the last one left. Sits on the NetworkManager
-    /// (UfoPrefabBuilder adds it); the prefab must be in the network prefab list.
+    /// Server: a game event (<see cref="IGameEvent"/>, paced by the GameEventDirector on the same object): sends a
+    /// flying saucer (<see cref="UfoSaucer"/>) for someone: a player, or a townsperson near a player (so that
+    /// somebody is there to see it and to save them). One saucer at a time; the cooldown is counted from when
+    /// the visit started. Sits on the NetworkManager (UfoPrefabBuilder adds it, with the GameEventDirector);
+    /// the prefab must be in the network prefab list.
     /// Cheats (host only, editor and development builds): U sends a saucer at once, for anyone as a normal
     /// visit would pick; I sends one for a player only (the host's own if possible), appearing close by.
     /// </summary>
     [RequireComponent(typeof(NetworkManager))]
-    public class UfoDirector : MonoBehaviour
+    public class UfoDirector : MonoBehaviour, IGameEvent
     {
         [SerializeField] GameObject saucerPrefab;
+        [Tooltip("How likely a visit is picked by the game event director, against the other events.")]
+        [SerializeField, Min(0f)] float weight = 2f;
         [Tooltip("Seconds from the start of a game to the first visit (min, max).")]
         [SerializeField] Vector2 firstVisit = new(90f, 180f);
         [Tooltip("Seconds between visits (min, max).")]
@@ -31,9 +34,16 @@ namespace GoldenMile.Ufo
 
         NetworkManager network;
         UfoSaucer saucer;
-        float nextVisit;
         bool running;
         readonly List<IAbductable> players = new(), townsfolk = new();
+
+        public string EventName => "Flying saucer";
+        public float Weight => weight;
+        public Vector2 FirstDelay => firstVisit;
+        public Vector2 Cooldown => interval;
+        public int MaxRunning(int players) => 1;
+        public int Running => saucer != null ? 1 : 0;
+        public bool TryStart() => running && saucer == null && Launch();
 
         void Awake()
         {
@@ -52,7 +62,6 @@ namespace GoldenMile.Ufo
         void OnServerStarted()
         {
             running = saucerPrefab != null;
-            nextVisit = Time.time + Random.Range(firstVisit.x, firstVisit.y);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             anyoneAction = BindCheat("Cheats/SummonUfo", OnSummonAnyone);
             playerAction = BindCheat("Cheats/SummonUfoForPlayer", OnSummonPlayer);
@@ -101,20 +110,6 @@ namespace GoldenMile.Ufo
             else Debug.Log("[UfoDirector] Summon for a player: no player can be taken now (knocked down, or already in a beam).");
         }
 #endif
-
-        void Update()
-        {
-            if (!running || !network.IsServer) return;
-            if (saucer != null)
-            {
-                // Counted from when it leaves.
-                nextVisit = Time.time + Random.Range(interval.x, interval.y);
-                return;
-            }
-            if (Time.time < nextVisit) return;
-            // Nobody about: look again soon.
-            if (!Launch()) nextVisit = Time.time + 10f;
-        }
 
         /// <summary>Server: sends a saucer for someone now; false if there is nobody to come for. <paramref name="near"/>: it appears 45 m away and 24 m up. <paramref name="playersOnly"/>: for a player (the host's own if they can be taken), never a townsperson.</summary>
         public bool Launch(bool playersOnly = false, bool near = false)

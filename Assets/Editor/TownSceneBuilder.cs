@@ -51,6 +51,45 @@ namespace GoldenMile.EditorTools
         public const int CarCount = 28;
         public static TownPlanSettings Settings => new() { avenues = 6, segments = 4, lotsPerRow = 5, bars = 16 };
 
+        /// <summary>
+        /// Puts the game events on a scene's NetworkManager object: the <see cref="GoldenMile.Events.GameEventDirector"/>,
+        /// <see cref="PatrolEvent"/> (anti-alcohol squads) and <see cref="PoliceEvent"/> (lone officers) with their prefabs.
+        /// <paramref name="squads"/> and <paramref name="police"/> are the old whole-town counts, only used to size the
+        /// limits on a new component. The flying saucer (UfoDirector) is added by <see cref="UfoPrefabBuilder.AddDirector"/>.
+        /// True if anything changed.
+        /// </summary>
+        public static bool AddGameEvents(GameObject netGo, GameObject[] policePrefabs, GameObject patrolPrefab, int squads = PatrolSquads, int police = PoliceOfficers)
+        {
+            bool changed = false;
+            if (!netGo.TryGetComponent(out GoldenMile.Events.GameEventDirector _))
+            {
+                netGo.AddComponent<GoldenMile.Events.GameEventDirector>();
+                changed = true;
+            }
+
+            bool added = !netGo.TryGetComponent(out PatrolEvent patrol);
+            if (added) patrol = netGo.AddComponent<PatrolEvent>();
+            var so = new SerializedObject(patrol);
+            so.FindProperty("patrolPrefab").objectReferenceValue = patrolPrefab;
+            if (added)
+            {
+                so.FindProperty("squadSize").intValue = PatrolSquadSize;
+                so.FindProperty("maxSquads").intValue = squads <= 0 ? 0 : Mathf.Clamp(squads / 3, 1, 3);
+            }
+            changed |= so.ApplyModifiedPropertiesWithoutUndo() | added;
+
+            added = !netGo.TryGetComponent(out PoliceEvent officers);
+            if (added) officers = netGo.AddComponent<PoliceEvent>();
+            so = new SerializedObject(officers);
+            var roster = so.FindProperty("policePrefabs");
+            roster.arraySize = policePrefabs.Length;
+            for (int i = 0; i < policePrefabs.Length; i++)
+                roster.GetArrayElementAtIndex(i).objectReferenceValue = policePrefabs[i];
+            if (added) so.FindProperty("maxOfficers").intValue = police <= 0 ? 0 : Mathf.Clamp(police / 2, 1, 4);
+            changed |= so.ApplyModifiedPropertiesWithoutUndo() | added;
+            return changed;
+        }
+
         /// <summary>Refreshes NPC rosters through the builder without regenerating town geometry.</summary>
         [MenuItem("GoldenMile/Refresh Town NPC Rosters")]
         public static void RefreshNpcRosters()
@@ -66,6 +105,7 @@ namespace GoldenMile.EditorTools
             GameObject[] prefabs = NpcPrefabBuilder.Build();
             GameObject[] policePrefabs = PoliceBuilder.Build();
             GameObject[] hooliganPrefabs = HooliganBuilder.Build();
+            GameObject patrolPrefab = GrandmaPatrolBuilder.Build();
             var active =UnityEngine.SceneManagement.SceneManager.GetActiveScene();
             foreach (string guid in AssetDatabase.FindAssets("t:Scene", new[] { "Assets/Scenes" }))
             {
@@ -84,6 +124,10 @@ namespace GoldenMile.EditorTools
                         roster.arraySize = prefabs.Length;
                         for (int i = 0; i < prefabs.Length; i++)
                             roster.GetArrayElementAtIndex(i).objectReferenceValue = prefabs[i];
+                        // Errand mix: bars are visited more often than in the first scenes.
+                        so.FindProperty("strollWeight").floatValue = 45f;
+                        so.FindProperty("barWeight").floatValue = 50f;
+                        so.FindProperty("civicWeight").floatValue = 5f;
                         changed |= so.ApplyModifiedPropertiesWithoutUndo();
                         // The hooligan gangs live on the same NetworkManager.
                         changed |= HooliganBuilder.AddDirector(director.gameObject, hooliganPrefabs);
@@ -91,12 +135,8 @@ namespace GoldenMile.EditorTools
                     foreach (var root in scene.GetRootGameObjects())
                     foreach (var spawner in root.GetComponentsInChildren<NpcSpawner>(true))
                     {
-                        var so = new SerializedObject(spawner);
-                        var roster = so.FindProperty("policePrefabs");
-                        roster.arraySize = policePrefabs.Length;
-                        for (int i = 0; i < policePrefabs.Length; i++)
-                            roster.GetArrayElementAtIndex(i).objectReferenceValue = policePrefabs[i];
-                        changed |= so.ApplyModifiedPropertiesWithoutUndo();
+                        // Police and patrol squads are game events now (added to scenes built before them).
+                        changed |= AddGameEvents(spawner.gameObject, policePrefabs, patrolPrefab);
                     }
                     if (changed) EditorSceneManager.SaveScene(scene);
                 }
@@ -352,19 +392,10 @@ namespace GoldenMile.EditorTools
             so = new SerializedObject(npcs);
             so.FindProperty("town").objectReferenceValue = town;
             so.FindProperty("center").objectReferenceValue = spawn;
-            // Over the whole town, corners included: a circle round its middle.
-            so.FindProperty("radius").floatValue = Mathf.Max(25f, plan.bounds.extents.magnitude);
-            // The anti-alcohol patrol: squads of grannies who beat up drunks.
-            so.FindProperty("patrolPrefab").objectReferenceValue = GrandmaPatrolBuilder.Build();
-            so.FindProperty("squadCount").intValue = options.squads;
-            so.FindProperty("squadSize").intValue = PatrolSquadSize;
-            // The police: lone officers, each on a beat over the whole town.
-            GameObject[] policePrefabs = PoliceBuilder.Build();
-            var policeProp = so.FindProperty("policePrefabs");
-            policeProp.arraySize = policePrefabs.Length;
-            for (int i = 0; i < policePrefabs.Length; i++) policeProp.GetArrayElementAtIndex(i).objectReferenceValue = policePrefabs[i];
-            so.FindProperty("policeCount").intValue = options.police;
             so.ApplyModifiedPropertiesWithoutUndo();
+
+            // Police, patrol squads and the flying saucer turn up near the players (GameEventDirector).
+            AddGameEvents(netGo, PoliceBuilder.Build(), GrandmaPatrolBuilder.Build(), options.squads, options.police);
 
             // Street hooligans: gangs roam the sidewalks and pick on players (HooliganDirector).
             HooliganBuilder.AddDirector(netGo, HooliganBuilder.Build(), options.hooliganGangs > 0 ? options.hooliganGangs : HooliganGangs);

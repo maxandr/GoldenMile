@@ -95982,6 +95982,9 @@ GameObject:
   - component: {fileID: 1983235117}
   - component: {fileID: 1983235116}
   - component: {fileID: 1983235115}
+  - component: {fileID: 1983235131}
+  - component: {fileID: 1983235130}
+  - component: {fileID: 1983235129}
   m_Layer: 0
   m_Name: NetworkManager
   m_TagString: Untagged
@@ -96002,6 +96005,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Ufo.UfoDirector
   saucerPrefab: {fileID: 7861983736755596527, guid: 0166137bf4d5f734ab3647f70770da96, type: 3}
+  weight: 2
   firstVisit: {x: 90, y: 180}
   interval: {x: 150, y: 300}
   playerChance: 0.35
@@ -96023,6 +96027,7 @@ MonoBehaviour:
   prefabs:
   - {fileID: 1517295768865119197, guid: 7d79f952f0b57f34a866d6df7f894b48, type: 3}
   carCount: 13
+  carsPerPlayer: 3
 --- !u!114 &1983235117
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -96072,14 +96077,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Npc.NpcSpawner
   town: {fileID: 1266859977}
   center: {fileID: 1473351162}
-  radius: 292.77295
-  patrolPrefab: {fileID: 8090809598627637273, guid: b218e85a922dc474882fe891b38c326c, type: 3}
-  squadCount: 3
-  squadSize: 4
-  policePrefabs:
-  - {fileID: 5834873886304964051, guid: 8482073f0d5585a4d8d7eef9fa4dfd1d, type: 3}
-  - {fileID: 7871540713934916079, guid: 08a25113c60613447a8406b8d4a2eca9, type: 3}
-  policeCount: 3
   agentRadius: 0.3
   agentHeight: 1.7
   agentClimb: 0.35
@@ -96112,9 +96109,12 @@ MonoBehaviour:
   spawnInterval: 1.2
   initialShare: 0.6
   errandRange: 120
-  strollWeight: 55
-  barWeight: 35
-  civicWeight: 10
+  strollWeight: 45
+  barWeight: 50
+  civicWeight: 5
+  maxBarSitters: 18
+  seedHiddenRadius: 25
+  startWindow: 5
 --- !u!114 &1983235121
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -96271,6 +96271,67 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1983235129
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1983235114}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bb5aeea401c4d0841bfbc69e291f5c94, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Npc.PoliceEvent
+  policePrefabs:
+  - {fileID: 5834873886304964051, guid: 8482073f0d5585a4d8d7eef9fa4dfd1d, type: 3}
+  - {fileID: 7871540713934916079, guid: 08a25113c60613447a8406b8d4a2eca9, type: 3}
+  maxOfficers: 3
+  weight: 4
+  firstDelay: {x: 20, y: 60}
+  cooldown: {x: 40, y: 90}
+  beatRadius: 45
+  driftEvery: 20
+  lifetime: 240
+  outOfZoneSeconds: 6
+  outOfSight: 60
+--- !u!114 &1983235130
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1983235114}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13403a3ae3520cd44a183f53248de98e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Npc.PatrolEvent
+  patrolPrefab: {fileID: 8090809598627637273, guid: b218e85a922dc474882fe891b38c326c, type: 3}
+  squadSize: 4
+  maxSquads: 2
+  weight: 3
+  firstDelay: {x: 40, y: 90}
+  cooldown: {x: 90, y: 180}
+  roamRadius: 50
+  driftEvery: 20
+  lifetime: 240
+  outOfZoneSeconds: 6
+  outOfSight: 60
+--- !u!114 &1983235131
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1983235114}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec2111a1298ad464b97e00e5ca2824a3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Events.GameEventDirector
+  gap: {x: 15, y: 40}
+  retry: 5
 --- !u!1 &1983371756
 GameObject:
   m_ObjectHideFlags: 0

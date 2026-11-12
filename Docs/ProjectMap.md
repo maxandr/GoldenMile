@@ -12,7 +12,7 @@ and source files. Verify details against the code before editing.
 | Interaction, inventory, hits, drinking, darts | [Gameplay](Systems/Gameplay.md) | [PlayerInteractor](../Assets/Scripts/Player/PlayerInteractor.cs), [PlayerInventory](../Assets/Scripts/Player/PlayerInventory.cs), [Impact](../Assets/Scripts/Gameplay/Impact.cs), [Dartboard](../Assets/Scripts/Darts/Dartboard.cs) |
 | Townsfolk, patrol, police, hooligans, bar patrons | [Patrol](Systems/Gameplay.md#anti-alcohol-patrol) · [Police](Systems/Gameplay.md#police) · [Hooligans](Systems/Gameplay.md#street-hooligans) · [Patrons](Systems/Gameplay.md#bar-patrons-and-the-football-tv) · [Characters](Systems/Characters.md) | [TownsfolkDirector](../Assets/Scripts/Npc/TownsfolkDirector.cs), [GrandmaPatrol](../Assets/Scripts/Npc/GrandmaPatrol.cs), [PolicePatrol](../Assets/Scripts/Npc/PolicePatrol.cs), [Hooligan](../Assets/Scripts/Npc/Hooligan.cs), [BarPatron](../Assets/Scripts/Npc/BarPatron.cs) |
 | Cars and traffic | [Vehicles](Architecture.md#vehicles) · [Lane decision](Decisions/0004-traffic-lanes.md) | [TrafficNetwork](../Assets/Scripts/Vehicles/TrafficNetwork.cs), [CarDriver](../Assets/Scripts/Vehicles/CarDriver.cs) |
-| Flying saucer | [Abduction](Systems/Gameplay.md#flying-saucer) · [Abduction decision](Decisions/0008-flying-saucer.md) | [UfoDirector](../Assets/Scripts/Ufo/UfoDirector.cs), [UfoSaucer](../Assets/Scripts/Ufo/UfoSaucer.cs) |
+| Flying saucer | [Abduction](Systems/Gameplay.md#flying-saucer) · [Abduction decision](Decisions/0008-flying-saucer.md) | [GameEventDirector](../Assets/Scripts/Events/GameEventDirector.cs) ([ADR 0011](Decisions/0011-game-event-director.md)), [UfoDirector](../Assets/Scripts/Ufo/UfoDirector.cs), [UfoSaucer](../Assets/Scripts/Ufo/UfoSaucer.cs) |
 | Sounds | [Sounds](Systems/Gameplay.md#sounds) · [WAV rule](Development.md#assets-and-generated-content) | [SoundBank](../Assets/Scripts/Gameplay/SoundBank.cs) |
 | HUD, session menu, town map | [UI](Architecture.md#ui) | [PlayerHud](../Assets/Scripts/UI/PlayerHud.cs), [SessionMenu](../Assets/Scripts/UI/SessionMenu.cs), [TownMap](../Assets/Scripts/UI/TownMap.cs) |
 | Town planning, generation, walls, Irish pub, island bar | [Town](Systems/Town.md) · [Island bar](Systems/Town.md#island-bar-generated-towns) | [TownPlanner](../Assets/Scripts/Town/TownPlanner.cs), [OrganicTownPlanner](../Assets/Scripts/Town/OrganicTownPlanner.cs), [TownAssembler](../Assets/Scripts/Town/TownAssembler.cs), [WallMesher](../Assets/Scripts/Town/Walls/WallMesher.cs) |
@@ -42,6 +42,7 @@ and source files. Verify details against the code before editing.
 - [0008. A flying saucer abducts players and townsfolk; a victim can be pulled out of the beam](Decisions/0008-flying-saucer.md)
 - [0009. The town is a plan assembled from modules (ready for generated locations)](Decisions/0009-modular-town.md) (renumbered from a second 0002; written before 0003)
 - [0010. The island bar is a sunken basin in a generated town, with a course designed by the planner](Decisions/0010-island-bar.md)
+- [0011. Police, patrol squads and the flying saucer are game events paced by one director, near the players](Decisions/0011-game-event-director.md)
 
 ## Keeping this map useful
 

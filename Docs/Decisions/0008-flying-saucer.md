@@ -33,7 +33,7 @@ player to run up and save them.
   out of a door). A player rides inside, hidden on every machine, and is dropped elsewhere as a
   ragdoll ([PlayerKnockdown](../../Assets/Scripts/Player/PlayerKnockdown.cs)); nothing is taken from them, and no beam takes them again for 45 s.
   Pulled free, a player lands on their feet and a townsperson drops and starts a new errand.
-- **Who and when** ([UfoDirector](../../Assets/Scripts/Ufo/UfoDirector.cs), server, on the NetworkManager): one saucer at a time, the first
+- **Who and when** ([UfoDirector](../../Assets/Scripts/Ufo/UfoDirector.cs), server, on the NetworkManager; since ADR [0011](0011-game-event-director.md) the timing is paced by the GameEventDirector with the same ranges, but the interval now runs from the start of a visit, not from when the saucer leaves): one saucer at a time, the first
   90-180 s into a game, then every 150-300 s after the last one left; 35% of visits are for a
   player, the rest for a townsperson within 40 m of a player, so there is always a witness.
   Cheats (host, editor and development builds): U (`Cheats/SummonUfo`) sends one at once for anyone; I (`Cheats/SummonUfoForPlayer`) sends one for a player only, appearing close by.

@@ -65,7 +65,15 @@ namespace GoldenMile.Npc
         Vector3 seatApproach;
         float visitSeconds;
 
+        BarSeat seededSeat; // PrepareSeated: sits here from the moment of spawning
+
         public Doorway Phase => (Doorway)doorway.Value;
+
+        /// <summary>Server: in a bar (on the way to a seat, sitting, getting up or standing in it): the director does not count them as out on the streets.</summary>
+        public bool InBar => state is State.ToSeat or State.Seated or State.Rising || (state == State.Lingering && errand == Errand.Bar);
+
+        /// <summary>Server: put in the bar already seated by the director (<see cref="PrepareSeated"/>).</summary>
+        public bool Seeded { get; private set; }
 
         /// <summary>Server: away from every player since then (Time.time), or -1. The director's bookkeeping.</summary>
         public float FarSince { get; set; } = -1f;
@@ -90,12 +98,41 @@ namespace GoldenMile.Npc
             pendingDoorway = scripted ? Doorway.Exiting : Doorway.None;
         }
 
+        /// <summary>
+        /// Server, before spawning: already sitting on <paramref name="onSeat"/> of <paramref name="bar"/>
+        /// (the director fills bars before the players get there), to get up and leave after a while.
+        /// False: the seat could not be taken; the body is to be thrown away.
+        /// </summary>
+        public bool PrepareSeated(TownsfolkDirector owner, BarSeat onSeat, Entrance bar)
+        {
+            director = owner;
+            wander.Directed = true;
+            wander.SpawnOffMesh = true; // the agent stays off until they stand up
+            pendingDoorway = Doorway.None;
+            if (sitter == null || onSeat == null || !onSeat.TryGetApproach(out Vector3 approach)) return false;
+            if (!sitter.SitNow(onSeat, approach)) return false;
+            seededSeat = onSeat;
+            seat = onSeat;
+            seatApproach = approach;
+            goal = bar;
+            errand = Errand.Bar;
+            Seeded = true;
+            return true;
+        }
+
         public override void OnNetworkSpawn()
         {
             if (IsServer) doorway.Value = (byte)pendingDoorway;
             doorway.OnValueChanged += OnDoorwayChanged;
             ApplyDoorway(Phase);
             if (!IsServer) return;
+            if (seededSeat != null)
+            {
+                visitSeconds = Random.Range(60f, 200f);
+                scriptDelay = 0f;
+                Enter(State.Seated);
+                return;
+            }
             if (through?.houseDoor != null) StartExit(through);
             else NextErrand();
         }
@@ -186,9 +223,8 @@ namespace GoldenMile.Npc
                     break;
                 case State.Seated:
                     if (stateTime < 1f) break;
-                    // Same privacy as a standing visit: with no player about, they are simply gone.
-                    if (!director.AnyPlayerWithin(goal.door, BarPrivacy)) Despawn();
-                    else if ((scriptDelay += stateTime) > visitSeconds)
+                    // They stay while the bar is in the life zone; the director's cull drops them beyond it.
+                    if ((scriptDelay += stateTime) > visitSeconds)
                     {
                         sitter.StandUp();
                         Enter(State.Rising);
@@ -198,6 +234,16 @@ namespace GoldenMile.Npc
                 case State.Rising:
                     // Up and the agent on again: out of the bar.
                     if (sitter.IsSeated) break;
+                    if (!wander.AgentActive)
+                    {
+                        // Stood up somewhere the agent cannot be placed: try again, and with nobody about, simply gone.
+                        wander.SetAgentActive(true);
+                        if (!wander.AgentActive)
+                        {
+                            if (!director.AnyPlayerWithin(transform.position, BarPrivacy) || stateTime > 3f) Despawn();
+                            break;
+                        }
+                    }
                     seat = null;
                     LeaveAgain();
                     break;

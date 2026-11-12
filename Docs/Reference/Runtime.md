@@ -30,6 +30,7 @@ Details: [Docs/Architecture.md](../Architecture.md) (Player), [Docs/Systems/Game
 | [PlayerInteractor](../../Assets/Scripts/Player/PlayerInteractor.cs) | NetworkBehaviour | server | Owner focuses an [Interactable](../../Assets/Scripts/Gameplay/Interactable.cs), E sends `InteractRpc`, server re-checks range and `CanInteract` |
 | [PlayerHits](../../Assets/Scripts/Player/PlayerHits.cs) | NetworkBehaviour | server | The player as [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs): server takes health; a knockdown goes to the owner |
 | [PlayerKnockdown](../../Assets/Scripts/Player/PlayerKnockdown.cs) | NetworkBehaviour | owner | Ragdoll knockdown by [IKnockdownSource](../../Assets/Scripts/Gameplay/IKnockdownSource.cs), get-up, pose RPCs to others ([Ragdoll](../../Assets/Scripts/Gameplay/Ragdoll.cs), `RagdollPose`) |
+| [PlayerPresence](../../Assets/Scripts/Gameplay/PlayerPresence.cs) | static | server | The players' positions and the life zone (cull radius 130 m, spawn ring 55-110 m) for townsfolk, cars and events |
 | [GetUpState](../../Assets/Scripts/Player/GetUpState.cs) | StateMachineBehaviour | owner | On GetUpBack/GetUpFront states: tells [PlayerKnockdown](../../Assets/Scripts/Player/PlayerKnockdown.cs) when getting up starts and ends |
 | [PlayerDrinking](../../Assets/Scripts/Player/PlayerDrinking.cs) | NetworkBehaviour | server | Server hands over a [DrinkData](../../Assets/Scripts/Drinks/DrinkData.cs); owner plays the Drink layer; server applies it at the end; implements [IDrinker](../../Assets/Scripts/Drinks/IDrinker.cs) |
 | [PlayerDrunkenness](../../Assets/Scripts/Player/PlayerDrunkenness.cs) | MonoBehaviour | owner | Rounds intoxication to a drunk level, sets Animator `Drunk`, slows the player and makes the walk veer |
@@ -61,6 +62,7 @@ Details: [Docs/Systems/Gameplay.md](../Systems/Gameplay.md).
 | [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs) | NetworkBehaviour | every client | Server decides the blow; every client plays the spring flinch on the nearest humanoid bone |
 | [HumanoidBones](../../Assets/Scripts/Gameplay/HumanoidBones.cs) | static | — | Finds the humanoid bone nearest to a point |
 | [IIntoxicated](../../Assets/Scripts/Gameplay/IIntoxicated.cs) | interface | — | Drunkenness others react to; also static registry `Intoxicated` (`All`) |
+| [IGameEvent](../../Assets/Scripts/Gameplay/IGameEvent.cs) | interface | server | One kind of game event the [GameEventDirector](../../Assets/Scripts/Events/GameEventDirector.cs) paces (weight, first delay, cooldown, limit, `TryStart`); ADR 0011 |
 | [IWallet](../../Assets/Scripts/Gameplay/IWallet.cs) | interface | — | Whoever has money; lets shops/recyclers work without Player |
 | [GameMessages](../../Assets/Scripts/Gameplay/GameMessages.cs) | static | every client | Short HUD messages for the local player (`Posted` event) |
 | [FootballBroadcast](../../Assets/Scripts/Gameplay/FootballBroadcast.cs) | MonoBehaviour | every client | Fixed goal timetable from the network clock for the bar TVs; sets shader globals |
@@ -111,8 +113,11 @@ Details: [Docs/Architecture.md](../Architecture.md) (Townsfolk NPCs, patrol, pol
 
 | File | Kind | Authority | Role |
 |---|---|---|---|
-| [NpcSpawner](../../Assets/Scripts/Npc/NpcSpawner.cs) | MonoBehaviour | server | On the NetworkManager: builds the NavMesh, starts [TownsfolkDirector](../../Assets/Scripts/Npc/TownsfolkDirector.cs), spawns patrol squads, then `policeCount` police officers (`policePrefabs`, once per session), then starts [HooliganDirector](../../Assets/Scripts/Npc/HooliganDirector.cs) |
-| [TownsfolkDirector](../../Assets/Scripts/Npc/TownsfolkDirector.cs) | MonoBehaviour | server | Keeps ~16 townsfolk round each player; spawns out of doors, culls far ones |
+| [NpcSpawner](../../Assets/Scripts/Npc/NpcSpawner.cs) | MonoBehaviour | server | On the NetworkManager: builds the NavMesh, starts [TownsfolkDirector](../../Assets/Scripts/Npc/TownsfolkDirector.cs) and [HooliganDirector](../../Assets/Scripts/Npc/HooliganDirector.cs) |
+| [PatrolEvent](../../Assets/Scripts/Npc/PatrolEvent.cs) | MonoBehaviour | server | [IGameEvent](../../Assets/Scripts/Gameplay/IGameEvent.cs) on the NetworkManager: anti-alcohol squads near the players (`patrolPrefab`, `squadSize`, `maxSquads`), drift towards the nearest player, removed out of the life zone |
+| [PoliceEvent](../../Assets/Scripts/Npc/PoliceEvent.cs) | MonoBehaviour | server | [IGameEvent](../../Assets/Scripts/Gameplay/IGameEvent.cs) on the NetworkManager: lone officers (`policePrefabs` in turn, `maxOfficers`) near the players, beat re-centred on the nearest player, removed out of the life zone |
+| [SidewalkSpots](../../Assets/Scripts/Npc/SidewalkSpots.cs) | static class | server | Sidewalk spawn spots 55-110 m from a player out of sight, nearest player, spots away from the players (for the game events) | 
+| [TownsfolkDirector](../../Assets/Scripts/Npc/TownsfolkDirector.cs) | MonoBehaviour | server | Keeps ~16 townsfolk round each player; spawns out of doors, culls far ones; seats 2-3 townsfolk in bars near players |
 | [Townsperson](../../Assets/Scripts/Npc/Townsperson.cs) | NetworkBehaviour | server | One townsperson's errands and door phases (`Doorway` replicated) |
 | [NpcWander](../../Assets/Scripts/Npc/NpcWander.cs) | NetworkBehaviour | server | Runs the NavMeshAgent on the server, `Directed` mode, `WalkTo`, `Stagger`; drives Animator Speed |
 | [NpcHits](../../Assets/Scripts/Npc/NpcHits.cs) | NetworkBehaviour | server | Townsperson as [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs): shove and stagger (seated in a bar: only anger, via BarSitter) |
@@ -138,7 +143,7 @@ Details: [Docs/Architecture.md](../Architecture.md) (Vehicles), [Docs/Systems/Ga
 
 | File | Kind | Authority | Role |
 |---|---|---|---|
-| [TrafficSpawner](../../Assets/Scripts/Vehicles/TrafficSpawner.cs) | MonoBehaviour | server | On the NetworkManager: builds [TrafficNetwork](../../Assets/Scripts/Vehicles/TrafficNetwork.cs) and spawns `carCount` cars when hosting |
+| [TrafficSpawner](../../Assets/Scripts/Vehicles/TrafficSpawner.cs) | MonoBehaviour | server | On the NetworkManager: builds [TrafficNetwork](../../Assets/Scripts/Vehicles/TrafficNetwork.cs) and keeps cars (at most `carCount`, `carsPerPlayer` each) in the life zone round the players |
 | [TrafficNetwork](../../Assets/Scripts/Vehicles/TrafficNetwork.cs) | plain class | server | Lanes from [TownPlan](../../Assets/Scripts/Town/TownPlan.cs); also classes `TrafficLane` and `TrafficZone` (junction right of way) |
 | [CarDriver](../../Assets/Scripts/Vehicles/CarDriver.cs) | NetworkBehaviour | server | Drives one car along lanes (pure pursuit), brakes for people, turns at dead ends; implements [IKnockdownSource](../../Assets/Scripts/Gameplay/IKnockdownSource.cs) |
 | [CarWheels](../../Assets/Scripts/Vehicles/CarWheels.cs) | MonoBehaviour | every client | Spins and steers wheels from the car's actual movement; no network data |
@@ -183,13 +188,20 @@ Details: [Docs/Architecture.md](../Architecture.md) (UI).
 | [PlayerHud](../../Assets/Scripts/UI/PlayerHud.cs) | MonoBehaviour | every client | Temporary IMGUI HUD: vitals bars, inventory slots, money, E prompt, darts view, messages |
 | [TownMap](../../Assets/Scripts/UI/TownMap.cs) | MonoBehaviour | every client | Temporary IMGUI map (M), drawn from `TownLayout.Current` with bar/hospital/prison icons and player arrows |
 
+### Events — GoldenMile.Events
+Details: ADR 0011, [Docs/Systems/Gameplay.md](../Systems/Gameplay.md).
+
+| File | Kind | Authority | Role |
+|---|---|---|---|
+| [GameEventDirector](../../Assets/Scripts/Events/GameEventDirector.cs) | MonoBehaviour | server | On the NetworkManager: every 15-40 s (`gap`) picks one eligible [IGameEvent](../../Assets/Scripts/Gameplay/IGameEvent.cs) by weight and starts it; paused with no players |
+
 ### Ufo — GoldenMile.Ufo
 Details: [Docs/Architecture.md](../Architecture.md) (Flying saucer),
 [Docs/Systems/Gameplay.md](../Systems/Gameplay.md), ADR 0008.
 
 | File | Kind | Authority | Role |
 |---|---|---|---|
-| [UfoDirector](../../Assets/Scripts/Ufo/UfoDirector.cs) | MonoBehaviour | server | On the NetworkManager: sends one saucer at a time at someone; U/I cheats (host, dev builds) |
+| [UfoDirector](../../Assets/Scripts/Ufo/UfoDirector.cs) | MonoBehaviour | server | On the NetworkManager: a game event ([IGameEvent](../../Assets/Scripts/Gameplay/IGameEvent.cs), paced by the GameEventDirector) that sends one saucer at a time at someone; U/I cheats (host, dev builds) |
 | [UfoSaucer](../../Assets/Scripts/Ufo/UfoSaucer.cs) | NetworkBehaviour | server | Saucer state machine (arrive, hunt, lift, carry, leave) over `IAbductable`; also enum `UfoState` |
 | [UfoVisuals](../../Assets/Scripts/Ufo/UfoVisuals.cs) | MonoBehaviour | every client | Hull lean and beam drawn from replicated state |
 | [UfoRescue](../../Assets/Scripts/Ufo/UfoRescue.cs) | NetworkBehaviour | server | Interactable on the saucer: E pulls a victim out of the beam while within reach |
@@ -206,7 +218,7 @@ opened.
 [FootballBroadcast](../../Assets/Scripts/Gameplay/FootballBroadcast.cs),
 [TownMap](../../Assets/Scripts/UI/TownMap.cs), [TownsfolkDirector](../../Assets/Scripts/Npc/TownsfolkDirector.cs), [NpcSpawner](../../Assets/Scripts/Npc/NpcSpawner.cs), [ItemSpawner](../../Assets/Scripts/Items/ItemSpawner.cs),
 [TrafficSpawner](../../Assets/Scripts/Vehicles/TrafficSpawner.cs),
-[UfoDirector](../../Assets/Scripts/Ufo/UfoDirector.cs) (added by `UfoPrefabBuilder.AddDirector`).
+[UfoDirector](../../Assets/Scripts/Ufo/UfoDirector.cs), [PatrolEvent](../../Assets/Scripts/Npc/PatrolEvent.cs), [PoliceEvent](../../Assets/Scripts/Npc/PoliceEvent.cs), [GameEventDirector](../../Assets/Scripts/Events/GameEventDirector.cs) (added by `UfoPrefabBuilder.AddDirector` and `TownSceneBuilder.AddGameEvents`).
 
 **`Main Camera`**: `Camera`, `AudioListener`, `UniversalAdditionalCameraData`,
 [PlayerCamera](../../Assets/Scripts/Player/PlayerCamera.cs) (adds
