@@ -22,9 +22,9 @@ Details: [Docs/Architecture.md](../Architecture.md) (Player), [Docs/Systems/Game
 |---|---|---|---|
 | [PlayerNetwork](../../Assets/Scripts/Player/PlayerNetwork.cs) | NetworkBehaviour | owner | Thin network layer: enables owner-only components, announces `PlayerNetwork.Local` |
 | [ThirdPersonPlayer](../../Assets/Scripts/Player/ThirdPersonPlayer.cs) | MonoBehaviour | owner | Movement and Animator parameters from input; enabled only on the owner; `SpeedMultiplier`, `MovementLocked` |
-| [PlayerCamera](../../Assets/Scripts/Player/PlayerCamera.cs) | MonoBehaviour | owner | Scene camera: first person by default, V orbit view, orbits the ragdoll when down (look still works); adds [DistantLights](../../Assets/Scripts/Town/DistantLights.cs) |
+| [PlayerCamera](../../Assets/Scripts/Player/PlayerCamera.cs) | MonoBehaviour | owner | Scene camera: first person by default, B orbit view, orbits the ragdoll when down (look still works); adds [DistantLights](../../Assets/Scripts/Town/DistantLights.cs) |
 | [LocalPlayerCamera](../../Assets/Scripts/Player/LocalPlayerCamera.cs) | MonoBehaviour | owner | Points the scene's [PlayerCamera](../../Assets/Scripts/Player/PlayerCamera.cs) at this client's own player when it spawns |
-| [PlayerVitals](../../Assets/Scripts/Player/PlayerVitals.cs) | NetworkBehaviour | server | Health, intoxication, bladder (server-write NetworkVariables); implements [IIntoxicated](../../Assets/Scripts/Gameplay/IIntoxicated.cs); `Damage`, `Drink`, `Relieve` |
+| [PlayerVitals](../../Assets/Scripts/Player/PlayerVitals.cs) | NetworkBehaviour | server | Health, intoxication, bladder (server-write NetworkVariables); implements [IIntoxicated](../../Assets/Scripts/Gameplay/IIntoxicated.cs); `Damage`, `Drink`, `Relieve(amount)` |
 | [PlayerWallet](../../Assets/Scripts/Player/PlayerWallet.cs) | NetworkBehaviour | server | Money in whole dollars (server-write); implements [IWallet](../../Assets/Scripts/Gameplay/IWallet.cs) |
 | [PlayerInventory](../../Assets/Scripts/Player/PlayerInventory.cs) | NetworkBehaviour | server | 5 slots (NetworkList of ids) + owner-written selected slot; melee/throw RPCs; implements [IItemHolder](../../Assets/Scripts/Items/IItemHolder.cs) |
 | [PlayerInteractor](../../Assets/Scripts/Player/PlayerInteractor.cs) | NetworkBehaviour | server | Owner focuses an [Interactable](../../Assets/Scripts/Gameplay/Interactable.cs), E sends `InteractRpc`, server re-checks range and `CanInteract` |
@@ -38,6 +38,10 @@ Details: [Docs/Architecture.md](../Architecture.md) (Player), [Docs/Systems/Game
 | [DrunkScreenPass](../../Assets/Scripts/Player/DrunkScreenPass.cs) | plain class | every client | URP `ScriptableRenderPass` for the swim/double-vision pass; enqueued by [DrunkVision](../../Assets/Scripts/Player/DrunkVision.cs) |
 | [PlayerDarts](../../Assets/Scripts/Player/PlayerDarts.cs) | NetworkBehaviour | server | Darts at the oche: owner aims/throws, server flies and scores; implements [IDartThrower](../../Assets/Scripts/Darts/IDartThrower.cs) |
 | [PlayerAbduction](../../Assets/Scripts/Player/PlayerAbduction.cs) | NetworkBehaviour | server | Server seizes/releases; owner floats the body in the beam; implements `IAbductable`, `IRescuer` |
+| [PlayerPee](../../Assets/Scripts/Player/PlayerPee.cs) | NetworkBehaviour | server (peeing flag replicated) | Hold V: owner asks, server drains the bladder and stops when empty; every client plays the stream, splashes, [PeePuddle](../../Assets/Scripts/Player/PeePuddle.cs), crotch mosaic and [PeeSounds](../../Assets/Scripts/Player/PeeSounds.cs); owner stands still meanwhile |
+| [PeePuddle](../../Assets/Scripts/Player/PeePuddle.cs) | MonoBehaviour | every client | Local puddle disc that grows while fed and dries after ~35 s; at most 12 |
+| [PeeSounds](../../Assets/Scripts/Player/PeeSounds.cs) | static | every client | Procedural clips of [PlayerPee](../../Assets/Scripts/Player/PlayerPee.cs): stream loop, zip down/up, sigh |
+| [PeeHandIK](../../Assets/Scripts/Player/PeeHandIK.cs) | MonoBehaviour | every client | On the model: Pee layer IK pass puts both hands at the fly (crotch and pelvis frame from [PlayerPee](../../Assets/Scripts/Player/PlayerPee.cs)), elbows out |
 | [PlayerPersistence](../../Assets/Scripts/Player/PlayerPersistence.cs) | NetworkBehaviour | server | Hands position, vitals, money and inventory to [PlayerSpawner](../../Assets/Scripts/Networking/PlayerSpawner.cs) on leave; restores on return |
 | [DebugFreeCam](../../Assets/Scripts/Player/DebugFreeCam.cs) | MonoBehaviour | every client | F8 debug fly camera (local only, nothing networked); creates itself on start |
 
@@ -223,9 +227,10 @@ opened.
 [PlayerWallet](../../Assets/Scripts/Player/PlayerWallet.cs),
 [PlayerPersistence](../../Assets/Scripts/Player/PlayerPersistence.cs),
 [PlayerInteractor](../../Assets/Scripts/Player/PlayerInteractor.cs),
-[PlayerAbduction](../../Assets/Scripts/Player/PlayerAbduction.cs). On the model child (Animator):
+[PlayerAbduction](../../Assets/Scripts/Player/PlayerAbduction.cs),
+[PlayerPee](../../Assets/Scripts/Player/PlayerPee.cs). On the model child (Animator):
 [RootMotionRelay](../../Assets/Scripts/Gameplay/RootMotionRelay.cs),
-[DrinkHandIK](../../Assets/Scripts/Player/DrinkHandIK.cs), hand grips and the hidden `HeldMug`.
+[DrinkHandIK](../../Assets/Scripts/Player/DrinkHandIK.cs), [PeeHandIK](../../Assets/Scripts/Player/PeeHandIK.cs), hand grips and the hidden `HeldMug`.
 
 **In-scene networked objects** placed by the scene builder: [Bartender](../../Assets/Scripts/Drinks/Bartender.cs)
 (one per bar), [Dartboard](../../Assets/Scripts/Darts/Dartboard.cs) (per bar),

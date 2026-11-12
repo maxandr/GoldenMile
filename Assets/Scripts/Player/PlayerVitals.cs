@@ -114,11 +114,12 @@ namespace GoldenMile.Player
             Push();
         }
 
-        /// <summary>Server: empties the bladder.</summary>
-        public void Relieve()
+        /// <summary>Server: empties the bladder by this fraction of the bar (all of it by default);
+        /// <see cref="PlayerPee"/> drains it a little each frame.</summary>
+        public void Relieve(float amount = 1f)
         {
             if (!IsServer) throw new InvalidOperationException("PlayerVitals.Relieve runs on the server.");
-            serverBladder = 0f;
+            serverBladder = Clamp(serverBladder - amount);
             Push();
         }
 

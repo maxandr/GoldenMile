@@ -254,7 +254,20 @@ projection (0.01 m) while simulated, and while posed every body except the hips 
 position, so limbs and the head only rotate and never stretch; live bodies are not teleported, or they twitch), then
 a get-up animation (`GetUpBack`/`GetUpFront`) blended from the ragdoll pose.
 [PlayerVitals](../../Assets/Scripts/Player/PlayerVitals.cs) holds health, intoxication and bladder (0..1,
-server-authoritative NetworkVariables; server API `Damage`/`Drink`/`Relieve`, car hits are reported by the owner);
+server-authoritative NetworkVariables; server API `Damage`/`Drink`/`Relieve(amount)`, car hits are reported by the owner).
+Holding V (`Player/Pee`) empties the bladder through [PlayerPee](../../Assets/Scripts/Player/PlayerPee.cs): the
+owner asks the server (refused with "Nothing to let out" below 2 %, or while drinking, at darts, down or in a beam),
+the server sets a replicated `peeing` flag, drains 7 %/s and stops on its own when empty; releasing V or being
+knocked down stops it. The owner stands still meanwhile (`MovementLocked`; first person can still turn) and sets the
+Animator bool `Peeing` until the zip up: a hunched whole-body stance with both hands at the fly (Pee layer and
+PeeHandIK, see [Characters](Characters.md)); the crotch is measured in the pelvis frame (from the hips and upper
+legs), so the mosaic and the stream follow the stance. From the
+flag every client plays the same scene locally: zip down, then a world-space particle stream from the crotch along
+the traced ballistic arc (speed falls as the bladder empties, it wanders more the drunker the player), splashes and a
+growing [PeePuddle](../../Assets/Scripts/Player/PeePuddle.cs) where it lands, a sigh, zip up; a flickering 6×6
+mosaic quad faces the camera over the crotch for the whole time. Sounds are procedural
+([PeeSounds](../../Assets/Scripts/Player/PeeSounds.cs)); materials `Assets/Art/Effects/M_Pee*` come from Build Player
+Prefab. The camera's orbit toggle moved from V to B for this;
 [PlayerHud](../../Assets/Scripts/UI/PlayerHud.cs) ([Assets/Scripts/UI/](../../Assets/Scripts/UI/), temporary IMGUI
 on the NetworkManager) shows the local player's bars. [TownMap](../../Assets/Scripts/UI/TownMap.cs) (same place, M
 = `Hud/ToggleMap`) shows a map drawn from the town plan kept in the scene by

@@ -22,7 +22,8 @@ namespace GoldenMile.EditorTools
     ///         PlayerDarts (plays darts at a Dartboard: aim, power, throw),
     ///         PlayerInteractor (E uses the bartender, a mug, ...),
     ///         PlayerInventory (5 item slots, keys 1-5; the item in the right hand is swung / thrown),
-    ///         PlayerHits (blows from cues, balls and darts: damage, knockdown)
+    ///         PlayerHits (blows from cues, balls and darts: damage, knockdown),
+    ///         PlayerPee (V: stream, puddle, crotch mosaic; materials in Assets/Art/Effects; PeeHandIK on the model)
     ///   child Mariner model with its Animator (CharacterSetup), the ragdoll bodies (RagdollBuilder),
     ///         HeldMug under the LeftHand bone (DrinkPrefabBuilder's beer mug, gripped by the fingers)
     ///         and DrinkHandIK on the model (brings the mug to the mouth),
@@ -40,6 +41,43 @@ namespace GoldenMile.EditorTools
         static readonly Vector3 MouthFromHead = new(0f, 0.035f, 0.28f);
         // Where the fist holds the mug, as a fraction of its height from the bottom.
         const float GripHeight = 0.5f;
+
+        const string EffectsDir = "Assets/Art/Effects";
+
+        /// <summary>A material of PlayerPee in <see cref="EffectsDir"/>: white (PlayerPee tints and textures
+        /// its copies), alpha-blended when <paramref name="transparent"/>.</summary>
+        static Material PeeMaterial(string name, string shaderName, bool transparent)
+        {
+            System.IO.Directory.CreateDirectory(EffectsDir);
+            string path = $"{EffectsDir}/{name}.mat";
+            var shader = Shader.Find(shaderName);
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.shader = shader;
+            mat.SetColor("_BaseColor", Color.white);
+            mat.SetFloat("_Surface", transparent ? 1f : 0f);
+            mat.SetFloat("_Blend", 0f);
+            mat.SetFloat("_Cull", transparent ? 0f : 2f);
+            mat.SetFloat("_AlphaClip", 0f);
+            var src = transparent ? UnityEngine.Rendering.BlendMode.SrcAlpha : UnityEngine.Rendering.BlendMode.One;
+            var dst = transparent ? UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha : UnityEngine.Rendering.BlendMode.Zero;
+            mat.SetFloat("_SrcBlend", (float)src);
+            mat.SetFloat("_DstBlend", (float)dst);
+            mat.SetFloat("_SrcBlendAlpha", transparent ? (float)UnityEngine.Rendering.BlendMode.One : 1f);
+            mat.SetFloat("_DstBlendAlpha", (float)dst);
+            mat.SetFloat("_ZWrite", transparent ? 0f : 1f);
+            mat.SetOverrideTag("RenderType", transparent ? "Transparent" : "Opaque");
+            if (transparent) mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            else mat.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.DisableKeyword("_ALPHATEST_ON");
+            mat.renderQueue = (int)(transparent ? UnityEngine.Rendering.RenderQueue.Transparent : UnityEngine.Rendering.RenderQueue.Geometry);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
 
         [MenuItem("GoldenMile/Build Player Prefab")]
         public static GameObject Build()
@@ -186,6 +224,26 @@ namespace GoldenMile.EditorTools
                 so.FindProperty("knockdown").objectReferenceValue = knockdown;
                 so.FindProperty("animator").objectReferenceValue = animator;
                 so.FindProperty("pullDuration").floatValue = CharacterSetup.PullDuration;
+                so.ApplyModifiedPropertiesWithoutUndo();
+
+                // V: peeing (stream, puddle, mosaic over the crotch, sounds).
+                var pee = root.AddComponent<PlayerPee>();
+                so = new SerializedObject(pee);
+                so.FindProperty("actions").objectReferenceValue = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ActionsPath);
+                so.FindProperty("animator").objectReferenceValue = animator;
+                so.FindProperty("vitals").objectReferenceValue = vitals;
+                so.FindProperty("movement").objectReferenceValue = move;
+                so.FindProperty("knockdown").objectReferenceValue = knockdown;
+                so.FindProperty("drinking").objectReferenceValue = drinking;
+                so.FindProperty("darts").objectReferenceValue = darts;
+                so.FindProperty("streamMaterial").objectReferenceValue = PeeMaterial("M_PeeStream", "Universal Render Pipeline/Particles/Unlit", true);
+                so.FindProperty("puddleMaterial").objectReferenceValue = PeeMaterial("M_PeePuddle", "Universal Render Pipeline/Unlit", true);
+                so.FindProperty("censorMaterial").objectReferenceValue = PeeMaterial("M_PeeCensor", "Universal Render Pipeline/Unlit", false);
+                so.ApplyModifiedPropertiesWithoutUndo();
+                // The hands to the fly in the Pee layer's IK pass.
+                var peeIk = animator.gameObject.AddComponent<PeeHandIK>();
+                so = new SerializedObject(peeIk);
+                so.FindProperty("pee").objectReferenceValue = pee;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
                 System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(PrefabPath));

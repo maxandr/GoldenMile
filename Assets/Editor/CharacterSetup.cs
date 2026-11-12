@@ -116,6 +116,10 @@ namespace GoldenMile.EditorTools
         public const float PullFirst = 20f, PullLast = 62f, PullSpeed = 1.2f;
         public static float PullDuration => (PullLast - PullFirst) / ClipFrameRate / PullSpeed;
 
+        // Peeing (PlayerPee): GrandmaIdle again (Mixamo "Old Man Idle": hunched, looking down), looped on the whole body while
+        // the Peeing bool is set; PeeHandIK brings the hands to the fly in the layer's IK pass.
+        public const string PeeClip = "GrandmaIdle";
+
         // Speeds (m/s) at which the blend tree shows each clip; ThirdPersonPlayer feeds real speed,
         // so these must equal its walkSpeed / sprintSpeed.
         public const float WalkSpeed = 2.5f, RunSpeed = 5.5f;
@@ -378,6 +382,7 @@ namespace GoldenMile.EditorTools
             ctrl.AddParameter("Throwing", AnimatorControllerParameterType.Bool);
             ctrl.AddParameter("Abducted", AnimatorControllerParameterType.Bool);
             ctrl.AddParameter("Pulling", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("Peeing", AnimatorControllerParameterType.Bool);
             ctrl.parameters = ctrl.parameters.Select(p => { if (p.name == "Grounded") p.defaultBool = true; return p; }).ToArray();
 
             var sm = ctrl.layers[0].stateMachine;
@@ -459,6 +464,7 @@ namespace GoldenMile.EditorTools
             BuildItemLayer(ctrl);
             BuildDrinkLayer(ctrl);
             BuildPullLayer(ctrl);
+            BuildPeeLayer(ctrl);
 
             EditorUtility.SetDirty(ctrl);
             AssetDatabase.SaveAssets();
@@ -557,6 +563,38 @@ namespace GoldenMile.EditorTools
             t = pull.AddTransition(empty);
             t.hasExitTime = false; t.hasFixedDuration = true; t.duration = 0.25f;
             t.AddCondition(AnimatorConditionMode.IfNot, 0, "Pulling");
+        }
+
+        /// <summary>
+        /// Layer "Pee" (PlayerPee): override, whole body (the player stands still meanwhile, and the stance
+        /// needs the pelvis and legs). Empty -> Pee (looping) while the Peeing bool is set. IK pass on, for
+        /// PeeHandIK (hands to the fly).
+        /// </summary>
+        static void BuildPeeLayer(AnimatorController ctrl)
+        {
+            var clip = LoadClip(PeeClip);
+            if (clip == null) { Debug.LogWarning($"[CharacterSetup] {AnimDir}/{PeeClip}.fbx is missing; no Pee layer."); return; }
+
+            ctrl.AddLayer("Pee");
+            var layers = ctrl.layers;
+            var layer = layers[layers.Length - 1];
+            layer.defaultWeight = 1f;
+            layer.blendingMode = AnimatorLayerBlendingMode.Override;
+            layer.iKPass = true;
+            ctrl.layers = layers;
+
+            var sm = layer.stateMachine;
+            var empty = sm.AddState("Empty", new Vector3(300, 0));
+            sm.defaultState = empty;
+            var pee = sm.AddState("Pee", new Vector3(300, 120));
+            pee.motion = clip;
+
+            var t = empty.AddTransition(pee);
+            t.hasExitTime = false; t.hasFixedDuration = true; t.duration = 0.35f;
+            t.AddCondition(AnimatorConditionMode.If, 0, "Peeing");
+            t = pee.AddTransition(empty);
+            t.hasExitTime = false; t.hasFixedDuration = true; t.duration = 0.4f;
+            t.AddCondition(AnimatorConditionMode.IfNot, 0, "Peeing");
         }
 
         /// <summary>

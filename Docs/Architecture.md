@@ -22,7 +22,7 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
 - Movement and animation are **owner-authoritative** (ADR 0001): `NetworkTransform` and
   `NetworkAnimator` in Owner mode; [ThirdPersonPlayer](../Assets/Scripts/Player/ThirdPersonPlayer.cs) runs only on the owner.
 - [PlayerNetwork](../Assets/Scripts/Player/PlayerNetwork.cs): thin network layer; enables owner-only components, announces the local player.
-- [LocalPlayerCamera](../Assets/Scripts/Player/LocalPlayerCamera.cs): points the scene's [PlayerCamera](../Assets/Scripts/Player/PlayerCamera.cs) at the local player (first person by default, V toggles an orbit view; while knocked down it orbits the ragdoll, and the player can still rotate the camera).
+- [LocalPlayerCamera](../Assets/Scripts/Player/LocalPlayerCamera.cs): points the scene's [PlayerCamera](../Assets/Scripts/Player/PlayerCamera.cs) at the local player (first person by default, B toggles an orbit view; while knocked down it orbits the ragdoll, and the player can still rotate the camera).
 - Animator parameters are bools/floats only (`Speed`, `Grounded`, `VerticalSpeed`), so
   `NetworkAnimator` replicates them, including to late joiners.
 - **Knockdown** ([PlayerKnockdown](../Assets/Scripts/Player/PlayerKnockdown.cs) + [Ragdoll](../Assets/Scripts/Gameplay/Ragdoll.cs)): a car moving towards the player faster than

@@ -28,6 +28,7 @@ GameObject:
   - component: {fileID: 9117056080922454774}
   - component: {fileID: 8221253527217246390}
   - component: {fileID: 6872841718648588606}
+  - component: {fileID: 8429847697751761491}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -88,16 +89,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 0
+  GlobalObjectIdHash: 1170817427
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 0
+  m_InScenePlaced: 1
   ActiveSceneSynchronization: 0
-  SceneMigrationSynchronization: 1
+  SceneMigrationSynchronization: 0
   SpawnWithObservers: 1
   DontDestroyWithOwner: 0
   AutoObjectParentSync: 1
@@ -208,6 +209,10 @@ MonoBehaviour:
       NameHash: -1479919055
       Synchronize: 1
       ParameterType: 4
+    - name: Peeing
+      NameHash: -1882713051
+      Synchronize: 1
+      ParameterType: 4
   AnimatorParametersExpanded: 0
 --- !u!114 &4572934381772753580
 MonoBehaviour:
@@ -297,7 +302,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3ae2d32ef53430e4c8f6da55987cdb6f, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Player.Ragdoll
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Gameplay.Ragdoll
   animator: {fileID: 974042327807397304}
   bodies:
   - {fileID: 3425784145654503409}
@@ -528,6 +533,38 @@ MonoBehaviour:
   maxFallDamage: 0.6
   spin: 50
   pullDuration: 1.1666666
+--- !u!114 &8429847697751761491
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1042039058564073675}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b1f5a5712a32b0448b82f80e3f9ad37, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Player.PlayerPee
+  ShowTopMostFoldoutHeaderGroup: 1
+  actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  animator: {fileID: 974042327807397304}
+  vitals: {fileID: 2414861828053710753}
+  movement: {fileID: 4572934381772753580}
+  knockdown: {fileID: 2506021671726370445}
+  drinking: {fileID: 4650650986516308497}
+  darts: {fileID: 2553331145945948088}
+  streamMaterial: {fileID: 2100000, guid: 2128875b5a3872a4b809003175182883, type: 2}
+  puddleMaterial: {fileID: 2100000, guid: 164b4139fb3dffb45a1a56b82bf20b35, type: 2}
+  censorMaterial: {fileID: 2100000, guid: 140179bcf1fe3524b8bf46a561a9c355, type: 2}
+  crotchFromHips: {x: 0, y: -0.09, z: 0.13}
+  censorSize: 0.2
+  censorLift: 0.11
+  drainPerSecond: 0.07
+  minBladder: 0.02
+  speedRange: {x: 1.1, y: 3.2}
+  pitchDown: 18
+  wobbleRange: {x: 3, y: 28}
+  color: {r: 0.95, g: 0.8, b: 0.22, a: 0.8}
 --- !u!1 &1716561066868907441
 GameObject:
   m_ObjectHideFlags: 0
@@ -801,6 +838,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 0db081deb7f930d4cb07608cfc5c6279, type: 3}
       insertIndex: -1
       addedObject: {fileID: 5364697018613107463}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 0db081deb7f930d4cb07608cfc5c6279, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1349847423248663873}
     - targetCorrespondingSourceObject: {fileID: -844551568622484472, guid: 0db081deb7f930d4cb07608cfc5c6279, type: 3}
       insertIndex: -1
       addedObject: {fileID: 3425784145654503409}
@@ -991,12 +1031,12 @@ CharacterJoint:
     bounciness: 0
     contactDistance: 0
   m_EnableProjection: 1
-  m_ProjectionDistance: 0.1
-  m_ProjectionAngle: 180
+  m_ProjectionDistance: 0.01
+  m_ProjectionAngle: 30
   m_BreakForce: Infinity
   m_BreakTorque: Infinity
   m_EnableCollision: 0
-  m_EnablePreprocessing: 1
+  m_EnablePreprocessing: 0
   m_MassScale: 1
   m_ConnectedMassScale: 1
 --- !u!1 &166630061136246218 stripped
@@ -1092,12 +1132,12 @@ CharacterJoint:
     bounciness: 0
     contactDistance: 0
   m_EnableProjection: 1
-  m_ProjectionDistance: 0.1
-  m_ProjectionAngle: 180
+  m_ProjectionDistance: 0.01
+  m_ProjectionAngle: 30
   m_BreakForce: Infinity
   m_BreakTorque: Infinity
   m_EnableCollision: 0
-  m_EnablePreprocessing: 1
+  m_EnablePreprocessing: 0
   m_MassScale: 1
   m_ConnectedMassScale: 1
 --- !u!1 &209862520719130861 stripped
@@ -1193,12 +1233,12 @@ CharacterJoint:
     bounciness: 0
     contactDistance: 0
   m_EnableProjection: 1
-  m_ProjectionDistance: 0.1
-  m_ProjectionAngle: 180
+  m_ProjectionDistance: 0.01
+  m_ProjectionAngle: 30
   m_BreakForce: Infinity
   m_BreakTorque: Infinity
   m_EnableCollision: 0
-  m_EnablePreprocessing: 1
+  m_EnablePreprocessing: 0
   m_MassScale: 1
   m_ConnectedMassScale: 1
 --- !u!4 &607077102984451038 stripped
@@ -1304,12 +1344,12 @@ CharacterJoint:
     bounciness: 0
     contactDistance: 0
   m_EnableProjection: 1
-  m_ProjectionDistance: 0.1
-  m_ProjectionAngle: 180
+  m_ProjectionDistance: 0.01
+  m_ProjectionAngle: 30
   m_BreakForce: Infinity
   m_BreakTorque: Infinity
   m_EnableCollision: 0
-  m_EnablePreprocessing: 1
+  m_EnablePreprocessing: 0
   m_MassScale: 1
   m_ConnectedMassScale: 1
 --- !u!1 &2929986477551334433 stripped
@@ -1463,12 +1503,12 @@ CharacterJoint:
     bounciness: 0
     contactDistance: 0
   m_EnableProjection: 1
-  m_ProjectionDistance: 0.1
-  m_ProjectionAngle: 180
+  m_ProjectionDistance: 0.01
+  m_ProjectionAngle: 30
   m_BreakForce: Infinity
   m_BreakTorque: Infinity
   m_EnableCollision: 0
-  m_EnablePreprocessing: 1
+  m_EnablePreprocessing: 0
   m_MassScale: 1
   m_ConnectedMassScale: 1
 --- !u!1 &5777979982075268472 stripped
@@ -1487,7 +1527,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 38dfde6d5f3dcc645b8640cd79c2e692, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Player.RootMotionRelay
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Gameplay.RootMotionRelay
   target: {fileID: 5547113078838535141}
 --- !u!114 &5364697018613107463
 MonoBehaviour:
@@ -1506,6 +1546,21 @@ MonoBehaviour:
   mouth: {x: 0.0140804015, y: 0.045595724, z: 0.27811468}
   startBelowHead: 0.3
   fullBelowHead: 0.05
+--- !u!114 &1349847423248663873
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5777979982075268472}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 739086c98d3201c46aee840780823bcf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Player.PeeHandIK
+  pee: {fileID: 8429847697751761491}
+  wristFromCrotch: {x: 0.07, y: 0.05, z: 0.03}
+  elbowFromCrotch: {x: 0.3, y: 0.25, z: -0.05}
 --- !u!1 &5834393662536808381 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -8351637573853198444, guid: 0db081deb7f930d4cb07608cfc5c6279, type: 3}
@@ -1599,12 +1654,12 @@ CharacterJoint:
     bounciness: 0
     contactDistance: 0
   m_EnableProjection: 1
-  m_ProjectionDistance: 0.1
-  m_ProjectionAngle: 180
+  m_ProjectionDistance: 0.01
+  m_ProjectionAngle: 30
   m_BreakForce: Infinity
   m_BreakTorque: Infinity
   m_EnableCollision: 0
-  m_EnablePreprocessing: 1
+  m_EnablePreprocessing: 0
   m_MassScale: 1
   m_ConnectedMassScale: 1
 --- !u!4 &6585479276179118018 stripped
@@ -1705,12 +1760,12 @@ CharacterJoint:
     bounciness: 0
     contactDistance: 0
   m_EnableProjection: 1
-  m_ProjectionDistance: 0.1
-  m_ProjectionAngle: 180
+  m_ProjectionDistance: 0.01
+  m_ProjectionAngle: 30
   m_BreakForce: Infinity
   m_BreakTorque: Infinity
   m_EnableCollision: 0
-  m_EnablePreprocessing: 1
+  m_EnablePreprocessing: 0
   m_MassScale: 1
   m_ConnectedMassScale: 1
 --- !u!1 &7734543006763120760 stripped
@@ -1806,12 +1861,12 @@ CharacterJoint:
     bounciness: 0
     contactDistance: 0
   m_EnableProjection: 1
-  m_ProjectionDistance: 0.1
-  m_ProjectionAngle: 180
+  m_ProjectionDistance: 0.01
+  m_ProjectionAngle: 30
   m_BreakForce: Infinity
   m_BreakTorque: Infinity
   m_EnableCollision: 0
-  m_EnablePreprocessing: 1
+  m_EnablePreprocessing: 0
   m_MassScale: 1
   m_ConnectedMassScale: 1
 --- !u!1 &7767601621948921148 stripped
@@ -1907,12 +1962,12 @@ CharacterJoint:
     bounciness: 0
     contactDistance: 0
   m_EnableProjection: 1
-  m_ProjectionDistance: 0.1
-  m_ProjectionAngle: 180
+  m_ProjectionDistance: 0.01
+  m_ProjectionAngle: 30
   m_BreakForce: Infinity
   m_BreakTorque: Infinity
   m_EnableCollision: 0
-  m_EnablePreprocessing: 1
+  m_EnablePreprocessing: 0
   m_MassScale: 1
   m_ConnectedMassScale: 1
 --- !u!1 &9183714127298782893 stripped
@@ -2008,11 +2063,11 @@ CharacterJoint:
     bounciness: 0
     contactDistance: 0
   m_EnableProjection: 1
-  m_ProjectionDistance: 0.1
-  m_ProjectionAngle: 180
+  m_ProjectionDistance: 0.01
+  m_ProjectionAngle: 30
   m_BreakForce: Infinity
   m_BreakTorque: Infinity
   m_EnableCollision: 0
-  m_EnablePreprocessing: 1
+  m_EnablePreprocessing: 0
   m_MassScale: 1
   m_ConnectedMassScale: 1

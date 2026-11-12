@@ -130,6 +130,15 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
+                },
+                {
+                    "name": "Pee",
+                    "type": "Button",
+                    "id": "5f0c2a7e-3d41-4b8e-9a6c-7e2b1d9f4a01",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
                 }
             ],
             "bindings": [
@@ -528,6 +537,28 @@
                     "action": "Drop",
                     "isComposite": false,
                     "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "8a3e6b52-1c7d-4f90-b2e4-6d5a9c0f1e02",
+                    "path": "<Keyboard>/v",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "Pee",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "c4d7f1a9-6e2b-4a35-8f0c-3b9e2d7a5c03",
+                    "path": "<Gamepad>/dpad/down",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Gamepad",
+                    "action": "Pee",
+                    "isComposite": false,
+                    "isPartOfComposite": false
                 }
             ]
         },
@@ -609,7 +640,7 @@
                 {
                     "name": "",
                     "id": "d0b0c804-6592-4007-8979-5d8697cefdec",
-                    "path": "<Keyboard>/v",
+                    "path": "<Keyboard>/b",
                     "interactions": "",
                     "processors": "",
                     "groups": ";Keyboard&Mouse",

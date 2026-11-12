@@ -49,7 +49,7 @@ triggers so NetworkAnimator can sync them; GoldenMile > Build Character Animator
 
 Idle and Walk are sub-trees on `Drunk` (one clip per level of `PlayerDrunkenness.DrunkLevels`); upper-body layers
 play over locomotion: `Item` (bools `HoldMelee`/`Swinging`/`Throwing`) and, above it, `Drink` (`UpperBody.mask`,
-bool `Drinking`). [ThirdPersonPlayer](../../Assets/Scripts/Player/ThirdPersonPlayer.cs) drives those parameters;
+bool `Drinking`); the whole-body `Pee` layer (bool `Peeing`, set by [PlayerPee](../../Assets/Scripts/Player/PlayerPee.cs)) plays `GrandmaIdle` (Mixamo "Old Man Idle") with an IK pass in which [PeeHandIK](../../Assets/Scripts/Player/PeeHandIK.cs) (on the model) puts both hands at the fly. [ThirdPersonPlayer](../../Assets/Scripts/Player/ThirdPersonPlayer.cs) drives those parameters;
 root motion is off. [PlayerDrinking](../../Assets/Scripts/Player/PlayerDrinking.cs) (implements
 [IDrinker](../../Assets/Scripts/Drinks/IDrinker.cs)): the server hands it a served
 [DrinkData](../../Assets/Scripts/Drinks/DrinkData.cs) (ScriptableObject in
