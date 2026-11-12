@@ -4,12 +4,12 @@ using UnityEngine;
 
 namespace GoldenMile.Town
 {
-    public enum CoursePieceKind { Deck, Plank, Post, Crate, Ramp, Step }
+    public enum CoursePieceKind { Deck, Plank, Crate, Ramp, Step }
 
     /// <summary>
     /// One thing to stand on in the island bar's obstacle course. <see cref="center"/> is the middle of the
-    /// standable top face (world), <see cref="size"/> is x across, y thickness (Post: height, Step: from the
-    /// basin floor to the tread), z along travel (Post: x is the diameter). The rotation is
+    /// standable top face (world), <see cref="size"/> is x across, y thickness (Step: from the
+    /// basin floor to the tread), z along travel. The rotation is
     /// <c>Quaternion.Euler(pitch, yaw, roll)</c>; a Ramp rises along its travel when <see cref="pitch"/> is negative.
     /// </summary>
     [Serializable]
@@ -20,7 +20,6 @@ namespace GoldenMile.Town
         public Vector3 size;
         public float yaw, pitch, roll;
 
-        public readonly bool IsRound => kind == CoursePieceKind.Post;
         public readonly Quaternion Rotation => Quaternion.Euler(pitch, yaw, roll);
         public readonly Vector3 Forward => new(Mathf.Sin(yaw * Mathf.Deg2Rad), 0f, Mathf.Cos(yaw * Mathf.Deg2Rad));
         public readonly Vector3 Right => new(Mathf.Cos(yaw * Mathf.Deg2Rad), 0f, -Mathf.Sin(yaw * Mathf.Deg2Rad));
@@ -34,22 +33,12 @@ namespace GoldenMile.Town
         public readonly float HighestTop => Mathf.Max(EntryTop, ExitTop);
 
         /// <summary>Half the length along <see cref="Forward"/> that the piece covers seen from above.</summary>
-        public readonly float HalfLength => IsRound ? size.x * 0.5f : size.z * 0.5f * (kind == CoursePieceKind.Ramp ? Mathf.Cos(pitch * Mathf.Deg2Rad) : 1f);
+        public readonly float HalfLength => size.z * 0.5f * (kind == CoursePieceKind.Ramp ? Mathf.Cos(pitch * Mathf.Deg2Rad) : 1f);
 
-        /// <summary>The outline seen from above, counter-clockwise (a round piece: a 12-gon), y = 0.</summary>
+        /// <summary>The outline seen from above, counter-clockwise, y = 0.</summary>
         public readonly Vector3[] Footprint()
         {
             Vector3 c = new(center.x, 0f, center.z);
-            if (IsRound)
-            {
-                var ring = new Vector3[12];
-                for (int i = 0; i < ring.Length; i++)
-                {
-                    float a = i * Mathf.PI * 2f / ring.Length;
-                    ring[i] = c + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (size.x * 0.5f);
-                }
-                return ring;
-            }
             Vector3 r = Right * (size.x * 0.5f), f = Forward * HalfLength;
             return new[] { c - r - f, c + r - f, c + r + f, c - r + f };
         }

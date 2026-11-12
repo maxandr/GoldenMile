@@ -215,7 +215,7 @@ namespace GoldenMile.Town
                 float pitch = 0f, float pitchJitter = 0f, float rollJitter = 0f, Profile profile = Profile.Course,
                 float inset = 0f, int tag = 0, bool sprint = false)
             {
-                if (kind is CoursePieceKind.Step or CoursePieceKind.Post) size.y = top + Depth; // solid down to the floor
+                if (kind == CoursePieceKind.Step) size.y = top + Depth; // solid down to the floor
                 list.Add(new Spec
                 {
                     kind = kind, size = size, top = top, gap = gap, lateral = lateral, yawJitter = yawJitter, pitch = pitch,
@@ -230,13 +230,6 @@ namespace GoldenMile.Town
             Add(CoursePieceKind.Deck, new Vector3(3f, 0.2f, 5f), PierTop, 0f, profile: Profile.Bank, inset: PierInset, tag: 3);
 
             Add(CoursePieceKind.Plank, new Vector3(0.45f, 0.12f, 4f), 1.2f, 2f, yawJitter: Jit(2f));
-
-            float[] postTop = { 1.4f, 1.7f, 1.4f, 1.7f }, postV = { -0.7f, -0.1f, 0.5f, 0.7f }, postGap = { 2.4f, 1.85f, 1.85f, 1.6f };
-            for (int i = 0; i < 4; i++)
-            {
-                float d = 0.6f + (float)rng.NextDouble() * 0.1f;
-                Add(CoursePieceKind.Post, new Vector3(d, 0f, d), postTop[i], postGap[i], postV[i]);
-            }
 
             if (crates)
             {
@@ -273,8 +266,7 @@ namespace GoldenMile.Town
             for (int i = 0; i < list.Count; i++)
             {
                 Spec s = list[i];
-                float length = s.kind == CoursePieceKind.Post ? s.size.x
-                    : s.kind == CoursePieceKind.Ramp ? s.size.z * Mathf.Cos(s.pitch * Mathf.Deg2Rad) : s.size.z;
+                float length = s.kind == CoursePieceKind.Ramp ? s.size.z * Mathf.Cos(s.pitch * Mathf.Deg2Rad) : s.size.z;
                 s.nominal = along + s.gap + length * 0.5f;
                 along = s.nominal + length * 0.5f;
                 if (s.tag == 3) pierEnd = along;
@@ -414,8 +406,10 @@ namespace GoldenMile.Town
             float distance = d.magnitude;
             if (distance < 1e-4f) return -(a.HalfLength + b.HalfLength);
             float best = Separation(a, b, d, d / distance);
-            if (!a.IsRound) { best = Mathf.Max(best, Separation(a, b, d, a.Forward)); best = Mathf.Max(best, Separation(a, b, d, a.Right)); }
-            if (!b.IsRound) { best = Mathf.Max(best, Separation(a, b, d, b.Forward)); best = Mathf.Max(best, Separation(a, b, d, b.Right)); }
+            best = Mathf.Max(best, Separation(a, b, d, a.Forward));
+            best = Mathf.Max(best, Separation(a, b, d, a.Right));
+            best = Mathf.Max(best, Separation(a, b, d, b.Forward));
+            best = Mathf.Max(best, Separation(a, b, d, b.Right));
             return best;
         }
 
@@ -425,7 +419,6 @@ namespace GoldenMile.Town
         /// <summary>Half the width of the piece along the horizontal unit <paramref name="axis"/>.</summary>
         static float Support(in CoursePiece p, Vector3 axis)
         {
-            if (p.IsRound) return p.size.x * 0.5f;
             return Mathf.Abs(Vector3.Dot(axis, p.Right)) * p.size.x * 0.5f + Mathf.Abs(Vector3.Dot(axis, p.Forward)) * p.HalfLength;
         }
 

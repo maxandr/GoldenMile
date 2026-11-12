@@ -188,8 +188,7 @@ front corner of the apron; `TownPlanner.AddStreetFurniture` keeps street props a
 star-shaped round the island centre (48 rays, kept a 2.5 m bank from the block front); the water is 4.2 m below the
 street and 1.8 m deep, the island radius 15 m, the bar's front 3.5 m inside the island wall, facing the end of the
 course. The course starts where the basin comes closest to the block front and runs either way round: 11 stone steps
-(1.6 m wide, 0.4 m tread, about 0.29 m rise) from the gate down the bank wall to a pier, then a plank, 4 stepping
-posts, 3 crates, checkpoint deck 1, a 15° ramp and platform, a 4-board broken bridge, checkpoint
+(1.6 m wide, 0.4 m tread, about 0.29 m rise) from the gate down the bank wall to a pier, then a plank, 3 crates, checkpoint deck 1, a 15° ramp and platform, a 4-board broken bridge, checkpoint
 deck 2, a sprint plank across the 3 m gap, a landing deck and 11 steps up the island wall. Tops are 0.5-2.4 m above
 the water, so at least 1.8 m below the street. `Design` solves edge-to-edge gaps (≤ 2.8 m, one 3 m sprint gap; rises
 ≤ 0.8 m), drops the ramp and then the crates when the course would sweep over 300° or fail, and `Validate` (also run
@@ -200,8 +199,8 @@ either side of the gate.
 **Assembly** ([IslandAssembler](../../Assets/Scripts/Town/IslandAssembler.cs), called by
 [TownAssembler](../../Assets/Scripts/Town/TownAssembler.cs), runtime-compatible) builds under a child `Island` of the
 town: `Pond` (stone walls, sand floor, MeshCollider), `Water` (no collider), `IslandGround` (stone wall, grass top),
-`Apron` (sidewalk slab at `TownPlan.SidewalkHeight`), `Course` (primitives with the `TownKit` island materials; posts
-have convex MeshColliders so their tops stay flat, the thin supports have none), `Lanterns` (point lights
+`Apron` (sidewalk slab at `TownPlan.SidewalkHeight`), `Course` (primitives with the `TownKit` island materials; the thin
+supports have no collider), `Lanterns` (point lights
 registered with [DistantLights](../../Assets/Scripts/Town/DistantLights.cs)) and `Railing` (one mesh, a 1.7 m
 BoxCollider per segment). `TownAssembler.BuildGroundWithHole` replaces the ground quad by four box strips round the
 basin's bounding rectangle (plus 2 m) and a `GroundRing` mesh between that rectangle and the basin edge. The bar
@@ -220,8 +219,8 @@ give the normal, fresnel blends the deep/shallow colour into a lighter sky tint,
 lanterns (Forward and Forward+), faint foam on the crests, fog; no textures, flat mesh. `TownKitBuilder.EnsureWaterMaterial`
 switches the existing material to it without changing its GUID. [PlayerWaterSplash](../../Assets/Scripts/Player/PlayerWaterSplash.cs)
 runs on every client (not owner only; the replicated transform is enough): when the player's position goes from above
-`waterLevel` to below it inside `InPond`, at a downward speed of at least 1 m/s, it plays droplets, an expanding foam ring
-and the `waterSplash` clip of the [sound bank](Gameplay.md#sounds) at the surface point (louder and bigger with the fall
+`waterLevel` to below it inside `InPond`, at a downward speed of at least 1 m/s, it plays droplets, an expanding foam ring,
+foam patches that drift out and settle for a few seconds, and the quiet placeholder `waterSplash` clip of the [sound bank](Gameplay.md#sounds) at the surface point (louder and bigger with the fall
 speed; steps over 3 m in one frame, i.e. teleports, and a 0.5 s cooldown are ignored).
 
 **NPCs and map.** [TownNavMesh](../../Assets/Scripts/Npc/TownNavMesh.cs) marks the `Island` subtree Not Walkable,

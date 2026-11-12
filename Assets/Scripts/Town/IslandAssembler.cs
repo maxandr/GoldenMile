@@ -136,14 +136,6 @@ namespace GoldenMile.Town
             go.isStatic = true;
             var col = go.GetComponent<Collider>();
             if (!collider) Discard(col);
-            else if (type == PrimitiveType.Cylinder)
-            {
-                // A capsule collider would round the top off: a convex hull of the cylinder keeps it flat.
-                Discard(col);
-                var mc = go.AddComponent<MeshCollider>();
-                mc.sharedMesh = go.GetComponent<MeshFilter>().sharedMesh;
-                mc.convex = true;
-            }
             return go;
         }
 
@@ -167,28 +159,14 @@ namespace GoldenMile.Town
                 Quaternion rot = p.Rotation;
                 Vector3 down = rot * Vector3.down;
                 string name = $"{p.kind}_{i:00}";
-                switch (p.kind)
+                Material mat = p.kind switch
                 {
-                    case CoursePieceKind.Post:
-                    {
-                        float h = p.size.y;
-                        Prim(PrimitiveType.Cylinder, name, folder, p.center + down * (h * 0.5f), new Vector3(p.size.x, h * 0.5f, p.size.x), rot,
-                            kit.woodDark, true);
-                        break;
-                    }
-                    default:
-                    {
-                        Material mat = p.kind switch
-                        {
-                            CoursePieceKind.Step => kit.stone,
-                            CoursePieceKind.Crate => kit.wood,
-                            _ => kit.woodFloor,
-                        };
-                        Prim(PrimitiveType.Cube, name, folder, p.center + down * (p.size.y * 0.5f), p.size, rot, mat, true);
-                        AddSupports(island, kit, folder, p);
-                        break;
-                    }
-                }
+                    CoursePieceKind.Step => kit.stone,
+                    CoursePieceKind.Crate => kit.wood,
+                    _ => kit.woodFloor,
+                };
+                Prim(PrimitiveType.Cube, name, folder, p.center + down * (p.size.y * 0.5f), p.size, rot, mat, true);
+                AddSupports(island, kit, folder, p);
             }
         }
 

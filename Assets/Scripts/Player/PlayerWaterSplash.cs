@@ -7,7 +7,7 @@ namespace GoldenMile.Player
     /// <summary>
     /// Visual and audio only, runs on EVERY client (owner and remote copies alike). When this player's position goes
     /// from above the island bar's water to below it inside the basin outline, a splash plays at the water surface:
-    /// droplets thrown up, an expanding foam ring and the "waterSplash" clip of the sound bank, louder with the fall
+    /// droplets thrown up, an expanding foam ring, foam patches drifting out and settling, and the "waterSplash" clip of the sound bank, louder with the fall
     /// speed. Nothing is networked: the transform is already replicated, so every client sees the same crossing
     /// itself. Big position jumps (teleports, respawns) and a short cooldown are ignored.
     /// </summary>
@@ -27,10 +27,10 @@ namespace GoldenMile.Player
         bool hasLast;
         float nextAt;
 
-        ParticleSystem drops, ring;
-        Material dropInstance, ringInstance;
+        ParticleSystem drops, ring, foam;
+        Material dropInstance, ringInstance, foamInstance;
         AudioSource source;
-        static Texture2D dotTexture, ringTexture;
+        static Texture2D dotTexture, ringTexture, foamTexture;
 
         void Awake()
         {
@@ -53,6 +53,7 @@ namespace GoldenMile.Player
             var ringMain = ring.main;
             ringMain.startLifetime = 0.9f;
             ringMain.startSize = 2.2f;
+            ringMain.startSpeed = 0f; // the default start speed (5 m/s along the emitter's +Z) sent the ring flying off
             ringMain.startColor = new Color(0.9f, 0.97f, 1f, 0.8f);
             var ringSize = ring.sizeOverLifetime;
             ringSize.enabled = true;
@@ -61,6 +62,34 @@ namespace GoldenMile.Player
             var ringFade = ring.colorOverLifetime;
             ringFade.enabled = true;
             ringFade.color = FadeOut();
+
+            foamInstance = particleMaterial != null ? new Material(particleMaterial) : null;
+            if (foamInstance != null) foamInstance.SetTexture("_BaseMap", Foam());
+            foam = MakeParticles("WaterSplashFoam", 64, foamInstance, ParticleSystemRenderMode.HorizontalBillboard);
+            var foamMain = foam.main;
+            foamMain.startSpeed = 0f;
+            foamMain.startLifetime = new ParticleSystem.MinMaxCurve(2.5f, 4.5f);
+            foamMain.startSize = new ParticleSystem.MinMaxCurve(0.4f, 0.9f);
+            foamMain.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            foamMain.startColor = new Color(0.95f, 0.98f, 1f, 0.75f);
+            var foamDrag = foam.limitVelocityOverLifetime;
+            foamDrag.enabled = true;
+            foamDrag.limit = 0f;
+            foamDrag.dampen = 0.04f; // patches drift out and settle
+            var foamSize = foam.sizeOverLifetime;
+            foamSize.enabled = true;
+            foamSize.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+                new Keyframe(0f, 0.6f, 0f, 1.5f), new Keyframe(1f, 1.4f, 0.2f, 0f)));
+            var foamSpin = foam.rotationOverLifetime;
+            foamSpin.enabled = true;
+            foamSpin.z = new ParticleSystem.MinMaxCurve(-0.3f, 0.3f);
+            var foamFade = foam.colorOverLifetime;
+            foamFade.enabled = true;
+            var foamGradient = new Gradient();
+            foamGradient.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.08f), new GradientAlphaKey(0.6f, 0.6f), new GradientAlphaKey(0f, 1f) });
+            foamFade.color = new ParticleSystem.MinMaxGradient(foamGradient);
 
             var audioObject = new GameObject("WaterSplashAudio");
             audioObject.transform.SetParent(transform, false);
@@ -79,6 +108,7 @@ namespace GoldenMile.Player
         {
             if (dropInstance != null) Destroy(dropInstance);
             if (ringInstance != null) Destroy(ringInstance);
+            if (foamInstance != null) Destroy(foamInstance);
         }
 
         void Update()
@@ -133,15 +163,36 @@ namespace GoldenMile.Player
             var ringEmit = new ParticleSystem.EmitParams
             {
                 position = point + Vector3.up * 0.03f,
+                velocity = Vector3.zero,
                 startSize = Mathf.Lerp(1.6f, 3f, strength),
             };
             ring.Emit(ringEmit, 1);
+
+            // Foam: a churned patch where the body went in and clumps drifting out from it.
+            var foamEmit = new ParticleSystem.EmitParams
+            {
+                position = point + Vector3.up * 0.02f,
+                velocity = Vector3.zero,
+                startSize = Mathf.Lerp(1.1f, 1.8f, strength),
+            };
+            foam.Emit(foamEmit, 1);
+            foamEmit.ResetStartSize();
+            int clumps = Mathf.RoundToInt(Mathf.Lerp(8f, 18f, strength));
+            for (int i = 0; i < clumps; i++)
+            {
+                Vector2 dir = Random.insideUnitCircle.normalized;
+                float reach = Random.Range(0.1f, Mathf.Lerp(0.5f, 0.9f, strength));
+                foamEmit.position = point + new Vector3(dir.x * reach, 0.025f + i * 0.0005f, dir.y * reach);
+                float speed = Random.Range(0.25f, Mathf.Lerp(0.6f, 1.2f, strength));
+                foamEmit.velocity = new Vector3(dir.x * speed, 0f, dir.y * speed);
+                foam.Emit(foamEmit, 1);
+            }
 
             var clip = SoundBank.Instance?.waterSplash;
             if (clip == null || source == null) return;
             source.transform.position = point;
             source.pitch = Random.Range(0.92f, 1.08f) * Mathf.Lerp(1.08f, 0.92f, strength);
-            source.PlayOneShot(clip, Mathf.Lerp(0.45f, 1f, strength));
+            source.PlayOneShot(clip, Mathf.Lerp(0.12f, 0.3f, strength)); // placeholder clip, kept quiet until it is replaced
         }
 
         ParticleSystem MakeParticles(string objectName, int max, Material material, ParticleSystemRenderMode mode)
@@ -193,6 +244,31 @@ namespace GoldenMile.Player
             if (ringTexture != null) return ringTexture;
             ringTexture = Paint("WaterSplashRing", (d) => Mathf.Clamp01(1f - Mathf.Abs(d - 0.8f) / 0.14f) * Mathf.Clamp01((1f - d) / 0.05f + 0.5f));
             return ringTexture;
+        }
+
+        /// <summary>A lumpy, bubbly white blob with soft edges (shared): a foam patch on the surface.</summary>
+        static Texture2D Foam()
+        {
+            if (foamTexture != null) return foamTexture;
+            const int Size = 64;
+            var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "WaterSplashFoam" };
+            var pixels = new Color32[Size * Size];
+            for (int y = 0; y < Size; y++)
+            for (int x = 0; x < Size; x++)
+            {
+                float u = (x + 0.5f) / Size, v = (y + 0.5f) / Size;
+                float dx = u * 2f - 1f, dy = v * 2f - 1f;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                float edge = 0.75f + (Mathf.PerlinNoise(u * 4f + 3.1f, v * 4f + 7.3f) - 0.5f) * 0.45f;
+                float body = Mathf.Clamp01((edge - d) / 0.2f);
+                float bubbles = Mathf.PerlinNoise(u * 9f + 11.7f, v * 9f + 2.9f);
+                float holes = Mathf.Clamp01((bubbles - 0.28f) / 0.25f); // dark specks: gaps between bubbles
+                pixels[y * Size + x] = new Color32(255, 255, 255, (byte)(body * Mathf.Lerp(0.6f, 1f, holes) * 255f));
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            foamTexture = tex;
+            return foamTexture;
         }
 
         static Texture2D Paint(string textureName, System.Func<float, float> alphaByRadius)
