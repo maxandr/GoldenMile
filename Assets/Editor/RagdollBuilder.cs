@@ -127,7 +127,11 @@ namespace GoldenMile.EditorTools
             j.highTwistLimit = new SoftJointLimit { limit = high };
             j.swing1Limit = new SoftJointLimit { limit = swing };
             j.swing2Limit = new SoftJointLimit { limit = swing };
+            // Tight projection and no preprocessing: the bodies must not drift from their parent (Ragdoll.Awake applies the same).
             j.enableProjection = true;
+            j.projectionDistance = 0.01f;
+            j.projectionAngle = 30f;
+            j.enablePreprocessing = false;
             j.enableCollision = false;
         }
     }

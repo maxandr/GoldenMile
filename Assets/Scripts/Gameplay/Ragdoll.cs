@@ -31,6 +31,8 @@ namespace GoldenMile.Gameplay
     ///   simulated  Animator off, physics moves the bodies (only on the instance that simulates);
     ///   posed      Animator off, bodies kinematic, bones follow poses from elsewhere (ApplyPose).
     /// Going back to animation blends from the last ragdoll pose over a short time.
+    /// Bones are rigid: joints use tight projection (0.01 m) while simulated, and while posed every body except the hips is held at its bind
+    /// local position, so the head never pulls away from the neck.
     /// </summary>
     public class Ragdoll : MonoBehaviour
     {
@@ -39,6 +41,8 @@ namespace GoldenMile.Gameplay
         [SerializeField] Rigidbody[] bodies;
 
         Collider[] colliders;
+        Vector3[] bindLocalPositions; // bind localPosition of each body in its parent (the hips' is unused)
+        bool posed;                   // StartPosed: Animator off, bones follow ApplyPose
         Transform head;
         Vector3 hipsForwardLocal;
 
@@ -72,7 +76,20 @@ namespace GoldenMile.Gameplay
         void Awake()
         {
             colliders = new Collider[bodies.Length];
-            for (int i = 0; i < bodies.Length; i++) colliders[i] = bodies[i].GetComponent<Collider>();
+            bindLocalPositions = new Vector3[bodies.Length];
+            for (int i = 0; i < bodies.Length; i++)
+            {
+                colliders[i] = bodies[i].GetComponent<Collider>();
+                bindLocalPositions[i] = bodies[i].transform.localPosition;
+                // Old prefabs were built with the default projection (0.1 m): tighten it here too.
+                if (bodies[i].TryGetComponent(out CharacterJoint joint))
+                {
+                    joint.enableProjection = true;
+                    joint.projectionDistance = 0.01f;
+                    joint.projectionAngle = 30f;
+                    joint.enablePreprocessing = false;
+                }
+            }
             if (animator != null && animator.isHuman) head = animator.GetBoneTransform(HumanBodyBones.Head);
             // The prefab is built in the bind pose, facing the root's forward.
             hipsForwardLocal = Quaternion.Inverse(Hips.rotation) * transform.forward;
@@ -88,6 +105,7 @@ namespace GoldenMile.Gameplay
         public void SetSimulated(bool on)
         {
             Simulated = on;
+            posed = false;
             if (on && animator != null) animator.enabled = false;
             for (int i = 0; i < bodies.Length; i++)
             {
@@ -102,6 +120,7 @@ namespace GoldenMile.Gameplay
         {
             SetSimulated(false);
             blending = false;
+            posed = true;
             if (animator != null) animator.enabled = false;
         }
 
@@ -153,6 +172,7 @@ namespace GoldenMile.Gameplay
                 Transform b = bodies[i].transform;
                 b.rotation = Quaternion.Slerp(b.rotation, rotations[i], t);
             }
+            RestoreBindPositions();
         }
 
         /// <summary>Remembers the current pose as the start of the blend back to animation.</summary>
@@ -176,9 +196,21 @@ namespace GoldenMile.Gameplay
             blending = true;
         }
 
+        /// <summary>
+        /// Puts every body (except the hips) back at its bind position in its parent: the bones are
+        /// rigid, so joints may only rotate them, never stretch (the head pulling away from the neck).
+        /// </summary>
+        void RestoreBindPositions()
+        {
+            for (int i = 1; i < bodies.Length; i++) bodies[i].transform.localPosition = bindLocalPositions[i];
+        }
+
         void LateUpdate()
         {
             // Runs after the Animator has written this frame's pose.
+            // Posed from elsewhere: keep the bones rigid. Not while simulated: teleporting live bodies every
+            // frame keeps them awake and fighting the joints (twitching on the ground); tight projection holds them.
+            if (posed) RestoreBindPositions();
             if (!blending) return;
             blendElapsed += Time.deltaTime;
             float w = Mathf.Clamp01(blendElapsed / blendDuration);

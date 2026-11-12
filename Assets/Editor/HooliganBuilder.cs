@@ -34,14 +34,12 @@ namespace GoldenMile.EditorTools
         {
             CharacterSetup.SetupMaterial();
             var heldStick = AssetDatabase.LoadAssetAtPath<GameObject>(HeldStickPath);
-            var stickDrop = AssetDatabase.LoadAssetAtPath<GameObject>(ItemPrefabBuilder.StickWorldPath);
-            if (heldStick == null || stickDrop == null)
+            if (heldStick == null)
             {
                 ItemPrefabBuilder.Build();
                 heldStick = AssetDatabase.LoadAssetAtPath<GameObject>(HeldStickPath);
-                stickDrop = AssetDatabase.LoadAssetAtPath<GameObject>(ItemPrefabBuilder.StickWorldPath);
             }
-            if (heldStick == null || stickDrop == null)
+            if (heldStick == null)
                 Debug.LogWarning("[GoldenMile] No Stick item prefabs (Stick.fbx missing?); the hooligans go without sticks.");
 
             var models = new List<(string name, GameObject model)>();
@@ -64,13 +62,13 @@ namespace GoldenMile.EditorTools
 
             var result = new List<GameObject>();
             foreach (var (name, model) in models)
-                result.Add(BuildOne(name, model, controller, heldStick, stickDrop));
+                result.Add(BuildOne(name, model, controller, heldStick));
             AssetDatabase.SaveAssets();
             Debug.Log($"[GoldenMile] Hooligan prefabs built: {result.Count} in {PrefabDir}");
             return result.ToArray();
         }
 
-        static GameObject BuildOne(string name, GameObject model, RuntimeAnimatorController controller, GameObject heldStick, GameObject stickDrop)
+        static GameObject BuildOne(string name, GameObject model, RuntimeAnimatorController controller, GameObject heldStick)
         {
             string prefabName = "Hooligan_" + name;
             var root = new GameObject(prefabName);
@@ -79,13 +77,13 @@ namespace GoldenMile.EditorTools
                 var agent = NpcPrefabBuilder.AddNetworkedBody(root, prefabName, model, controller, WalkSpeed, out var animator);
 
                 // The stick in the right fist, where the player holds his cue (RightHandGrip, no extra turn).
-                GameObject stick = null;
+                // It stays there through the ragdoll too (a held model has no collider).
                 if (heldStick != null)
                 {
                     var grip = PlayerPrefabBuilder.AddGrip(animator, true);
                     if (grip != null)
                     {
-                        stick = (GameObject)PrefabUtility.InstantiatePrefab(heldStick);
+                        var stick = (GameObject)PrefabUtility.InstantiatePrefab(heldStick);
                         stick.name = "Stick";
                         stick.transform.SetParent(grip, false);
                         stick.transform.localPosition = Vector3.zero;
@@ -118,8 +116,6 @@ namespace GoldenMile.EditorTools
                 var hooligan = root.AddComponent<Hooligan>();
                 var so = new SerializedObject(hooligan);
                 so.FindProperty("animator").objectReferenceValue = animator;
-                so.FindProperty("heldStick").objectReferenceValue = stick;
-                so.FindProperty("stickDropPrefab").objectReferenceValue = stickDrop;
                 so.FindProperty("whistle").objectReferenceValue = whistle;
                 so.FindProperty("walkSpeed").floatValue = WalkSpeed;
                 so.FindProperty("chaseSpeed").floatValue = ChaseSpeed;

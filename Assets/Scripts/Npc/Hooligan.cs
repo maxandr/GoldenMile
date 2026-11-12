@@ -14,8 +14,8 @@ namespace GoldenMile.Npc
     /// at them (slower than a sprinting sober player) and beats them with sticks. Every few blows knock
     /// the victim down; nobody is hit while lying down. After a couple of knockdowns the gang has had its
     /// fun and leaves, with a long cooldown. Hitting a hooligan sets the whole gang on you.
-    /// Hooligans have health: when it runs out the hooligan is knocked out for a minute (the stick falls
-    /// from his hand as a pickable item, his body no longer blocks anyone) and falls as a <see cref="Ragdoll"/>:
+    /// Hooligans have health: when it runs out the hooligan is knocked out for a minute (he keeps the stick
+    /// in his hand, his body no longer blocks anyone) and falls as a <see cref="Ragdoll"/>:
     /// the server simulates it and sends the pose to the clients (PoseRpc, unreliable, ~15 Hz while it moves,
     /// then once a second); the root follows the hips. Then he gets up with GetUpBack / GetUpFront as the
     /// player does after a car (GetUpRpc) and rejoins.
@@ -26,17 +26,13 @@ namespace GoldenMile.Npc
     /// NetworkTransform and NetworkAnimator (Server mode) show the rest. Animator: Speed in m/s, bools
     /// Alerted (taunting), Swinging (stick blow, upper-body layer) and Down (knocked out until he is up;
     /// it only empties the upper-body Stick layer, the Animator is off during the ragdoll).
-    /// The knocked-out state is replicated so every client hides the held stick, switches the body colliders
+    /// The knocked-out state is replicated so every client switches the body colliders
     /// off and poses the ragdoll.
     /// </summary>
     [RequireComponent(typeof(NavMeshAgent))]
     public class Hooligan : NetworkBehaviour, IHittable
     {
         [SerializeField] Animator animator;
-        [Tooltip("The stick in his hand: hidden on every client while he is knocked out.")]
-        [SerializeField] GameObject heldStick;
-        [Tooltip("Networked item (NetworkObject + Rigidbody) that falls from his hand when he is knocked out; optional.")]
-        [SerializeField] GameObject stickDropPrefab;
         [SerializeField] HooliganWhistle whistle;
 
         [Header("Speeds (m/s)")]
@@ -79,7 +75,7 @@ namespace GoldenMile.Npc
 
         [Header("Health")]
         [Tooltip("In Hit.damage units (a cue does 0.15, a stick 0.1).")]
-        [SerializeField] float maxHealth = 0.3f;
+        [SerializeField] float maxHealth = 0.9f;
         [Tooltip("Seconds he lies knocked out before he starts to get up.")]
         [SerializeField] float downTime = 60f;
         // Set by the builder from the get-up clips (GetUpBack: lying on his back, GetUpFront: on his belly).
@@ -191,10 +187,9 @@ namespace GoldenMile.Npc
 
         void OnDownChanged(bool previous, bool current) => ApplyDown(current);
 
-        /// <summary>Every client: a knocked-out body does not block anyone and holds no stick.</summary>
+        /// <summary>Every client: a knocked-out body does not block anyone.</summary>
         void ApplyDown(bool isDown)
         {
-            if (heldStick != null) heldStick.SetActive(!isDown);
             foreach (var c in bodyColliders)
                 if (c != null) c.enabled = !isDown;
             if (IsServer) return; // the server drives the ragdoll itself (KnockOut, TickDown)
@@ -540,7 +535,7 @@ namespace GoldenMile.Npc
                 Notice(attacker, NoticeKind.Provoked);
 
             health -= hit.damage;
-            // With a little slack: 0.3 - 3 × 0.1 is not quite 0 in floats, and three stick blows must do.
+            // With a little slack: 0.9 - 9 × 0.1 is not quite 0 in floats, and nine stick blows must do.
             if (health <= 0.001f)
             {
                 KnockOut(hit.impulse);
@@ -582,28 +577,6 @@ namespace GoldenMile.Npc
 
             down.Value = true;
             if (Gang.AllDown) Gang.ClearTarget();
-            DropStick();
-        }
-
-        void DropStick()
-        {
-            if (stickDropPrefab == null) return;
-            Vector3 at = heldStick != null ? heldStick.transform.position : transform.position + Vector3.up;
-            var go = Instantiate(stickDropPrefab, at, Random.rotation);
-            if (!go.TryGetComponent(out NetworkObject item))
-            {
-                Debug.LogWarning($"[Hooligan] {stickDropPrefab.name} has no NetworkObject.");
-                Destroy(go);
-                return;
-            }
-            // Born in his hand: it must not shove the falling body.
-            ragdoll.IgnoreCollisions(go.GetComponentsInChildren<Collider>(), true);
-            item.Spawn(destroyWithScene: true);
-            if (go.TryGetComponent(out Rigidbody body))
-            {
-                Vector2 out2 = Random.insideUnitCircle.normalized * 1.2f;
-                body.linearVelocity = new Vector3(out2.x, 2f, out2.y);
-            }
         }
 
         void TickDown()

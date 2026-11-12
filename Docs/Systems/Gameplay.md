@@ -191,10 +191,9 @@ away; drunk ones are slower), anywhere on the NavMesh, surrounds them and swings
 blow, every 3rd knocks down, no blows while the target is down). After two knockdowns they stand round a moment and
 leave (cooldown 60-90 s); they give up at 35 m or after 60 s. Hitting any hooligan sets the whole gang on you.
 
-Health: 0.3 in `Hit.damage` units (three Stick blows, two cue blows). At zero a hooligan is knocked out: the
-replicated down flag hides the held stick and turns off his colliders on every client, the agent stops, the
-server drops a `Stick` item ([ItemPickup](../../Assets/Scripts/Items/ItemPickup.cs), the only source of sticks;
-Melee, damage 0.1) and he falls as a [Ragdoll](../../Assets/Scripts/Gameplay/Ragdoll.cs) (Animator off), thrown
+Health: 0.9 in `Hit.damage` units (nine Stick blows, six cue blows). At zero a hooligan is knocked out: the
+replicated down flag turns off his colliders on every client, the agent stops, the stick stays in his hand
+(a collider-less held model; it is never dropped, so nothing else gives the player a `Stick`) and he falls as a [Ragdoll](../../Assets/Scripts/Gameplay/Ragdoll.cs) (Animator off), thrown
 along the blow. The server simulates the ragdoll and keeps the root under the hips (NetworkTransform, map dot and
 the director's distances follow the body); clients pose it from `PoseRpc` (unreliable, ~15 Hz while it moves and
 for 3 s after the fall, then once a second, which also serves late joiners; smoothed in `LateUpdate`, the first
@@ -247,7 +246,9 @@ Cars knock the player down (Player sees them only through the
 [CarDriver](../../Assets/Scripts/Vehicles/CarDriver.cs) implements; Player must not reference Vehicles):
 [PlayerKnockdown](../../Assets/Scripts/Player/PlayerKnockdown.cs) (ragdoll built by
 [Assets/Editor/RagdollBuilder.cs](../../Assets/Editor/RagdollBuilder.cs), run by
-[Ragdoll](../../Assets/Scripts/Gameplay/Ragdoll.cs); the owner simulates it, the others get the pose over RPC), then
+[Ragdoll](../../Assets/Scripts/Gameplay/Ragdoll.cs); the owner simulates it, the others get the pose over RPC; the bones are rigid: joints use tight
+projection (0.01 m) while simulated, and while posed every body except the hips is put back at its bind local
+position, so limbs and the head only rotate and never stretch; live bodies are not teleported, or they twitch), then
 a get-up animation (`GetUpBack`/`GetUpFront`) blended from the ragdoll pose.
 [PlayerVitals](../../Assets/Scripts/Player/PlayerVitals.cs) holds health, intoxication and bladder (0..1,
 server-authoritative NetworkVariables; server API `Damage`/`Drink`/`Relieve`, car hits are reported by the owner);

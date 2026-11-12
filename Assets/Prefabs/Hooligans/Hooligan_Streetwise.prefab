@@ -86,7 +86,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 346825129
+  GlobalObjectIdHash: 3980708924
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -396,8 +396,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Npc.Hooligan
   ShowTopMostFoldoutHeaderGroup: 1
   animator: {fileID: 7045877040394384140}
-  heldStick: {fileID: 1859546957051834027}
-  stickDropPrefab: {fileID: 9037836258338185573, guid: a19b18d1d4f620b4b9c7c52e34d71621, type: 3}
   whistle: {fileID: 1719210656674474291}
   walkSpeed: 1.3
   chaseSpeed: 4.4
@@ -418,7 +416,7 @@ MonoBehaviour:
   swingCooldown: {x: 0.6, y: 1.4}
   impactTime: 0.32666668
   swingDuration: 0.88
-  maxHealth: 0.3
+  maxHealth: 0.9
   downTime: 60
   getUpBackDuration: 1.7
   getUpFrontDuration: 1.7666668
@@ -494,11 +492,6 @@ PrefabInstance:
 --- !u!4 &653043452714111585 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2496368964760432436, guid: a29ba2b65ee01f94cbb65b4031f7ddef, type: 3}
-  m_PrefabInstance: {fileID: 3149407948131908949}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &1859546957051834027 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 3637362368050762750, guid: a29ba2b65ee01f94cbb65b4031f7ddef, type: 3}
   m_PrefabInstance: {fileID: 3149407948131908949}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &3507581178947899037
@@ -761,12 +754,12 @@ CharacterJoint:
     bounciness: 0
     contactDistance: 0
   m_EnableProjection: 1
-  m_ProjectionDistance: 0.1
-  m_ProjectionAngle: 180
+  m_ProjectionDistance: 0.01
+  m_ProjectionAngle: 30
   m_BreakForce: Infinity
   m_BreakTorque: Infinity
   m_EnableCollision: 0
-  m_EnablePreprocessing: 1
+  m_EnablePreprocessing: 0
   m_MassScale: 1
   m_ConnectedMassScale: 1
 --- !u!1 &1501739427476565153 stripped
@@ -862,12 +855,12 @@ CharacterJoint:
     bounciness: 0
     contactDistance: 0
   m_EnableProjection: 1
-  m_ProjectionDistance: 0.1
-  m_ProjectionAngle: 180
+  m_ProjectionDistance: 0.01
+  m_ProjectionAngle: 30
   m_BreakForce: Infinity
   m_BreakTorque: Infinity
   m_EnableCollision: 0
-  m_EnablePreprocessing: 1
+  m_EnablePreprocessing: 0
   m_MassScale: 1
   m_ConnectedMassScale: 1
 --- !u!1 &2282417287179354400 stripped
@@ -963,12 +956,12 @@ CharacterJoint:
     bounciness: 0
     contactDistance: 0
   m_EnableProjection: 1
-  m_ProjectionDistance: 0.1
-  m_ProjectionAngle: 180
+  m_ProjectionDistance: 0.01
+  m_ProjectionAngle: 30
   m_BreakForce: Infinity
   m_BreakTorque: Infinity
   m_EnableCollision: 0
-  m_EnablePreprocessing: 1
+  m_EnablePreprocessing: 0
   m_MassScale: 1
   m_ConnectedMassScale: 1
 --- !u!1 &2288154529189684739 stripped
@@ -1064,12 +1057,12 @@ CharacterJoint:
     bounciness: 0
     contactDistance: 0
   m_EnableProjection: 1
-  m_ProjectionDistance: 0.1
-  m_ProjectionAngle: 180
+  m_ProjectionDistance: 0.01
+  m_ProjectionAngle: 30
   m_BreakForce: Infinity
   m_BreakTorque: Infinity
   m_EnableCollision: 0
-  m_EnablePreprocessing: 1
+  m_EnablePreprocessing: 0
   m_MassScale: 1
   m_ConnectedMassScale: 1
 --- !u!4 &2856859359074154715 stripped
@@ -1168,12 +1161,12 @@ CharacterJoint:
     bounciness: 0
     contactDistance: 0
   m_EnableProjection: 1
-  m_ProjectionDistance: 0.1
-  m_ProjectionAngle: 180
+  m_ProjectionDistance: 0.01
+  m_ProjectionAngle: 30
   m_BreakForce: Infinity
   m_BreakTorque: Infinity
   m_EnableCollision: 0
-  m_EnablePreprocessing: 1
+  m_EnablePreprocessing: 0
   m_MassScale: 1
   m_ConnectedMassScale: 1
 --- !u!1 &3742563427123078176 stripped
@@ -1269,12 +1262,12 @@ CharacterJoint:
     bounciness: 0
     contactDistance: 0
   m_EnableProjection: 1
-  m_ProjectionDistance: 0.1
-  m_ProjectionAngle: 180
+  m_ProjectionDistance: 0.01
+  m_ProjectionAngle: 30
   m_BreakForce: Infinity
   m_BreakTorque: Infinity
   m_EnableCollision: 0
-  m_EnablePreprocessing: 1
+  m_EnablePreprocessing: 0
   m_MassScale: 1
   m_ConnectedMassScale: 1
 --- !u!4 &3974381603772459382 stripped
@@ -1393,12 +1386,12 @@ CharacterJoint:
     bounciness: 0
     contactDistance: 0
   m_EnableProjection: 1
-  m_ProjectionDistance: 0.1
-  m_ProjectionAngle: 180
+  m_ProjectionDistance: 0.01
+  m_ProjectionAngle: 30
   m_BreakForce: Infinity
   m_BreakTorque: Infinity
   m_EnableCollision: 0
-  m_EnablePreprocessing: 1
+  m_EnablePreprocessing: 0
   m_MassScale: 1
   m_ConnectedMassScale: 1
 --- !u!1 &6582877900112094652 stripped
@@ -1494,12 +1487,12 @@ CharacterJoint:
     bounciness: 0
     contactDistance: 0
   m_EnableProjection: 1
-  m_ProjectionDistance: 0.1
-  m_ProjectionAngle: 180
+  m_ProjectionDistance: 0.01
+  m_ProjectionAngle: 30
   m_BreakForce: Infinity
   m_BreakTorque: Infinity
   m_EnableCollision: 0
-  m_EnablePreprocessing: 1
+  m_EnablePreprocessing: 0
   m_MassScale: 1
   m_ConnectedMassScale: 1
 --- !u!1 &6674177852845261187 stripped
@@ -1595,12 +1588,12 @@ CharacterJoint:
     bounciness: 0
     contactDistance: 0
   m_EnableProjection: 1
-  m_ProjectionDistance: 0.1
-  m_ProjectionAngle: 180
+  m_ProjectionDistance: 0.01
+  m_ProjectionAngle: 30
   m_BreakForce: Infinity
   m_BreakTorque: Infinity
   m_EnableCollision: 0
-  m_EnablePreprocessing: 1
+  m_EnablePreprocessing: 0
   m_MassScale: 1
   m_ConnectedMassScale: 1
 --- !u!1 &6838287524518879968 stripped
@@ -1696,12 +1689,12 @@ CharacterJoint:
     bounciness: 0
     contactDistance: 0
   m_EnableProjection: 1
-  m_ProjectionDistance: 0.1
-  m_ProjectionAngle: 180
+  m_ProjectionDistance: 0.01
+  m_ProjectionAngle: 30
   m_BreakForce: Infinity
   m_BreakTorque: Infinity
   m_EnableCollision: 0
-  m_EnablePreprocessing: 1
+  m_EnablePreprocessing: 0
   m_MassScale: 1
   m_ConnectedMassScale: 1
 --- !u!95 &7045877040394384140 stripped
