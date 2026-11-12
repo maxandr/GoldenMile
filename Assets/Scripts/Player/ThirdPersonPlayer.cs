@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 namespace GoldenMile.Player
 {
     /// <summary>
-    /// Third-person movement of the local player: walk, sprint, jump.
+    /// Third-person movement of the local player: walk, sprint, jump (with coyote time after walking off an edge).
     /// Reads the Player map of InputSystem_Actions; moves relative to the camera.
     /// Drives the character Animator (Speed, Grounded, VerticalSpeed; see CharacterSetup) if one is set.
     /// Other components slow it down through <see cref="SpeedMultiplier"/> (e.g. PlayerDrunkenness).
@@ -34,6 +34,8 @@ namespace GoldenMile.Player
         [SerializeField] float fallDelay = 0.15f;
         [SerializeField] float turnSpeed = 720f;
         [SerializeField] float jumpHeight = 1.1f;
+        [Tooltip("Grace time after walking off an edge during which a jump still works (coyote time).")]
+        [SerializeField] float coyoteTime = 0.12f;
         [SerializeField] float gravity = -20f;
         /// <summary>
         /// Multiplies walking and sprinting speed (1 = normal). Set from outside by effects such as
@@ -56,6 +58,7 @@ namespace GoldenMile.Player
         CharacterController controller;
         InputAction move, jump, sprint;
         bool jumpPressed; // set by the Jump action, used (or dropped) by the next Update
+        bool jumpedSinceGrounded; // the coyote-time jump is spent until the next landing
         Vector3 planarVelocity;
         float verticalVelocity, airTime, gait;
 
@@ -80,7 +83,7 @@ namespace GoldenMile.Player
             planarVelocity = Vector3.zero;
             verticalVelocity = airTime = 0f;
             gait = walkSpeed;
-            jumpPressed = false;
+            jumpPressed = jumpedSinceGrounded = false;
             jump.performed += OnJump;
             actions.FindActionMap("Player", true).Enable();
         }
@@ -96,7 +99,7 @@ namespace GoldenMile.Player
         {
             planarVelocity = Vector3.zero;
             verticalVelocity = airTime = 0f;
-            jumpPressed = false;
+            jumpPressed = jumpedSinceGrounded = false;
         }
 
         void OnJump(InputAction.CallbackContext _) => jumpPressed = true;
@@ -135,7 +138,14 @@ namespace GoldenMile.Player
             if (controller.isGrounded)
             {
                 verticalVelocity = -2f;
-                if (jumpPressed && !MovementLocked) verticalVelocity = Mathf.Sqrt(2f * jumpHeight * -gravity);
+                jumpedSinceGrounded = false;
+            }
+            // Coyote time: a jump still works for a moment after walking off an edge (once per airtime).
+            bool canJump = controller.isGrounded || (airTime < coyoteTime && !jumpedSinceGrounded);
+            if (jumpPressed && canJump && !MovementLocked)
+            {
+                verticalVelocity = Mathf.Sqrt(2f * jumpHeight * -gravity);
+                jumpedSinceGrounded = true;
             }
             jumpPressed = false; // a press in the air does not jump on landing
             verticalVelocity += gravity * dt;

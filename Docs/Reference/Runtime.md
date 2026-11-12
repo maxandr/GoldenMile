@@ -21,7 +21,7 @@ Details: [Docs/Architecture.md](../Architecture.md) (Player), [Docs/Systems/Game
 | File | Kind | Authority | Role |
 |---|---|---|---|
 | [PlayerNetwork](../../Assets/Scripts/Player/PlayerNetwork.cs) | NetworkBehaviour | owner | Thin network layer: enables owner-only components, announces `PlayerNetwork.Local` |
-| [ThirdPersonPlayer](../../Assets/Scripts/Player/ThirdPersonPlayer.cs) | MonoBehaviour | owner | Movement and Animator parameters from input; enabled only on the owner; `SpeedMultiplier`, `MovementLocked`, `ResetVelocity` (after a teleport) |
+| [ThirdPersonPlayer](../../Assets/Scripts/Player/ThirdPersonPlayer.cs) | MonoBehaviour | owner | Movement (walk, sprint, jump with coyote time) and Animator parameters from input; enabled only on the owner; `SpeedMultiplier`, `MovementLocked`, `ResetVelocity` (after a teleport) |
 | [PlayerCamera](../../Assets/Scripts/Player/PlayerCamera.cs) | MonoBehaviour | owner | Scene camera: first person by default, B orbit view, orbits the ragdoll when down (look still works); adds [DistantLights](../../Assets/Scripts/Town/DistantLights.cs) |
 | [LocalPlayerCamera](../../Assets/Scripts/Player/LocalPlayerCamera.cs) | MonoBehaviour | owner | Points the scene's [PlayerCamera](../../Assets/Scripts/Player/PlayerCamera.cs) at this client's own player when it spawns |
 | [PlayerVitals](../../Assets/Scripts/Player/PlayerVitals.cs) | NetworkBehaviour | server | Health, intoxication, bladder (server-write NetworkVariables); implements [IIntoxicated](../../Assets/Scripts/Gameplay/IIntoxicated.cs); `Damage`, `Drink`, `Relieve(amount)` |

@@ -243,6 +243,10 @@ Movement and animation are owner-authoritative (`NetworkTransform`/`NetworkAnima
 [ThirdPersonPlayer](../../Assets/Scripts/Player/ThirdPersonPlayer.cs) only on the owner and announces the local
 player to [LocalPlayerCamera](../../Assets/Scripts/Player/LocalPlayerCamera.cs).
 
+Jumping works from the ground and, with coyote time, for `coyoteTime` (0.12 s) after walking off an edge; that
+grace jump is spent once and comes back on landing, so there is no double jump. Jump height is unchanged by it; a longer window lets players take off a little past
+an edge, which counts as jump tuning for the island course gaps ([ADR 0010](../Decisions/0010-island-bar.md)).
+
 Cars knock the player down (Player sees them only through the
 [IKnockdownSource](../../Assets/Scripts/Gameplay/IKnockdownSource.cs) interface in
 [Assets/Scripts/Gameplay/](../../Assets/Scripts/Gameplay/), which
