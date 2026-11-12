@@ -23,7 +23,7 @@ namespace GoldenMile.Npc
         public enum Doorway : byte { None, Exiting, Entering, Inside }
 
         enum Errand { Stroll, Bar, Civic }
-        enum State { Idle, ThroughDoor, Walking, Pausing, Lingering, Leaving }
+        enum State { Idle, ThroughDoor, Walking, Pausing, Lingering, Leaving, ToSeat, Seated, Rising }
 
         /// <summary>The door opens this long before the townsperson starts through it.</summary>
         const float OpenLead = 0.5f;
@@ -36,10 +36,15 @@ namespace GoldenMile.Npc
         /// <summary>A bar visit, and a wait at the hospital or the prison, end when no player is this close.</summary>
         const float BarPrivacy = 20f, CivicPrivacy = 25f;
         const float MaxLinger = 90f;
+        /// <summary>How long (s) a townsperson who found a seat in a bar stays on it, at most and at least.</summary>
+        const float MinVisit = 90f, MaxVisit = 240f;
+        /// <summary>A walk to a seat's approach point counts as arrived within this (m).</summary>
+        const float SeatArrive = 1.2f;
 
         readonly NetworkVariable<byte> doorway = new();
 
         NpcWander wander;
+        BarSitter sitter; // null on those who do not sit (Grandma)
         HouseDoor door; // on every machine: the one this townsperson swings
 
         // Server
@@ -56,13 +61,20 @@ namespace GoldenMile.Npc
         Doorway pendingDoorway;
         bool suspended;
         bool rethink; // Pausing ends in a new errand, not the next stop
+        BarSeat seat; // claimed in a bar, on the way to it or sitting on it
+        Vector3 seatApproach;
+        float visitSeconds;
 
         public Doorway Phase => (Doorway)doorway.Value;
 
         /// <summary>Server: away from every player since then (Time.time), or -1. The director's bookkeeping.</summary>
         public float FarSince { get; set; } = -1f;
 
-        void Awake() => wander = GetComponent<NpcWander>();
+        void Awake()
+        {
+            wander = GetComponent<NpcWander>();
+            TryGetComponent(out sitter);
+        }
 
         /// <summary>
         /// Server, before spawning: comes out of <paramref name="from"/> (a door that opens: from
@@ -93,6 +105,7 @@ namespace GoldenMile.Npc
             doorway.OnValueChanged -= OnDoorwayChanged;
             if (door != null) door.Close();
             door = null;
+            if (IsServer) GiveUpSeat();
             if (IsServer && director != null) director.Forget(this);
         }
 
@@ -124,6 +137,8 @@ namespace GoldenMile.Npc
         {
             if (!IsServer || suspended) return;
             suspended = true;
+            GiveUpSeat();
+            if (sitter != null) sitter.Abort();
             wander.Halt();
             wander.SetAgentActive(false);
             wander.Animate(0f);
@@ -166,11 +181,71 @@ namespace GoldenMile.Npc
                 case State.Leaving:
                     if (stateTime >= HouseDoor.SwingTime + 0.35f) Despawn();
                     break;
+                case State.ToSeat:
+                    UpdateToSeat();
+                    break;
+                case State.Seated:
+                    if (stateTime < 1f) break;
+                    // Same privacy as a standing visit: with no player about, they are simply gone.
+                    if (!director.AnyPlayerWithin(goal.door, BarPrivacy)) Despawn();
+                    else if ((scriptDelay += stateTime) > visitSeconds)
+                    {
+                        sitter.StandUp();
+                        Enter(State.Rising);
+                    }
+                    stateTime = 0f;
+                    break;
+                case State.Rising:
+                    // Up and the agent on again: out of the bar.
+                    if (sitter.IsSeated) break;
+                    seat = null;
+                    LeaveAgain();
+                    break;
             }
+        }
+
+        /// <summary>Walking to the claimed seat's approach point; at it, sit down.</summary>
+        void UpdateToSeat()
+        {
+            if (!wander.HasArrived) return;
+            Vector3 off = transform.position - seatApproach;
+            off.y = 0f;
+            if (wander.Failed || off.magnitude > SeatArrive || !sitter.TrySit(seat))
+            {
+                // No way to the seat after all: stand in the bar like those without a seat.
+                GiveUpSeat();
+                scriptDelay = 0f;
+                Enter(State.Lingering);
+                return;
+            }
+            visitSeconds = Random.Range(MinVisit, MaxVisit);
+            scriptDelay = 0f;
+            Enter(State.Seated);
+        }
+
+        /// <summary>In a bar with a seat to be had: claims one and heads for it. False: stand and wait as usual.</summary>
+        bool TryHeadForSeat()
+        {
+            if (sitter == null) return false;
+            BarSeat pick = BarSeat.PickFree(goal.inside, out Vector3 approach);
+            if (pick == null || !pick.TryClaim(sitter)) return false;
+            seat = pick;
+            seatApproach = approach;
+            wander.WalkTo(approach, NavMesh.AllAreas);
+            Enter(State.ToSeat);
+            return true;
+        }
+
+        /// <summary>Lets go of a claimed seat (walking to it, or the claim only).</summary>
+        void GiveUpSeat()
+        {
+            if (seat != null && sitter != null) seat.Release(sitter);
+            seat = null;
         }
 
         void NextErrand()
         {
+            GiveUpSeat();
             rethink = false;
             float roll = Random.value * director.ErrandWeightTotal;
             errand = roll < director.strollWeight ? Errand.Stroll
@@ -234,6 +309,8 @@ namespace GoldenMile.Npc
             }
             switch (errand)
             {
+                case Errand.Bar when TryHeadForSeat():
+                    break;
                 case Errand.Bar:
                 case Errand.Civic:
                     scriptDelay = 0f;

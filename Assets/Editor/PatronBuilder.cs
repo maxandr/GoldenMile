@@ -12,7 +12,9 @@ namespace GoldenMile.EditorTools
     /// from the townsfolk models: the root's origin is where the seat's surface is under them (measured on the
     /// mesh in the SitIdle pose, so every body rests on the seat), +Z is the way they face.
     /// <see cref="AddPatrons"/> seats a seeded handful in a bar, on its stools, chairs and booths, as in-scene placed
-    /// NetworkObjects. GoldenMile > Build Patron Prefabs; TownSceneBuilder calls both.
+    /// NetworkObjects: only in the island bar, which is always occupied. <see cref="AddSeats"/> bakes free
+    /// <see cref="BarSeat"/>s in every other bar, for townsfolk on a bar errand to sit on (BarSitter).
+    /// GoldenMile > Build Patron Prefabs; TownSceneBuilder calls both.
     /// </summary>
     static class PatronBuilder
     {
@@ -22,13 +24,14 @@ namespace GoldenMile.EditorTools
         // the police are on duty (PolicePatrol), so no officers either.
         static readonly string[] Models = { "Elder", "Skater", "Streetwise" };
         // The townsfolk's faces are ordinary: their mouths are ~14 cm in front of the head bone.
-        static readonly Vector3 MouthFromHead = new(0f, 0.02f, 0.14f);
+        internal static readonly Vector3 MouthFromHead = new(0f, 0.02f, 0.14f);
 
         static readonly Regex SeatName = new(@"^(IrishPub_)?(Chair|BarStool)_\d+$");
         static readonly Regex TableName = new(@"^Table_\d+$");
 
         const float MugHeadroomFromEdge = 0.14f, MugToTheLeft = 0.14f;
-        const float HipsAboveSeatForward = 0.04f; // hips this far forward of the middle of the seat
+        internal const float HipsAboveSeatForward = 0.04f; // hips this far forward of the middle of the seat
+        const float ApproachBehind = 0.6f; // a BarSeat's approach point is this far behind the seat
 
         [MenuItem("GoldenMile/Build Patron Prefabs")]
         public static GameObject[] BuildPrefabs()
@@ -136,7 +139,7 @@ namespace GoldenMile.EditorTools
         /// What the body rests on in the SitIdle pose, in <paramref name="root"/>'s space: the lowest point of the
         /// mesh the hips bone carries (the buttocks), directly under the hips.
         /// </summary>
-        static Vector3 SeatedOn(Animator animator, Transform root)
+        internal static Vector3 SeatedOn(Animator animator, Transform root)
         {
             var clip = CharacterSetup.LoadClip("SitIdle");
             Transform hips = animator.GetBoneTransform(HumanBodyBones.Hips);
@@ -251,6 +254,60 @@ namespace GoldenMile.EditorTools
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
             return chosen.Count;
+        }
+
+        /// <summary>
+        /// Bakes a <see cref="BarSeat"/> for every stool, chair and booth place of <paramref name="bar"/>, as children of
+        /// the bar (for an ordinary bar: its customers are townsfolk who take a free seat). Numbered from
+        /// <paramref name="nextId"/> in a fixed order (stools by name, then the tables by name with their seats by name);
+        /// returns how many. No randomness.
+        /// </summary>
+        public static int AddSeats(Transform bar, ref int nextId)
+        {
+            Physics.SyncTransforms();
+            FindSeats(bar, out var stools, out var tables);
+
+            var ordered = new List<Seat>();
+            stools.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+            ordered.AddRange(stools);
+            var tableKeys = new List<Transform>(tables.Keys);
+            tableKeys.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+            foreach (var key in tableKeys)
+            {
+                var seats = tables[key];
+                seats.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+                ordered.AddRange(seats);
+            }
+
+            Transform screen = FindByName(bar, ScreenName);
+            if (screen == null) Debug.LogWarning($"[GoldenMile] No {ScreenName} in {bar.name}; its customers have no TV to watch.");
+
+            foreach (Seat seat in ordered)
+            {
+                var go = new GameObject($"BarSeat_{seat.name}");
+                go.transform.SetParent(bar, false);
+                go.transform.SetPositionAndRotation(seat.position, Quaternion.LookRotation(seat.forward));
+
+                bool canSee = false;
+                if (screen != null)
+                {
+                    Vector3 toScreen = screen.position - seat.position;
+                    toScreen.y = 0f;
+                    canSee = Vector3.Dot(toScreen.normalized, seat.forward) > -0.25f; // up to ~105 degrees of turning
+                }
+                // Behind the seat, on the bar's floor; the NavMesh refines it at runtime.
+                Vector3 approach = seat.position - seat.forward * ApproachBehind;
+                approach.y = bar.position.y;
+
+                var component = go.AddComponent<BarSeat>();
+                var so = new SerializedObject(component);
+                so.FindProperty("id").intValue = nextId++;
+                so.FindProperty("mug").vector3Value = seat.mug;
+                so.FindProperty("tv").objectReferenceValue = canSee ? screen : null;
+                so.FindProperty("approach").vector3Value = approach;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            return ordered.Count;
         }
 
         static void FindSeats(Transform bar, out List<Seat> stools, out Dictionary<Transform, List<Seat>> tables)

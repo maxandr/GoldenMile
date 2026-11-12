@@ -181,11 +181,21 @@ namespace GoldenMile.EditorTools
 
             var beer = DrinkPrefabBuilder.Build();
             foreach (var bar in town.bars) AddBartender(bar.transform, beer);
-            // Customers sitting in every bar, drinking and watching the football.
+            // The island bar is always full: customers sitting there, drinking and watching the football. In every
+            // other bar the seats are free: townsfolk on a bar errand take them (BarSitter).
             GameObject[] patronPrefabs = PatronBuilder.BuildPrefabs();
-            int patrons = 0;
-            for (int i = 0; i < town.bars.Count; i++) patrons += PatronBuilder.AddPatrons(town.bars[i].transform, patronPrefabs, Seed * 7000 + i);
-            Debug.Log($"[GoldenMile] {patrons} patrons in {town.bars.Count} bars.");
+            int patrons = 0, seats = 0, seatId = 0, seatBars = 0;
+            for (int i = 0; i < town.bars.Count; i++)
+            {
+                Transform barTransform = town.bars[i].transform;
+                if (town.bars[i] == town.islandBar) patrons += PatronBuilder.AddPatrons(barTransform, patronPrefabs, Seed * 7000 + i);
+                else
+                {
+                    seats += PatronBuilder.AddSeats(barTransform, ref seatId);
+                    seatBars++;
+                }
+            }
+            Debug.Log($"[GoldenMile] {patrons} patrons in the island bar, {seats} free seats in {seatBars} other bars.");
             // A can recycler (empty cans -> $1 each) and some litter in front of every bar.
             var recyclers = new List<GoldenMile.Items.CanRecycler>();
             for (int i = 0; i < town.bars.Count; i++) recyclers.Add(RecyclerBuilder.AddRecycler(town.bars[i].transform, Seed * 1000 + i));

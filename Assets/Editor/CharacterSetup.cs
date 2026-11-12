@@ -383,7 +383,16 @@ namespace GoldenMile.EditorTools
             ctrl.AddParameter("Abducted", AnimatorControllerParameterType.Bool);
             ctrl.AddParameter("Pulling", AnimatorControllerParameterType.Bool);
             ctrl.AddParameter("Peeing", AnimatorControllerParameterType.Bool);
+            // A townsperson on a bar seat (BarSitter): Seated plus the int Activity, in PatronMood.Activity's order.
+            ctrl.AddParameter("Seated", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("Activity", AnimatorControllerParameterType.Int);
             ctrl.parameters = ctrl.parameters.Select(p => { if (p.name == "Grounded") p.defaultBool = true; return p; }).ToArray();
+
+            // IK pass on the base layer for PatronHead (the seated head turning); every other OnAnimatorIK user
+            // (DrinkHandIK, PeeHandIK) filters by its own layer, so players are unaffected.
+            var baseLayers = ctrl.layers;
+            baseLayers[0].iKPass = true;
+            ctrl.layers = baseLayers;
 
             var sm = ctrl.layers[0].stateMachine;
             var tree = new BlendTree { name = "Locomotion", blendType = BlendTreeType.Simple1D, blendParameter = "Speed", useAutomaticThresholds = false };
@@ -460,6 +469,8 @@ namespace GoldenMile.EditorTools
             t.hasExitTime = false; t.hasFixedDuration = true; t.duration = 0.25f;
             t.AddCondition(AnimatorConditionMode.IfNot, 0, "Abducted");
 
+            AddSittingStates(sm, locomotion);
+
             // Item before Drink: drinking overrides a held stance.
             BuildItemLayer(ctrl);
             BuildDrinkLayer(ctrl);
@@ -470,6 +481,29 @@ namespace GoldenMile.EditorTools
             AssetDatabase.SaveAssets();
             BuildBartenderController();
             return ctrl;
+        }
+
+        /// <summary>
+        /// The sitting states of a townsperson on a bar seat (BarSitter), one per value of the int Activity (the clips
+        /// and their order as in <see cref="BuildPatronController"/>; the Drink layer handles the sip over plain sitting):
+        /// from any state while Seated and Activity is its value, back to Locomotion when Seated is cleared.
+        /// </summary>
+        static void AddSittingStates(AnimatorStateMachine sm, AnimatorState locomotion)
+        {
+            for (int i = 0; i < PatronClips.Length; i++)
+            {
+                var clip = LoadClip(PatronClips[i]);
+                if (clip == null) Debug.LogWarning($"[CharacterSetup] {AnimDir}/{PatronClips[i]}.fbx is missing; seated townsfolk have no {PatronStates[i]} clip.");
+                var state = sm.AddState("Sit" + PatronStates[i], new Vector3(820, i * 60));
+                state.motion = clip;
+                var any = sm.AddAnyStateTransition(state);
+                any.hasExitTime = false; any.hasFixedDuration = true; any.duration = 0.4f; any.canTransitionToSelf = false;
+                any.AddCondition(AnimatorConditionMode.If, 0, "Seated");
+                any.AddCondition(AnimatorConditionMode.Equals, i, "Activity");
+                var up = state.AddTransition(locomotion);
+                up.hasExitTime = false; up.hasFixedDuration = true; up.duration = 0.4f;
+                up.AddCondition(AnimatorConditionMode.IfNot, 0, "Seated");
+            }
         }
 
         /// <summary>
@@ -918,11 +952,15 @@ namespace GoldenMile.EditorTools
 
         /// <summary>
         /// Patrons sitting in the bars (BarPatron). Base layer: one sitting clip per value of the int
-        /// Activity, in BarPatron.Activity's order, with the IK pass on for PatronHead; WatchTv is plain
+        /// Activity, in PatronMood.Activity's order, with the IK pass on for PatronHead; WatchTv is plain
         /// sitting with the head turned, Drink is plain sitting under the same upper-body Drink layer as the
         /// player's. Mixamo, on X Bot: Sitting Still In A Chair, Sitting Looking Side To Side, Sitting Talking,
         /// Cheering While Sitting, Sitting Ethusiastic Clap, Sitting Highly Aggravated, Yelling While Sitting Forward.
         /// </summary>
+        // One clip and state name per value of PatronMood.Activity (Sit, LookAround, Talk, Drink, WatchTv, Cheer, Clap, Angry, Yell).
+        static readonly string[] PatronClips = { "SitIdle", "SitLook", "SitTalk", "SitIdle", "SitIdle", "SitCheer", "SitClap", "SitAngry", "SitYell" };
+        static readonly string[] PatronStates = { "Sit", "LookAround", "Talk", "Drink", "WatchTv", "Cheer", "Clap", "Angry", "Yell" };
+
         [MenuItem("GoldenMile/Build Patron Animator")]
         public static AnimatorController BuildPatronController()
         {
@@ -935,8 +973,7 @@ namespace GoldenMile.EditorTools
             ctrl.layers = layers;
 
             var sm = ctrl.layers[0].stateMachine;
-            string[] clips = { "SitIdle", "SitLook", "SitTalk", "SitIdle", "SitIdle", "SitCheer", "SitClap", "SitAngry", "SitYell" };
-            string[] names = { "Sit", "LookAround", "Talk", "Drink", "WatchTv", "Cheer", "Clap", "Angry", "Yell" };
+            string[] clips = PatronClips, names = PatronStates;
             for (int i = 0; i < clips.Length; i++)
             {
                 var clip = LoadClip(clips[i]);

@@ -177,6 +177,14 @@ MonoBehaviour:
       NameHash: -1882713051
       Synchronize: 1
       ParameterType: 4
+    - name: Seated
+      NameHash: -398636658
+      Synchronize: 1
+      ParameterType: 4
+    - name: Activity
+      NameHash: 1426221836
+      Synchronize: 1
+      ParameterType: 3
   AnimatorParametersExpanded: 0
 --- !u!136 &4651014955631393820
 CapsuleCollider:

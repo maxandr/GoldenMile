@@ -48,3 +48,13 @@ show a little hall behind; the player must not be able to go in.
 - The patrol and the bar patrons are unchanged: always there.
 - Hospital and prison entrances are still flat (they are kit modules); they could get the same
   doorway later.
+
+## Addendum: bar visits sit down
+
+The bar patrons are no longer "always there" except on the island. Ordinary bars start empty (free
+[BarSeat](../../Assets/Scripts/Npc/BarSeat.cs)s baked by `PatronBuilder.AddSeats`), and a townsperson on a bar errand
+(all but Grandma, who has no [BarSitter](../../Assets/Scripts/Npc/BarSitter.cs)) takes a free seat, sits for 90-240 s doing what a
+[BarPatron](../../Assets/Scripts/Npc/BarPatron.cs) does ([PatronMood](../../Assets/Scripts/Npc/PatronMood.cs)), stands up and leaves like after a
+standing visit. The island bar keeps its pre-seated BarPatrons. The `BarPrivacy` rule is unchanged: with no player near, a visitor
+(seated or not) despawns. Seat claims are server-side and released on standing up, despawn and abduction. See
+[Gameplay](../Systems/Gameplay.md#bar-patrons-and-the-football-tv).

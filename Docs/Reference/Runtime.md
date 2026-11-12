@@ -115,9 +115,12 @@ Details: [Docs/Architecture.md](../Architecture.md) (Townsfolk NPCs, patrol, pol
 | [TownsfolkDirector](../../Assets/Scripts/Npc/TownsfolkDirector.cs) | MonoBehaviour | server | Keeps ~16 townsfolk round each player; spawns out of doors, culls far ones |
 | [Townsperson](../../Assets/Scripts/Npc/Townsperson.cs) | NetworkBehaviour | server | One townsperson's errands and door phases (`Doorway` replicated) |
 | [NpcWander](../../Assets/Scripts/Npc/NpcWander.cs) | NetworkBehaviour | server | Runs the NavMeshAgent on the server, `Directed` mode, `WalkTo`, `Stagger`; drives Animator Speed |
-| [NpcHits](../../Assets/Scripts/Npc/NpcHits.cs) | NetworkBehaviour | server | Townsperson as [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs): shove and stagger |
+| [NpcHits](../../Assets/Scripts/Npc/NpcHits.cs) | NetworkBehaviour | server | Townsperson as [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs): shove and stagger (seated in a bar: only anger, via BarSitter) |
 | [NpcAbduction](../../Assets/Scripts/Npc/NpcAbduction.cs) | NetworkBehaviour | server | Townsperson as `IAbductable`: suspends errand, moves body under the carrier |
-| [BarPatron](../../Assets/Scripts/Npc/BarPatron.cs) | NetworkBehaviour | server | In-scene seated bar customer; one replicated activity byte drives animation; [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) |
+| [BarPatron](../../Assets/Scripts/Npc/BarPatron.cs) | NetworkBehaviour | server | In-scene seated bar customer (island bar only); one replicated activity byte drives animation; [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) |
+| [PatronMood](../../Assets/Scripts/Npc/PatronMood.cs) | plain class | server | What a seated customer does next (`Activity` enum = Animator int; weighted pick, goal and blow reactions); shared by BarPatron and BarSitter |
+| [BarSeat](../../Assets/Scripts/Npc/BarSeat.cs) | MonoBehaviour | data on every machine, claims on the server | A free seat baked in an ordinary bar by `PatronBuilder.AddSeats` (id, mug point, TV, approach point); static registry, `PickFree`, `NearestOccupied` |
+| [BarSitter](../../Assets/Scripts/Npc/BarSitter.cs) | NetworkBehaviour | server | Townsperson (not Grandma) who sits on a BarSeat: moves the body to the seat pose, runs PatronMood; replicates seat id, activity and neighbour id (mugs and head on every client; Animator through NetworkAnimator) |
 | [PatronHead](../../Assets/Scripts/Npc/PatronHead.cs) | MonoBehaviour | every client | Turns a seated patron's head and shoulders towards the TV or neighbour (OnAnimatorIK) |
 | [GrandmaPatrol](../../Assets/Scripts/Npc/GrandmaPatrol.cs) | NetworkBehaviour | server | Anti-alcohol granny: patrol/alert/chase drunks via [IIntoxicated](../../Assets/Scripts/Gameplay/IIntoxicated.cs), beats them via `Impact.Strike`; [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) |
 | [PolicePatrol](../../Assets/Scripts/Npc/PolicePatrol.cs) | NetworkBehaviour | server | Police officer role marker over `NpcWander` (free wander, `Assign(beatCentre, beatRadius)` before Spawn); not a Townsperson, no NpcAbduction |
@@ -240,7 +243,7 @@ opened.
 
 **In-scene networked objects** placed by the scene builder: [Bartender](../../Assets/Scripts/Drinks/Bartender.cs)
 (one per bar), [Dartboard](../../Assets/Scripts/Darts/Dartboard.cs) (per bar),
-[BarPatron](../../Assets/Scripts/Npc/BarPatron.cs) (seated customers),
+[BarPatron](../../Assets/Scripts/Npc/BarPatron.cs) (seated customers of the island bar),
 [TrashBin](../../Assets/Scripts/Items/TrashBin.cs), [CanRecycler](../../Assets/Scripts/Items/CanRecycler.cs);
 [ItemSpawnPoint](../../Assets/Scripts/Items/ItemSpawnPoint.cs) markers (plain MonoBehaviours) mark where
 [ItemSpawner](../../Assets/Scripts/Items/ItemSpawner.cs) puts cues and balls.

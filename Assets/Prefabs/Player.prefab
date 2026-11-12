@@ -216,6 +216,14 @@ MonoBehaviour:
       NameHash: -1882713051
       Synchronize: 1
       ParameterType: 4
+    - name: Seated
+      NameHash: -398636658
+      Synchronize: 1
+      ParameterType: 4
+    - name: Activity
+      NameHash: 1426221836
+      Synchronize: 1
+      ParameterType: 3
   AnimatorParametersExpanded: 0
 --- !u!114 &4572934381772753580
 MonoBehaviour:
@@ -241,6 +249,7 @@ MonoBehaviour:
   fallDelay: 0.15
   turnSpeed: 720
   jumpHeight: 1.1
+  coyoteTime: 0.12
   gravity: -20
 --- !u!114 &2414861828053710753
 MonoBehaviour:
@@ -278,6 +287,8 @@ MonoBehaviour:
   animator: {fileID: 974042327807397304}
   drunkSpeedFactor: 0.7
   blendTime: 1.5
+  driftAmount: 0.35
+  driftFrequency: 0.6
 --- !u!114 &3647164380995191720
 MonoBehaviour:
   m_ObjectHideFlags: 0

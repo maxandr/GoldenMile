@@ -20,6 +20,8 @@ namespace GoldenMile.Town
             /// <summary>The bar instances, in plan order; <see cref="spawnBar"/> is the one the players start at.</summary>
             public readonly List<GameObject> bars = new();
             public GameObject spawnBar;
+            /// <summary>The island bar's instance (placed with the other bars, not under <see cref="island"/>), or null.</summary>
+            public GameObject islandBar;
             /// <summary>The "Island" root (<see cref="IslandAssembler.RootName"/>) when the plan has an island bar, else null.</summary>
             public GameObject island;
             /// <summary>The hospital and prison instances, in plan order.</summary>
@@ -68,6 +70,7 @@ namespace GoldenMile.Town
                         bar.name = $"Bar_{result.bars.Count + 1}";
                         result.bars.Add(bar);
                         if (i == plan.spawnBar) result.spawnBar = bar;
+                        if (plan.HasIsland && i == plan.island.bar) result.islandBar = bar;
                         break;
                     case LotKind.House:
                         Place(Pick(kit.houses, lot.variant), housesFolder, lot.position, lot.yaw);

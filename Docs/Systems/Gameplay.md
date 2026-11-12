@@ -93,17 +93,34 @@ ragdolled).
 [PatronBuilder](../../Assets/Editor/PatronBuilder.cs) (GoldenMile > Build Patron Prefabs, also called by
 TownSceneBuilder) makes `Assets/Prefabs/Patrons/Patron_{Elder,Skater,Streetwise}.prefab` (`PatronBuilder.Models`; a `Patron_*` prefab of a
 model outside that list, and its network prefab entry, is deleted on build; origin =
-the seat's surface under them, measured on the mesh the hips bone carries in the SitIdle pose) and seats a seeded
-5-11 per bar (`Seed * 7000 + bar index`) on stools, chairs and the Irish pub's booths, as in-scene placed
-NetworkObjects, each with a mug on the table/counter.
+the seat's surface under them, measured on the mesh the hips bone carries in the SitIdle pose).
 
-No Grandma (she is on patrol) and no police officers (they walk the town, see [Police](#police)). [BarPatron](../../Assets/Scripts/Npc/BarPatron.cs) (server picks; one replicated
+**The island bar is always occupied**: TownSceneBuilder seats a seeded 5-11 patrons there (`Seed * 7000 + bar index`) on
+stools, chairs and the Irish pub's booths, as in-scene placed NetworkObjects, each with a mug on the table/counter. The island
+bar is `TownAssembler.Result.islandBar` (placed with the other bars, not under the `Island` root).
+**Every other bar starts empty**: `PatronBuilder.AddSeats` bakes a [BarSeat](../../Assets/Scripts/Npc/BarSeat.cs) for each
+stool, chair and booth place (scene-wide numbered ids, mug point, TV if visible within ~105°, an approach point behind the seat),
+and townsfolk on a bar errand fill them (see below). `TownEntrances` skips the island lot, so no bar errand targets the island bar (checked; nothing to change).
+
+No Grandma (she is on patrol; she keeps standing in a bar) and no police officers (they walk the town, see [Police](#police)).
+[BarPatron](../../Assets/Scripts/Npc/BarPatron.cs) (server picks; one replicated
 byte, no NetworkTransform/NetworkAnimator): sit, look round, talk to the nearest neighbour, sip (the same
 upper-body Drink layer, `HeldMug` and [DrinkHandIK](../../Assets/Scripts/Player/DrinkHandIK.cs) as the player),
 watch the TV ([PatronHead](../../Assets/Scripts/Npc/PatronHead.cs), look-at IK, only from seats within ~105° of
 it), and cheer/clap or get angry/yell on a goal for or against their side, and also when struck (seat kept,
-[HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs) flinch). `Patron.controller`
-(`CharacterSetup.BuildPatronController`): int `Activity`, in `BarPatron.Activity`'s order.
+[HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs) flinch). The picking is [PatronMood](../../Assets/Scripts/Npc/PatronMood.cs),
+shared with the seated townsfolk. `Patron.controller`
+(`CharacterSetup.BuildPatronController`): int `Activity`, in `PatronMood.Activity`'s order.
+
+**Townsfolk in a bar**: a [Townsperson](../../Assets/Scripts/Npc/Townsperson.cs) on a bar errand (all but Grandma carry a
+[BarSitter](../../Assets/Scripts/Npc/BarSitter.cs)) walks in, claims a random free seat of that bar (`BarSeat.PickFree`, server-only
+claim), walks to its approach point and sits (the body slides to the seat pose over 0.5 s, agent off). While seated it does the
+same things as a BarPatron; the server sets the Animator's `Seated`/`Activity`/`Drinking` (NetworkAnimator replicates them, the
+sitting states are in `Mariner.controller`) and replicates seat id, activity and, for a chat, the neighbour's seat id (mugs and
+head on every client). After 90-240 s it stands up and leaves like after a standing visit (`Townsperson.LeaveAgain`); with no
+player within `BarPrivacy` it just vanishes, seated or not. A blow does not shove a seated one (only the flinch and the
+anger); with no free seat (or no path to one) they stand in the bar as before. The seat is released on standing up, on
+despawn and when a tractor beam takes the body.
 
 Clips `SitIdle`, `SitLook`, `SitTalk`, `SitCheer`, `SitClap`, `SitAngry`, `SitYell` (Mixamo, X Bot).
 

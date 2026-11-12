@@ -13,14 +13,18 @@ namespace GoldenMile.EditorTools
     /// Assets/Prefabs/Townsfolk/{name}.prefab and adds it to the network prefab list:
     ///   root  NetworkObject, NetworkTransform (Server), NetworkAnimator (Server),
     ///         NavMeshAgent (disabled; NpcWander enables it on the server), CapsuleCollider, NpcWander,
-    ///         Townsperson, HitReaction, NpcHits, NpcAbduction
-    ///   child the character model with its Animator (Mariner.controller, shared by all humanoids).
+    ///         Townsperson, HitReaction, NpcHits, NpcAbduction, and (all but Grandma) BarSitter
+    ///   child the character model with its Animator (Mariner.controller, shared by all humanoids),
+    ///         with PatronHead and DrinkHandIK (BarSitter), and a hidden TableMug.
     /// GoldenMile > Build NPC Prefabs; TownSceneBuilder calls it too.
     /// </summary>
     static class NpcPrefabBuilder
     {
         const string PrefabDir = "Assets/Prefabs/Townsfolk";
         const string NetworkPrefabsPath = "Assets/DefaultNetworkPrefabs.asset";
+
+        // The grannies disapprove of drinking (GrandmaPatrol), so Grandma never takes a bar seat.
+        const string NoSitting = "Grandma";
 
         // Walking speed (m/s) of each townsperson; the walk animation is retimed to match.
         static readonly Dictionary<string, float> WalkSpeeds = new()
@@ -97,12 +101,43 @@ namespace GoldenMile.EditorTools
                 so.FindProperty("animator").objectReferenceValue = animator;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
+                if (name != NoSitting) AddBarSitter(root, animator);
+
                 return PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabDir}/{name}.prefab");
             }
             finally
             {
                 Object.DestroyImmediate(root);
             }
+        }
+
+        /// <summary>
+        /// What lets a townsperson sit in a bar (BarSitter): PatronHead on the model, the mug for the hand (with
+        /// DrinkHandIK, as the patrons have it) and a hidden one for the table, and the seat contact point measured as
+        /// PatronBuilder.SeatedOn does it for the patron prefabs, with the same shift forward over the seat.
+        /// </summary>
+        static void AddBarSitter(GameObject root, Animator animator)
+        {
+            var head = animator.gameObject.AddComponent<PatronHead>();
+            GameObject heldMug = PlayerPrefabBuilder.AddHeldMug(animator, PatronBuilder.MouthFromHead);
+            var tableMug = new GameObject("TableMug").transform;
+            tableMug.SetParent(root.transform, false);
+            DrinkPrefabBuilder.AddMugModel(tableMug, out _);
+            tableMug.gameObject.SetActive(false);
+
+            // The body rests Patron-style on the seat, hips HipsAboveSeatForward in front of its middle.
+            Vector3 contact = PatronBuilder.SeatedOn(animator, root.transform) - Vector3.forward * PatronBuilder.HipsAboveSeatForward;
+            var drink = CharacterSetup.LoadClip("Drink");
+
+            var sitter = root.AddComponent<BarSitter>();
+            var so = new SerializedObject(sitter);
+            so.FindProperty("animator").objectReferenceValue = animator;
+            so.FindProperty("head").objectReferenceValue = head;
+            so.FindProperty("tableMug").objectReferenceValue = tableMug.gameObject;
+            so.FindProperty("heldMug").objectReferenceValue = heldMug;
+            so.FindProperty("seatContact").vector3Value = contact;
+            so.FindProperty("drinkSeconds").floatValue = Mathf.Max(1f, (drink != null ? drink.length : 4f) - 0.3f);
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>Saves <paramref name="root"/> as {folder}/<paramref name="name"/>.prefab (default Assets/Prefabs/Townsfolk) and adds it to the network prefab list.</summary>
