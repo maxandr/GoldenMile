@@ -44,6 +44,12 @@ namespace GoldenMile.Player
         public float SpeedMultiplier { get; set; } = 1f;
 
         /// <summary>
+        /// Sideways veer of the walking direction, as a fraction of the input direction (0 = straight,
+        /// ±0.3 = drifts noticeably right / left). Speed is kept. Set from outside (e.g. PlayerDrunkenness).
+        /// </summary>
+        public float SidewaysDrift { get; set; }
+
+        /// <summary>
         /// True in first person (set by PlayerCamera): the body turns with the camera instead of
         /// towards the movement direction, so sideways / backwards input strafes.
         /// </summary>
@@ -121,7 +127,13 @@ namespace GoldenMile.Player
             // (starting and stopping still use the quick acceleration). Back to walk when idle.
             float targetGait = sprint.IsPressed() && input.sqrMagnitude > 0.01f ? sprintSpeed : walkSpeed;
             gait = Mathf.MoveTowards(gait, targetGait, (targetGait > gait ? sprintAcceleration : sprintDeceleration) * dt);
-            Vector3 wish = (forward * input.y + right * input.x) * (gait * speedFactor);
+            Vector3 dir = forward * input.y + right * input.x;
+            if (SidewaysDrift != 0f && dir.sqrMagnitude > 0.0001f)
+            {
+                float len = dir.magnitude;
+                dir = (dir + Vector3.Cross(Vector3.up, dir) * SidewaysDrift).normalized * len;
+            }
+            Vector3 wish = dir * (gait * speedFactor);
             planarVelocity = Vector3.MoveTowards(planarVelocity, wish, acceleration * dt);
 
             if (FaceCamera && cameraTransform != null)

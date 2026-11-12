@@ -60,8 +60,9 @@ mug reaches the mouth, because the Mariner's big head puts his mouth ~25 cm in f
 clip stops at his cheek (`PlayerPrefabBuilder.MouthFromHead`), and at the end the server applies
 `PlayerVitals.Drink` with the numbers of the drink it handed over (T is a cheat that drinks at once; at 100% the
 next T sobers up to 0); [PlayerDrunkenness](../../Assets/Scripts/Player/PlayerDrunkenness.cs) (owner only) turns
-the replicated intoxication into the `Drunk` animator parameter (drunk walk/idle) and slows movement through the
-generic `ThirdPersonPlayer.SpeedMultiplier`; [ThirdPersonPlayer](../../Assets/Scripts/Player/ThirdPersonPlayer.cs)
+the replicated intoxication into the `Drunk` animator parameter (drunk walk/idle), slows movement through the
+generic `ThirdPersonPlayer.SpeedMultiplier` and makes the walk veer left and right (Perlin noise) through the
+generic `ThirdPersonPlayer.SidewaysDrift`; [ThirdPersonPlayer](../../Assets/Scripts/Player/ThirdPersonPlayer.cs)
 itself knows nothing about drinking. [DrunkVision](../../Assets/Scripts/Player/DrunkVision.cs) (creates itself on
 start) is a runtime global Volume over the scene's one, weighted by the local player's intoxication (chromatic
 aberration, blur, glare) plus [DrunkScreenPass](../../Assets/Scripts/Player/DrunkScreenPass.cs) (enqueued from

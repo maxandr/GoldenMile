@@ -8,7 +8,8 @@ namespace GoldenMile.Player
     /// tree plays one drunk clip at a time: two different walk cycles blended together trip over
     /// their feet), blends to it over <c>blendTime</c>, sets the Animator's Drunk parameter
     /// (drunk walk / idle, see CharacterSetup) and slows the player through
-    /// <see cref="ThirdPersonPlayer.SpeedMultiplier"/>.
+    /// <see cref="ThirdPersonPlayer.SpeedMultiplier"/>; makes the walk veer left and right through
+    /// <see cref="ThirdPersonPlayer.SidewaysDrift"/>.
     /// Owner only (PlayerNetwork enables it): the Animator parameter is replicated by NetworkAnimator.
     /// </summary>
     public class PlayerDrunkenness : MonoBehaviour
@@ -20,6 +21,10 @@ namespace GoldenMile.Player
         [SerializeField] float drunkSpeedFactor = 0.7f;
         [Tooltip("Seconds to blend from one drunk level to the next.")]
         [SerializeField] float blendTime = 1.5f;
+        [Tooltip("Sideways veer when fully drunk (fraction of the walking direction).")]
+        [SerializeField] float driftAmount = 0.35f;
+        [Tooltip("How fast the veer wanders left and right (noise cycles per second).")]
+        [SerializeField] float driftFrequency = 0.6f;
 
         /// <summary>
         /// Intoxication thresholds of the drunk walks WalkDrunk0..3; the Mariner blend trees put
@@ -41,13 +46,18 @@ namespace GoldenMile.Player
 
         void OnDisable()
         {
-            if (movement != null) movement.SpeedMultiplier = 1f;
+            if (movement == null) return;
+            movement.SpeedMultiplier = 1f;
+            movement.SidewaysDrift = 0f;
         }
 
         void Update()
         {
             drunk = Mathf.MoveTowards(drunk, DrunkLevel(vitals.Intoxication), Time.deltaTime / blendTime);
             movement.SpeedMultiplier = Mathf.Lerp(1f, drunkSpeedFactor, drunk);
+            // Smooth wandering left / right: Perlin noise in -1..1, scaled by how drunk.
+            float noise = Mathf.PerlinNoise(Time.time * driftFrequency, 0.37f) * 2f - 1f;
+            movement.SidewaysDrift = noise * driftAmount * drunk;
             if (animator != null) animator.SetFloat(DrunkId, drunk);
         }
     }
