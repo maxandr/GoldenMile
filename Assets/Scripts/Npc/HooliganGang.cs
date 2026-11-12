@@ -9,7 +9,8 @@ namespace GoldenMile.Npc
     /// sidewalks behind a leader and now and then pick on a player. The members (<see cref="Hooligan"/>)
     /// do the moving and the beating; the gang holds what they share: where the leader is heading,
     /// who they are after, how many blows and knockdowns that target has taken and when the gang
-    /// may pick on someone again. The leader (first member not knocked out) ticks it every frame.
+    /// may pick on someone again. The leader (first member) ticks it every frame; a beaten member
+    /// leaves the list and runs away crying.
     /// </summary>
     public sealed class HooliganGang
     {
@@ -39,39 +40,39 @@ namespace GoldenMile.Npc
 
         public bool HasTarget => !Intoxicated.IsGone(Target);
 
-        /// <summary>First member who is on his feet, or null if all are knocked out.</summary>
+        /// <summary>First member still in the fight, or null if none is.</summary>
         public Hooligan Leader
         {
             get
             {
                 foreach (var m in Members)
-                    if (m != null && !m.IsDown) return m;
+                    if (m != null && !m.IsFleeing) return m;
                 return null;
             }
         }
 
         public bool AllDown => Leader == null;
 
-        /// <summary>Members on their feet.</summary>
+        /// <summary>Members still in the fight.</summary>
         public int LiveCount
         {
             get
             {
                 int n = 0;
                 foreach (var m in Members)
-                    if (m != null && !m.IsDown) n++;
+                    if (m != null && !m.IsFleeing) n++;
                 return n;
             }
         }
 
-        /// <summary>Place of <paramref name="member"/> among the members on their feet (0: leader).</summary>
+        /// <summary>Place of <paramref name="member"/> among the members still in the fight (0: leader).</summary>
         public int LiveIndex(Hooligan member)
         {
             int n = 0;
             foreach (var m in Members)
             {
                 if (m == member) return n;
-                if (m != null && !m.IsDown) n++;
+                if (m != null && !m.IsFleeing) n++;
             }
             return 0;
         }

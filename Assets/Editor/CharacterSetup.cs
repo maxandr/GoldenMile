@@ -79,7 +79,8 @@ namespace GoldenMile.EditorTools
         public static float CaneStrikeDuration => (CaneStrikeLast - CaneStrikeFirst) / ClipFrameRate / CaneStrikeSpeed;
         public static float CaneStrikeImpactTime => (CaneStrikeImpact - CaneStrikeFirst) / ClipFrameRate / CaneStrikeSpeed;
         // Street hooligans (Hooligan, Hooligan.controller): the stick is swung with the player's cue clips
-        // (MeleeIdle to brandish it, MeleeHorizontal to strike); knocked out they fall as a ragdoll (Animator off) and get up with GetUpBack / GetUpFront.
+        // (MeleeIdle to brandish it, MeleeHorizontal to strike); beaten they run away crying with the generated
+        // HooliganCry pose (hands over the face) on the upper body.
         public const string HooliganControllerPath = "Assets/Art/Characters/Hooligan/Hooligan.controller";
         public const float GrandmaWalkClipSpeed = 0.33f, WalkClipSpeed = 1.4f, RunClipSpeed = 2.75f;
 
@@ -708,34 +709,104 @@ namespace GoldenMile.EditorTools
             return ctrl;
         }
 
-        /// <summary>How long the hooligan's GetUpBack state takes (the clip at speed 1), for Hooligan.getUpBackDuration.</summary>
-        public static float HooliganGetUpBackDuration => LoadClip("GetUpBack") is { } clip ? clip.length : 2.2f;
+        public const string HooliganCryClipPath = "Assets/Art/Characters/Hooligan/HooliganCry.anim";
 
-        /// <summary>How long the hooligan's GetUpFront state takes (the clip at speed 1), for Hooligan.getUpFrontDuration.</summary>
-        public static float HooliganGetUpFrontDuration => LoadClip("GetUpFront") is { } clip ? clip.length : 2.2f;
+        // The crying pose: fists rubbing the eyes, head and chest bowed into them (Humanoid muscles, the same on
+        // both sides; fitted numerically on the Skater model so the hands rest on the eyes).
+        static readonly (string muscle, float value)[] HooliganCryBody =
+        {
+            ("Spine Front-Back", -0.3f), ("Chest Front-Back", -0.3f), ("UpperChest Front-Back", -0.1f),
+            ("Neck Nod Down-Up", -0.6f), ("Head Nod Down-Up", -0.6f),
+        };
+        static readonly (string muscle, float value)[] HooliganCryArm =
+        {
+            ("Shoulder Down-Up", 1f), ("Shoulder Front-Back", -1f), ("Arm Down-Up", 0.244f), ("Arm Front-Back", -0.614f),
+            ("Arm Twist In-Out", 0.795f), ("Forearm Stretch", 0.493f), ("Forearm Twist In-Out", -0.828f),
+            ("Hand Down-Up", 0.127f), ("Hand In-Out", 0.125f),
+        };
 
         /// <summary>
-        /// Hooligan.controller (Hooligan). Parameters Speed (float, m/s), Alerted, Swinging, Down (bools only,
+        /// HooliganCry.anim: the crying pose (<see cref="HooliganCryBody"/>, <see cref="HooliganCryArm"/>,
+        /// loose fists) as Humanoid muscle curves, looping over 2 s with sobs: the shoulders heave and the head
+        /// and chest nod a little, three times irregularly. Generated, not from Mixamo.
+        /// </summary>
+        public static AnimationClip BuildHooliganCryClip()
+        {
+            const float Length = 2f, Step = 1f / 30f;
+            // Sobs: start times (s) of a quick hitch up and a slower settle.
+            float[] sobs = { 0.1f, 0.55f, 1.3f };
+            float Sob(float t)
+            {
+                float s = 0f;
+                foreach (float at in sobs)
+                {
+                    float u = t - at;
+                    if (u < 0f) u += Length;
+                    if (u < 0.08f) s = Mathf.Max(s, u / 0.08f);
+                    else if (u < 0.5f) s = Mathf.Max(s, 1f - (u - 0.08f) / 0.42f);
+                }
+                return s;
+            }
+
+            var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(HooliganCryClipPath);
+            if (clip == null)
+            {
+                clip = new AnimationClip { name = "HooliganCry" };
+                AssetDatabase.CreateAsset(clip, HooliganCryClipPath);
+            }
+            clip.ClearCurves();
+            clip.frameRate = 30f;
+
+            void Curve(string muscle, float value, float sobAmount)
+            {
+                var keys = new List<Keyframe>();
+                for (float t = 0f; t <= Length + 1e-4f; t += Step)
+                    keys.Add(new Keyframe(t, Mathf.Clamp(value + sobAmount * Sob(t), -1f, 1f)));
+                var curve = new AnimationCurve(keys.ToArray());
+                for (int i = 0; i < curve.length; i++) AnimationUtility.SetKeyLeftTangentMode(curve, i, AnimationUtility.TangentMode.ClampedAuto);
+                for (int i = 0; i < curve.length; i++) AnimationUtility.SetKeyRightTangentMode(curve, i, AnimationUtility.TangentMode.ClampedAuto);
+                AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("", typeof(Animator), muscle), curve);
+            }
+
+            foreach (var (muscle, value) in HooliganCryBody)
+                Curve(muscle, value, muscle.StartsWith("Neck") || muscle.StartsWith("Head") ? 0.06f : muscle.StartsWith("Chest") ? -0.05f : 0f);
+            foreach (string side in new[] { "Left", "Right" })
+            {
+                // The shoulders are as high as they go: a sob drops them a touch and they settle back up.
+                foreach (var (muscle, value) in HooliganCryArm)
+                    Curve($"{side} {muscle}", value, muscle == "Shoulder Down-Up" ? -0.15f : 0f);
+            }
+            // No finger curves: the fingers stay at the neutral, half-curled muscles (loose fists).
+
+            var settings = AnimationUtility.GetAnimationClipSettings(clip);
+            settings.loopTime = true;
+            AnimationUtility.SetAnimationClipSettings(clip, settings);
+            EditorUtility.SetDirty(clip);
+            return clip;
+        }
+
+        /// <summary>
+        /// Hooligan.controller (Hooligan). Parameters Speed (float, m/s), Alerted, Swinging, Crying (bools only,
         /// for NetworkAnimator). Base layer: Locomotion on Speed (Idle, Walk, Run at <paramref name="walkSpeed"/> and
-        /// <paramref name="runSpeed"/>, each retimed so the feet keep up with the ground at <paramref name="humanScale"/>);
-        /// GetUpBack / GetUpFront (played by name from Hooligan after the ragdoll, then back to Locomotion; the
-        /// Animator is off while he lies as a ragdoll). Layer "Stick" (upper body): Empty; Brandish (MeleeIdle) while Alerted; Swing
-        /// (MeleeHorizontal) while Swinging; Empty again whenever Down.
+        /// <paramref name="runSpeed"/>, each retimed so the feet keep up with the ground at <paramref name="humanScale"/>).
+        /// Layer "Stick" (upper body): Empty; Brandish (MeleeIdle) while Alerted; Swing (MeleeHorizontal) while
+        /// Swinging; Cry (<see cref="BuildHooliganCryClip"/>) from anywhere once Crying (he never stops).
         /// </summary>
         public static AnimatorController BuildHooliganController(float humanScale, float walkSpeed, float runSpeed)
         {
             if (!AssetDatabase.IsValidFolder("Assets/Art/Characters/Hooligan"))
                 AssetDatabase.CreateFolder("Assets/Art/Characters", "Hooligan");
-            AnimationClip idle = LoadClip("Idle"), walk = LoadClip("Walk"), run = LoadClip("Run"), getUpBack = LoadClip("GetUpBack"),
-                getUpFront = LoadClip("GetUpFront"), brandish = LoadClip(MeleeIdleClip), swingClip = LoadClip(MeleeClip);
-            foreach (var (n, c) in new[] { ("Idle", idle), ("Walk", walk), ("Run", run), ("GetUpBack", getUpBack), ("GetUpFront", getUpFront), (MeleeIdleClip, brandish), (MeleeClip, swingClip) })
+            AnimationClip idle = LoadClip("Idle"), walk = LoadClip("Walk"), run = LoadClip("Run"),
+                brandish = LoadClip(MeleeIdleClip), swingClip = LoadClip(MeleeClip);
+            foreach (var (n, c) in new[] { ("Idle", idle), ("Walk", walk), ("Run", run), (MeleeIdleClip, brandish), (MeleeClip, swingClip) })
                 if (c == null) Debug.LogWarning($"[CharacterSetup] {AnimDir}/{n}.fbx is missing; the hooligans will lack it.");
+            AnimationClip cry = BuildHooliganCryClip();
 
             var ctrl = ResetController(HooliganControllerPath);
             ctrl.AddParameter("Speed", AnimatorControllerParameterType.Float);
             ctrl.AddParameter("Alerted", AnimatorControllerParameterType.Bool);
             ctrl.AddParameter("Swinging", AnimatorControllerParameterType.Bool);
-            ctrl.AddParameter("Down", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("Crying", AnimatorControllerParameterType.Bool);
 
             float hs = Mathf.Max(0.1f, humanScale);
             float Scale(float speed, float clipSpeed) => Mathf.Clamp(speed / (clipSpeed * hs), 0.3f, 3f);
@@ -763,14 +834,6 @@ namespace GoldenMile.EditorTools
             var locomotion = sm.AddState("Locomotion", new Vector3(300, 0));
             locomotion.motion = tree;
             sm.defaultState = locomotion;
-            // Only played by name (Hooligan.StartGetUp) after the ragdoll; the Down bool just empties the Stick layer.
-            foreach (var (stateName, clip, y) in new[] { ("GetUpBack", getUpBack, 120f), ("GetUpFront", getUpFront, 240f) })
-            {
-                var state = sm.AddState(stateName, new Vector3(300, y));
-                state.motion = clip;
-                var up = state.AddTransition(locomotion);
-                up.hasExitTime = true; up.exitTime = 0.92f; up.hasFixedDuration = true; up.duration = 0.25f;
-            }
 
             ctrl.AddLayer("Stick");
             var layers = ctrl.layers;
@@ -788,25 +851,24 @@ namespace GoldenMile.EditorTools
             var swing = ssm.AddState("Swing", new Vector3(560, 120));
             swing.motion = swingClip;
             swing.speed = SwingSpeed;
+            var cryState = ssm.AddState("Cry", new Vector3(300, 240));
+            cryState.motion = cry;
 
-            // Knocked out: the arms let go of the stick whatever they were doing.
-            var drop = ssm.AddAnyStateTransition(empty);
-            drop.hasExitTime = false; drop.hasFixedDuration = true; drop.duration = 0.15f;
-            drop.canTransitionToSelf = false;
-            drop.AddCondition(AnimatorConditionMode.If, 0, "Down");
+            // Beaten: hands over the face whatever they were doing, for good (he vanishes crying).
+            var weep = ssm.AddAnyStateTransition(cryState);
+            weep.hasExitTime = false; weep.hasFixedDuration = true; weep.duration = 0.25f;
+            weep.canTransitionToSelf = false;
+            weep.AddCondition(AnimatorConditionMode.If, 0, "Crying");
 
             var t1 = T(empty, swing, 0.08f);
             t1.AddCondition(AnimatorConditionMode.If, 0, "Swinging");
-            t1.AddCondition(AnimatorConditionMode.IfNot, 0, "Down");
             T(brandishState, swing, 0.08f).AddCondition(AnimatorConditionMode.If, 0, "Swinging");
             var t2 = T(empty, brandishState, 0.2f);
             t2.AddCondition(AnimatorConditionMode.If, 0, "Alerted");
-            t2.AddCondition(AnimatorConditionMode.IfNot, 0, "Down");
             T(brandishState, empty, 0.3f).AddCondition(AnimatorConditionMode.IfNot, 0, "Alerted");
             var s2b = T(swing, brandishState, 0.25f);
             s2b.AddCondition(AnimatorConditionMode.IfNot, 0, "Swinging");
             s2b.AddCondition(AnimatorConditionMode.If, 0, "Alerted");
-            s2b.AddCondition(AnimatorConditionMode.IfNot, 0, "Down");
             var s2e = T(swing, empty, 0.25f);
             s2e.AddCondition(AnimatorConditionMode.IfNot, 0, "Swinging");
             s2e.AddCondition(AnimatorConditionMode.IfNot, 0, "Alerted");

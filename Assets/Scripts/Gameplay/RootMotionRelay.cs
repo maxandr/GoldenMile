@@ -7,7 +7,7 @@ namespace GoldenMile.Gameplay
     /// <see cref="Active"/>, moves the root by the animation's root motion instead of
     /// the model. Otherwise root motion is dropped (movement comes from the CharacterController or
     /// NavMeshAgent, or a remote copy's NetworkTransform).
-    /// Used while getting up after a knockdown (PlayerKnockdown, Hooligan), so the body ends standing on the root.
+    /// Used while getting up after a knockdown (PlayerKnockdown), so the body ends standing on the root.
     /// </summary>
     [RequireComponent(typeof(Animator))]
     public class RootMotionRelay : MonoBehaviour

@@ -22,9 +22,8 @@ namespace GoldenMile.Gameplay
     /// <summary>
     /// Ragdoll of a humanoid character: the bodies (Rigidbody + Collider + CharacterJoint on the
     /// main bones, built by RagdollBuilder in the editor) and the local mechanics around them.
-    /// Shared by the player (PlayerKnockdown, owner simulates) and the hooligans (Hooligan, server
-    /// simulates). Knows nothing about networking (RagdollPose is only the wire format) or about
-    /// why the character falls.
+    /// Used by the player (PlayerKnockdown, owner simulates; the others pose it). Knows nothing about
+    /// networking (RagdollPose is only the wire format) or about why the character falls.
     ///
     /// Three ways the bones are driven:
     ///   animated   Animator on, bodies kinematic, colliders off (the normal state);

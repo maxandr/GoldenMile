@@ -48,8 +48,8 @@ Details: [Docs/Systems/Gameplay.md](../Systems/Gameplay.md).
 |---|---|---|---|
 | [Interactable](../../Assets/Scripts/Gameplay/Interactable.cs) | NetworkBehaviour | server | Abstract base of everything usable with E: `Prompt`, `Range`, `CanInteract`, `Interact`; registry `All` |
 | [IKnockdownSource](../../Assets/Scripts/Gameplay/IKnockdownSource.cs) | interface | owner | A hazard that knocks players down by `Velocity` (implemented by [CarDriver](../../Assets/Scripts/Vehicles/CarDriver.cs)) |
-| [Ragdoll](../../Assets/Scripts/Gameplay/Ragdoll.cs) | MonoBehaviour | every client | Animated / simulated / posed bones; blends back to animation; built by [RagdollBuilder](../../Assets/Editor/RagdollBuilder.cs); used by [PlayerKnockdown](../../Assets/Scripts/Player/PlayerKnockdown.cs) (owner simulates) and [Hooligan](../../Assets/Scripts/Npc/Hooligan.cs) (server simulates); the wire struct `RagdollPose` is in the same file |
-| [RootMotionRelay](../../Assets/Scripts/Gameplay/RootMotionRelay.cs) | MonoBehaviour | owner (player), server (hooligan) | On the model: applies get-up root motion to the character root while `Active` (PlayerKnockdown, Hooligan) |
+| [Ragdoll](../../Assets/Scripts/Gameplay/Ragdoll.cs) | MonoBehaviour | every client | Animated / simulated / posed bones; blends back to animation; built by [RagdollBuilder](../../Assets/Editor/RagdollBuilder.cs); used by [PlayerKnockdown](../../Assets/Scripts/Player/PlayerKnockdown.cs) (owner simulates); the wire struct `RagdollPose` is in the same file |
+| [RootMotionRelay](../../Assets/Scripts/Gameplay/RootMotionRelay.cs) | MonoBehaviour | owner | On the model: applies get-up root motion to the character root while `Active` (PlayerKnockdown) |
 | [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) | interface | server | Something that can be struck; also struct `Hit` (damage, knockdown, point, impulse, attacker) |
 | [Impact](../../Assets/Scripts/Gameplay/Impact.cs) | static | server | `Impact.Strike`: the one call for every blow; applies the `Hit` and triggers [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs) |
 | [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs) | NetworkBehaviour | every client | Server decides the blow; every client plays the spring flinch on the nearest humanoid bone |
@@ -116,10 +116,11 @@ Details: [Docs/Architecture.md](../Architecture.md) (Townsfolk NPCs, patrol, pol
 | [PolicePatrol](../../Assets/Scripts/Npc/PolicePatrol.cs) | NetworkBehaviour | server | Police officer role marker over `NpcWander` (free wander, `Assign(beatCentre, beatRadius)` before Spawn); not a Townsperson, no NpcAbduction |
 | [PatrolSquad](../../Assets/Scripts/Npc/PatrolSquad.cs) | plain class | server | Shared state of a granny squad (leader, target, blows landed) |
 | [CaneGrip](../../Assets/Scripts/Npc/CaneGrip.cs) | MonoBehaviour | every client | Visual only: how a patrol granny holds and swings her cane |
-| [Hooligan](../../Assets/Scripts/Npc/Hooligan.cs) | NetworkBehaviour | server (down flag replicated) | Street hooligan: roam, whistle, chase and beat a player with a stick; health, knocked out 60 s as a server-simulated [Ragdoll](../../Assets/Scripts/Gameplay/Ragdoll.cs) (`PoseRpc` to clients, `GetUpRpc` at get-up), then gets up; [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) |
-| [HooliganGang](../../Assets/Scripts/Npc/HooliganGang.cs) | plain class | server | Shared state of a gang of 1-4 hooligans (leader = first standing, target, blows, knockdowns, cooldown) |
+| [Hooligan](../../Assets/Scripts/Npc/Hooligan.cs) | NetworkBehaviour | server (fleeing flag replicated) | Street hooligan: roam, whistle, chase and beat a player with a stick; health, beaten he covers his face and runs from the players crying, despawned once far and out of their sight; [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) |
+| [HooliganGang](../../Assets/Scripts/Npc/HooliganGang.cs) | plain class | server | Shared state of a gang of 1-4 hooligans (leader = first member; a beaten one leaves it, target, blows, knockdowns, cooldown) |
 | [HooliganDirector](../../Assets/Scripts/Npc/HooliganDirector.cs) | MonoBehaviour | server | On the NetworkManager: spawns gangs 45-80 m from the players, despawns those left far behind |
 | [HooliganWhistle](../../Assets/Scripts/Npc/HooliganWhistle.cs) | MonoBehaviour | every client | 3D wolf whistle from a procedural AudioClip, played by `Hooligan` over RPC |
+| [HooliganSob](../../Assets/Scripts/Npc/HooliganSob.cs) | MonoBehaviour | every client | Sobs of a hooligan running away (procedural clips on the whistle's 3D AudioSource), played by `Hooligan` while it is fleeing |
 | [TownEntrances](../../Assets/Scripts/Npc/TownEntrances.cs) | static | server | The town's doors (houses, bars, hospital, prison) reachable on the NavMesh; also `Entrance`, enum `EntranceKind` |
 | [TownNavMesh](../../Assets/Scripts/Npc/TownNavMesh.cs) | static | server | Builds the town NavMesh from colliders and marks sidewalks/zebras as [Pedestrians](../../Assets/Scripts/Npc/Pedestrians.cs) area |
 | [Pedestrians](../../Assets/Scripts/Npc/Pedestrians.cs) | static | — | The `Sidewalk` NavMesh area index and mask |
@@ -241,7 +242,7 @@ opened.
 ([NpcWander](../../Assets/Scripts/Npc/NpcWander.cs), [PolicePatrol](../../Assets/Scripts/Npc/PolicePatrol.cs),
 [NpcHits](../../Assets/Scripts/Npc/NpcHits.cs), [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs), from
 [PoliceBuilder](../../Assets/Editor/PoliceBuilder.cs)), `PatrolGrandma`
-([GrandmaPatrol](../../Assets/Scripts/Npc/GrandmaPatrol.cs), [CaneGrip](../../Assets/Scripts/Npc/CaneGrip.cs)), hooligans `Hooligan_{Skater,Streetwise}` ([Hooligan](../../Assets/Scripts/Npc/Hooligan.cs), [HooliganWhistle](../../Assets/Scripts/Npc/HooliganWhistle.cs), [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs), [Ragdoll](../../Assets/Scripts/Gameplay/Ragdoll.cs), from [HooliganBuilder](../../Assets/Editor/HooliganBuilder.cs)),
+([GrandmaPatrol](../../Assets/Scripts/Npc/GrandmaPatrol.cs), [CaneGrip](../../Assets/Scripts/Npc/CaneGrip.cs)), hooligans `Hooligan_{Skater,Streetwise}` ([Hooligan](../../Assets/Scripts/Npc/Hooligan.cs), [HooliganWhistle](../../Assets/Scripts/Npc/HooliganWhistle.cs), [HooliganSob](../../Assets/Scripts/Npc/HooliganSob.cs), [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs), from [HooliganBuilder](../../Assets/Editor/HooliganBuilder.cs)),
 cars ([CarDriver](../../Assets/Scripts/Vehicles/CarDriver.cs),
 [CarWheels](../../Assets/Scripts/Vehicles/CarWheels.cs)), `Saucer`
 ([UfoSaucer](../../Assets/Scripts/Ufo/UfoSaucer.cs), [UfoVisuals](../../Assets/Scripts/Ufo/UfoVisuals.cs),

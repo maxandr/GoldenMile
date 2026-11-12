@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using GoldenMile.Gameplay;
 using Unity.Netcode;
-using Unity.Netcode.Components;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -14,26 +13,23 @@ namespace GoldenMile.Npc
     /// at them (slower than a sprinting sober player) and beats them with sticks. Every few blows knock
     /// the victim down; nobody is hit while lying down. After a couple of knockdowns the gang has had its
     /// fun and leaves, with a long cooldown. Hitting a hooligan sets the whole gang on you.
-    /// Hooligans have health: when it runs out the hooligan is knocked out for a minute (he keeps the stick
-    /// in his hand, his body no longer blocks anyone) and falls as a <see cref="Ragdoll"/>:
-    /// the server simulates it and sends the pose to the clients (PoseRpc, unreliable, ~15 Hz while it moves,
-    /// then once a second); the root follows the hips. Then he gets up with GetUpBack / GetUpFront as the
-    /// player does after a car (GetUpRpc) and rejoins.
-    /// On patrol they keep to the sidewalks and zebras (<see cref="Pedestrians"/>); a chase goes anywhere,
-    /// and afterwards each goes back to the nearest sidewalk.
+    /// Hooligans have health: when it runs out the hooligan is beaten. He leaves his gang, covers his face
+    /// with his hands (upper-body Cry pose, stick still in hand) and runs away from the players sobbing
+    /// (<see cref="HooliganSob"/>, on every client while the replicated fleeing flag is set); once he is
+    /// far enough and no player has him in sight, the server despawns him.
+    /// On patrol they keep to the sidewalks and zebras (<see cref="Pedestrians"/>); a chase or a flight
+    /// goes anywhere, and after a chase each goes back to the nearest sidewalk.
     ///
     /// Server-authoritative like <see cref="GrandmaPatrol"/>: the NavMeshAgent runs on the server only;
     /// NetworkTransform and NetworkAnimator (Server mode) show the rest. Animator: Speed in m/s, bools
-    /// Alerted (taunting), Swinging (stick blow, upper-body layer) and Down (knocked out until he is up;
-    /// it only empties the upper-body Stick layer, the Animator is off during the ragdoll).
-    /// The knocked-out state is replicated so every client switches the body colliders
-    /// off and poses the ragdoll.
+    /// Alerted (taunting), Swinging (stick blow, upper-body layer) and Crying (hands on the face, same layer).
     /// </summary>
     [RequireComponent(typeof(NavMeshAgent))]
     public class Hooligan : NetworkBehaviour, IHittable
     {
         [SerializeField] Animator animator;
         [SerializeField] HooliganWhistle whistle;
+        [SerializeField] HooliganSob sob;
 
         [Header("Speeds (m/s)")]
         [SerializeField] float walkSpeed = 1.3f;
@@ -76,28 +72,23 @@ namespace GoldenMile.Npc
         [Header("Health")]
         [Tooltip("In Hit.damage units (a cue does 0.15, a stick 0.1).")]
         [SerializeField] float maxHealth = 0.9f;
-        [Tooltip("Seconds he lies knocked out before he starts to get up.")]
-        [SerializeField] float downTime = 60f;
-        // Set by the builder from the get-up clips (GetUpBack: lying on his back, GetUpFront: on his belly).
-        [SerializeField] float getUpBackDuration = 2.2f;
-        [SerializeField] float getUpFrontDuration = 2.2f;
 
-        [Header("Ragdoll")]
-        [SerializeField] Ragdoll ragdoll;
-        [Tooltip("On the model: while getting up, the server moves the root by the clip's root motion (the body ends on the root).")]
-        [SerializeField] RootMotionRelay rootMotion;
-        [SerializeField] NetworkTransform networkTransform;
-        [Tooltip("Horizontal speed (m/s), along the blow, that the knocked-out body is thrown with ...")]
-        [SerializeField] float fallPush = 2.5f;
-        [Tooltip("... and its upward speed (m/s).")]
-        [SerializeField] float fallLift = 1.5f;
-        [Tooltip("Blend from the ragdoll pose into the get-up animation (s).")]
-        [SerializeField] float getUpBlend = 0.3f;
-        [Tooltip("Poses per second sent to the clients while the body moves (about once a second when it lies still).")]
-        [SerializeField] float poseSendRate = 15f;
-        [Tooltip("The body counts as moving above this hips speed (m/s), and for the first seconds after the fall.")]
-        [SerializeField] float movingSpeed = 0.05f;
-        [SerializeField] float fallSettleTime = 3f;
+        [Header("Running away in tears")]
+        [SerializeField] float fleeSpeed = 3.6f;
+        [Tooltip("How far ahead (m) he aims each time he picks where to run.")]
+        [SerializeField] float fleeStride = 25f;
+        [Tooltip("He vanishes once every player is at least this far (m) and none has him in sight ...")]
+        [SerializeField] float vanishDistance = 25f;
+        [Tooltip("... for this long (s).")]
+        [SerializeField] float vanishHiddenTime = 1.5f;
+        [Tooltip("Beyond this distance from every player (m) he vanishes even in plain sight (lost in the haze).")]
+        [SerializeField] float vanishAnywayDistance = 90f;
+        [Tooltip("After running this long (s) he vanishes as soon as nobody sees him, however close (stuck in a corner).")]
+        [SerializeField] float vanishAnywayTime = 60f;
+        [Tooltip("A player sees him within this angle (deg) either side of where they face, unless something hides him.")]
+        [SerializeField] float viewAngle = 70f;
+        [Tooltip("Seconds between sobs (min, max).")]
+        [SerializeField] Vector2 sobInterval = new(1.4f, 2.4f);
 
         [Header("Stagger")]
         [SerializeField] float staggerTime = 0.4f;
@@ -108,53 +99,48 @@ namespace GoldenMile.Npc
         static readonly int SpeedId = Animator.StringToHash("Speed");
         static readonly int AlertedId = Animator.StringToHash("Alerted");
         static readonly int SwingingId = Animator.StringToHash("Swinging");
-        static readonly int DownId = Animator.StringToHash("Down");
-        static readonly int GetUpBackId = Animator.StringToHash("GetUpBack");
-        static readonly int GetUpFrontId = Animator.StringToHash("GetUpFront");
+        static readonly int CryingId = Animator.StringToHash("Crying");
+
+        // Eyes of a player and the points of a hooligan they look for (m above the roots).
+        const float PlayerEyeHeight = 1.6f;
+        static readonly float[] BodyHeights = { 0.9f, 1.5f };
 
         enum Mode { Patrol, Alert, Chase }
 
-        /// <summary>Server: the gang this hooligan belongs to.</summary>
+        /// <summary>Server: the gang this hooligan belongs to (kept after he leaves it in tears).</summary>
         public HooliganGang Gang { get; private set; }
 
-        /// <summary>Knocked out (lying or getting up); replicated.</summary>
-        public bool IsDown => down.Value;
+        /// <summary>Beaten: running away crying until he vanishes; replicated.</summary>
+        public bool IsFleeing => fleeing.Value;
 
-        readonly NetworkVariable<bool> down = new(false);
+        readonly NetworkVariable<bool> fleeing = new(false);
 
         NavMeshAgent agent;
-        Collider[] bodyColliders; // his own colliders, not the ragdoll's
         Mode mode;
         float modeUntil, nextLook, nextRepath, nextSwing, swingImpactAt, swingEndsAt, staggerUntil;
-        float health, downUntil, getUpAt;
-        bool swinging, struck, offSidewalk, gettingUp;
+        float health;
+        bool swinging, struck, offSidewalk;
         Vector3 staggerVelocity;
         IIntoxicated chasing; // the target this hooligan has reacted to
         float eyeHeight = 1.2f;
 
-        // Ragdoll (server simulates it, clients get poses).
-        Quaternion[] sendBuffer;
-        float sendTimer, movingUntil;
-        Vector3 remoteHips;
-        Quaternion[] remoteRotations;
-        bool hasRemotePose, clientPosed;
-        AnimatorCullingMode cullingMode;
-        readonly RaycastHit[] groundHits = new RaycastHit[16];
+        // Running away (server) and sobbing (every client).
+        float fleeSince, nextFleeCheck, hiddenSince = -1f, nextSob;
+        readonly List<Vector3> playerPositions = new();
+        NavMeshPath fleePath; // made in Awake (not allowed in a field initializer)
+        readonly Vector3[] fleeCorners = new Vector3[32];
+        Vector3 fleeGoal;
+        bool hasFleeGoal;
 
         void Awake()
         {
             agent = GetComponent<NavMeshAgent>();
+            fleePath = new NavMeshPath();
             agent.enabled = false;
             if (animator == null) animator = GetComponentInChildren<Animator>();
+            if (sob == null) sob = GetComponent<HooliganSob>();
             eyeHeight = Mathf.Max(0.8f, agent.height * 0.85f);
             health = maxHealth;
-            // The ragdoll's own colliders (under rigidbody bones; attachedRigidbody is null while they are disabled) are Ragdoll's business.
-            var own = new List<Collider>();
-            foreach (var c in GetComponentsInChildren<Collider>(true))
-                if (!c.isTrigger && c.GetComponentInParent<Rigidbody>(true) == null) own.Add(c);
-            bodyColliders = own.ToArray();
-            sendBuffer = new Quaternion[ragdoll.BodyCount];
-            cullingMode = animator.cullingMode;
         }
 
         /// <summary>Server, before spawning: joins <paramref name="gang"/> (the first to join leads).</summary>
@@ -166,8 +152,6 @@ namespace GoldenMile.Npc
 
         public override void OnNetworkSpawn()
         {
-            down.OnValueChanged += OnDownChanged;
-            if (down.Value) ApplyDown(true);
             if (!IsServer) return;
             agent.speed = walkSpeed;
             agent.areaMask = Pedestrians.Mask;
@@ -180,34 +164,8 @@ namespace GoldenMile.Npc
 
         public override void OnNetworkDespawn()
         {
-            down.OnValueChanged -= OnDownChanged;
             if (agent != null) agent.enabled = false;
             if (Gang != null) Gang.Members.Remove(this);
-        }
-
-        void OnDownChanged(bool previous, bool current) => ApplyDown(current);
-
-        /// <summary>Every client: a knocked-out body does not block anyone.</summary>
-        void ApplyDown(bool isDown)
-        {
-            foreach (var c in bodyColliders)
-                if (c != null) c.enabled = !isDown;
-            if (IsServer) return; // the server drives the ragdoll itself (KnockOut, TickDown)
-
-            if (isDown)
-            {
-                // Stop animating; the bones follow the poses the server sends (the first one snaps).
-                hasRemotePose = false;
-                clientPosed = true;
-                ragdoll.StartPosed();
-            }
-            else if (clientPosed || !animator.enabled)
-            {
-                // Missed the get-up (joined late, or a lost message): back to animation anyway.
-                clientPosed = false;
-                ragdoll.CaptureSnapshot();
-                ragdoll.BlendToAnimation(getUpBlend);
-            }
         }
 
         NavMeshQueryFilter Filter => new() { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
@@ -216,11 +174,13 @@ namespace GoldenMile.Npc
 
         void Update()
         {
+            if (!IsSpawned) return;
+            if (fleeing.Value) Sob();
             if (!IsServer || Gang == null) return;
 
-            if (down.Value)
+            if (fleeing.Value)
             {
-                TickDown();
+                TickFlee();
                 return;
             }
             if (!agent.enabled || !agent.isOnNavMesh) return;
@@ -315,12 +275,21 @@ namespace GoldenMile.Npc
         bool CanSee(Vector3 eye, IIntoxicated x)
         {
             Vector3 target = x.transform.position + Vector3.up * 1.3f;
-            Vector3 dir = target - eye;
-            int n = Physics.RaycastNonAlloc(eye, dir.normalized, sightHits, dir.magnitude, ~0, QueryTriggerInteraction.Ignore);
+            return Clear(eye, target, x.transform, transform);
+        }
+
+        /// <summary>
+        /// Nothing solid between <paramref name="from"/> and <paramref name="to"/> but colliders of
+        /// <paramref name="a"/>, <paramref name="b"/>, hooligans and loose items.
+        /// </summary>
+        static bool Clear(Vector3 from, Vector3 to, Transform a, Transform b)
+        {
+            Vector3 dir = to - from;
+            int n = Physics.RaycastNonAlloc(from, dir.normalized, sightHits, dir.magnitude, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
             {
                 var c = sightHits[i].collider;
-                if (c.transform.IsChildOf(transform) || c.transform.IsChildOf(x.transform)) continue;
+                if (c.transform.IsChildOf(a) || c.transform.IsChildOf(b)) continue;
                 if (c.GetComponentInParent<Hooligan>() != null) continue; // a hooligan does not hide anyone
                 if (c.attachedRigidbody != null && !c.attachedRigidbody.isKinematic) continue; // loose items
                 return false;
@@ -393,7 +362,7 @@ namespace GoldenMile.Npc
                 foreach (var m in g.Members)
                 {
                     // A member off the NavMesh (stuck) or hopelessly far behind is not waited for.
-                    if (m == null || m == this || m.IsDown || !m.agent.enabled || !m.agent.isOnNavMesh) continue;
+                    if (m == null || m == this || m.IsFleeing || !m.agent.enabled || !m.agent.isOnNavMesh) continue;
                     float lag = Flat(m.transform.position - transform.position).magnitude - (g.LiveIndex(m) + 1) / 2 * spacing;
                     if (lag < 25f) straggle = Mathf.Max(straggle, lag);
                 }
@@ -527,7 +496,7 @@ namespace GoldenMile.Npc
 
         public void ServerHit(in Hit hit)
         {
-            if (!IsServer || down.Value || Gang == null) return;
+            if (!IsServer || fleeing.Value || Gang == null) return;
 
             // Whoever hits a hooligan has the whole gang on them, whatever the odds.
             var attacker = Intoxicated.OfClient(hit.attacker);
@@ -538,7 +507,7 @@ namespace GoldenMile.Npc
             // With a little slack: 0.9 - 9 × 0.1 is not quite 0 in floats, and nine stick blows must do.
             if (health <= 0.001f)
             {
-                KnockOut(hit.impulse);
+                StartFleeing(attacker);
                 return;
             }
 
@@ -552,188 +521,167 @@ namespace GoldenMile.Npc
             nextRepath = 0f;
         }
 
-        // ---------------------------------------------------------------- knocked out
+        // ---------------------------------------------------------------- running away in tears
 
-        /// <summary>Server: falls as a ragdoll, thrown along the blow (<paramref name="blow"/>, any length).</summary>
-        void KnockOut(Vector3 blow)
+        /// <summary>Server: beaten. Leaves the gang, covers his face and runs from the players.</summary>
+        void StartFleeing(IIntoxicated beatenBy)
         {
-            swinging = false;
-            gettingUp = false;
-            downUntil = Time.time + downTime;
-            if (agent.enabled) agent.ResetPath();
-            agent.enabled = false;
-            animator.SetBool(SwingingId, false);
-            animator.SetBool(AlertedId, false);
-            animator.SetBool(DownId, true);
-            animator.SetFloat(SpeedId, 0f);
-
-            blow.y = 0f;
-            Vector3 dir = blow.sqrMagnitude > 1e-4f ? blow.normalized : -transform.forward;
-            ragdoll.SetSimulated(true);
-            ragdoll.IgnoreCollisions(bodyColliders, true);
-            ragdoll.Launch(dir * fallPush + Vector3.up * fallLift);
-            sendTimer = 0f;
-            movingUntil = Time.time + fallSettleTime;
-
-            down.Value = true;
-            if (Gang.AllDown) Gang.ClearTarget();
-        }
-
-        void TickDown()
-        {
-            if (Gang.AllDown && !ReferenceEquals(Gang.Target, null)) Gang.ClearTarget();
-
-            if (!gettingUp)
-            {
-                if (Time.time < downUntil) return;
-                StartGetUp();
-                return;
-            }
-            if (Time.time < getUpAt) return;
-
-            // On his feet: back on the NavMesh (anywhere, then to the sidewalk), full health, back to the gang.
-            if (!NavMesh.SamplePosition(transform.position, out var hit, 5f, NavMesh.AllAreas)) return;
-            if (rootMotion != null) rootMotion.Active = false;
-            animator.cullingMode = cullingMode;
-            animator.SetBool(DownId, false);
-            agent.areaMask = NavMesh.AllAreas;
-            agent.enabled = true;
-            agent.Warp(hit.position);
-            offSidewalk = true;
-            health = maxHealth;
-            gettingUp = false;
-            chasing = null;
             swinging = false;
             staggerUntil = 0f;
-            down.Value = false; // colliders back on, stick shown (ApplyDown)
-            EnterMode(Mode.Patrol, 0f);
-        }
+            chasing = null;
+            animator.SetBool(SwingingId, false);
+            animator.SetBool(AlertedId, false);
+            animator.SetBool(CryingId, true);
 
-        // ---------------------------------------------------------------- the ragdoll
+            // The rest of the gang carries on without him; with nobody left standing, the fight is over.
+            Gang.Members.Remove(this);
+            if (Gang.Leader == null) Gang.ClearTarget();
 
-        /// <summary>
-        /// Server: gets up from the ragdoll pose as PlayerKnockdown does. The root moves so that the first
-        /// frame of the get-up clip (on the back or on the belly, as he lies) puts the animated hips and head
-        /// where the lying body's are, then the clip is blended in from the ragdoll pose.
-        /// </summary>
-        void StartGetUp()
-        {
-            bool faceUp = ragdoll.FaceUp;
-            int state = faceUp ? GetUpBackId : GetUpFrontId;
-            ragdoll.IgnoreCollisions(bodyColliders, false);
-            ragdoll.CaptureSnapshot();
-            Vector3 bodyHips = ragdoll.Hips.position;
-            Vector3 bodyDirection = ragdoll.HeadDirection;
-
-            // Pose the character in the first frame of the get-up (always animated: the bones must really move
-            // even if nobody sees him), see where its hips and head are relative to the root.
-            ragdoll.SetSimulated(false);
-            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-            animator.enabled = true;
-            animator.SetFloat(SpeedId, 0f);
-            animator.Play(state, 0, 0f);
-            animator.Update(0f);
-            Vector3 animHips = ragdoll.Hips.position;
-            Vector3 animDirection = ragdoll.HeadDirection;
-
-            Quaternion turn = Quaternion.AngleAxis(Vector3.SignedAngle(animDirection, bodyDirection, Vector3.up), Vector3.up);
-            Quaternion rotation = turn * transform.rotation;
-            Vector3 offset = bodyHips - (transform.position + turn * (animHips - transform.position));
-            Vector3 position = transform.position + new Vector3(offset.x, 0f, offset.z);
-            position.y = GroundHeight(position, transform.position.y);
-
-            networkTransform.Teleport(position, rotation, transform.localScale);
-            transform.SetPositionAndRotation(position, rotation);
-
-            ragdoll.BlendToAnimation(getUpBlend);
-            // The clip walks the body off its start (it rolls and stands a step away): move the root with
-            // it, so he ends standing on the root instead of sliding back to it in the next transition.
-            if (rootMotion != null) rootMotion.Active = true;
-            gettingUp = true;
-            getUpAt = Time.time + (faceUp ? getUpBackDuration : getUpFrontDuration);
-            GetUpRpc(faceUp);
-        }
-
-        [Rpc(SendTo.NotServer)]
-        void GetUpRpc(bool faceUp)
-        {
-            if (!clientPosed) ragdoll.StartPosed(); // missed the fall (joined late): blend from whatever shows
-            clientPosed = false;
-            ragdoll.CaptureSnapshot();
-            ragdoll.BlendToAnimation(getUpBlend);
-            animator.SetFloat(SpeedId, 0f);
-            animator.Play(faceUp ? GetUpBackId : GetUpFrontId, 0, 0f);
-        }
-
-        [Rpc(SendTo.NotServer, Delivery = RpcDelivery.Unreliable)]
-        void PoseRpc(RagdollPose pose)
-        {
-            if (!clientPosed || pose.Rotations == null) return;
-            remoteHips = pose.Hips;
-            remoteRotations = pose.Rotations;
-            if (!hasRemotePose)
+            if (agent.enabled)
             {
-                hasRemotePose = true;
-                ragdoll.ApplyPose(remoteHips, remoteRotations, 1f); // the first pose snaps
+                agent.ResetPath();
+                agent.areaMask = NavMesh.AllAreas;
+                agent.speed = fleeSpeed;
             }
+            fleeSince = Time.time;
+            nextFleeCheck = 0f;
+            nextRepath = 0f;
+            hiddenSince = -1f;
+            hasFleeGoal = false;
+            fleeing.Value = true;
+            if (beatenBy != null) Notice(beatenBy, NoticeKind.Cried);
         }
 
-        void LateUpdate()
+        void TickFlee()
         {
-            if (!IsSpawned || !down.Value) return;
-            if (IsServer)
+            if (agent.enabled && agent.isOnNavMesh)
             {
-                if (gettingUp || !ragdoll.Simulated) return;
-                KeepRootUnderHips();
-                bool moving = ragdoll.HipsVelocity.magnitude > movingSpeed || Time.time < movingUntil;
-                sendTimer -= Time.deltaTime;
-                if (sendTimer <= 0f)
+                bool arrived = !agent.pathPending && (!agent.hasPath || agent.remainingDistance <= agent.stoppingDistance + 1f);
+                if (Time.time >= nextRepath || arrived)
                 {
-                    sendTimer = moving ? 1f / poseSendRate : 1f;
-                    ragdoll.ReadPose(sendBuffer);
-                    PoseRpc(new RagdollPose { Hips = ragdoll.Hips.position, Rotations = sendBuffer });
+                    nextRepath = Time.time + 1.5f;
+                    CollectPlayers();
+                    if (TryFleePoint(out Vector3 point)) agent.SetDestination(point);
                 }
-                else if (moving && sendTimer > 1f / poseSendRate) sendTimer = 1f / poseSendRate; // it started moving again
+                SetSpeed(agent.velocity.magnitude);
             }
-            else if (clientPosed && hasRemotePose)
-            {
-                ragdoll.ApplyPose(remoteHips, remoteRotations, 1f - Mathf.Exp(-25f * Time.deltaTime));
-            }
+
+            if (Time.time < nextFleeCheck) return;
+            nextFleeCheck = Time.time + 0.25f;
+            CollectPlayers();
+            float nearest = NearestPlayer(transform.position);
+
+            bool seen = SeenByAnyPlayer();
+            if (seen) hiddenSince = -1f;
+            else if (hiddenSince < 0f) hiddenSince = Time.time;
+            bool hiddenLongEnough = hiddenSince >= 0f && Time.time - hiddenSince >= vanishHiddenTime;
+
+            if (nearest >= vanishAnywayDistance
+                || (hiddenLongEnough && (nearest >= vanishDistance || Time.time - fleeSince >= vanishAnywayTime)))
+                NetworkObject.Despawn();
+        }
+
+        void CollectPlayers()
+        {
+            playerPositions.Clear();
+            foreach (var x in Intoxicated.All)
+                if (!Intoxicated.IsGone(x)) playerPositions.Add(x.transform.position);
         }
 
         /// <summary>
-        /// The root (NetworkTransform, map dot, the director's distances) follows the hips across the ground;
-        /// the hips are put back where physics had them, so the body does not move.
+        /// Where to run: of a fan of directions round "away from the players" (the nearer ones count more),
+        /// about <see cref="fleeStride"/> ahead, the place he can actually get to (the end of the NavMesh path,
+        /// which stops short on an island or in a dead end) that is furthest from the nearest player. The current
+        /// goal is kept unless a new one is clearly better, so he does not dither between two.
         /// </summary>
-        void KeepRootUnderHips()
+        bool TryFleePoint(out Vector3 point)
         {
-            Transform hips = ragdoll.Hips;
-            Vector3 hp = hips.position;
-            Quaternion hr = hips.rotation;
-            transform.position = new Vector3(hp.x, GroundHeight(hp, hp.y - 0.2f), hp.z);
-            hips.SetPositionAndRotation(hp, hr);
-        }
-
-        /// <summary>Height of the ground under a point, ignoring his own colliders.</summary>
-        float GroundHeight(Vector3 point, float fallback)
-        {
-            int n = Physics.RaycastNonAlloc(point + Vector3.up * 1.5f, Vector3.down, groundHits, 5f, ~0, QueryTriggerInteraction.Ignore);
-            float best = float.NegativeInfinity, bestDistance = float.PositiveInfinity;
-            for (int i = 0; i < n; i++)
+            Vector3 here = transform.position;
+            Vector3 away = Vector3.zero;
+            foreach (Vector3 p in playerPositions)
             {
-                if (groundHits[i].collider.transform.IsChildOf(transform)) continue;
-                if (groundHits[i].distance < bestDistance)
+                Vector3 d = Flat(here - p);
+                float m = Mathf.Max(d.magnitude, 1f);
+                away += d / (m * m);
+            }
+            if (away.sqrMagnitude < 1e-6f) away = Flat(transform.forward);
+            away.Normalize();
+
+            point = default;
+            float best = float.NegativeInfinity;
+            var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = NavMesh.AllAreas };
+            foreach (float angle in FleeAngles)
+            {
+                Vector3 dir = Quaternion.Euler(0f, angle, 0f) * away;
+                if (!NavMesh.SamplePosition(here + dir * fleeStride, out var hit, 6f, filter)) continue;
+                if (!NavMesh.CalculatePath(here, hit.position, filter, fleePath) || fleePath.status == NavMeshPathStatus.PathInvalid) continue;
+                int n = fleePath.GetCornersNonAlloc(fleeCorners);
+                if (n == 0) continue;
+                Vector3 end = fleeCorners[n - 1];
+                // Straight away is best; a turn only wins if it ends clearly further from them.
+                float score = NearestPlayer(end) - Mathf.Abs(angle) * 0.05f;
+                if (score > best)
                 {
-                    bestDistance = groundHits[i].distance;
-                    best = groundHits[i].point.y;
+                    best = score;
+                    point = end;
                 }
             }
-            return float.IsNegativeInfinity(best) ? fallback : best;
+            if (best == float.NegativeInfinity) return false;
+
+            // Keep running for the current goal unless this one is clearly better (or he is there).
+            if (hasFleeGoal && Flat(fleeGoal - here).magnitude > 1.5f && best < NearestPlayer(fleeGoal) + 3f)
+            {
+                point = fleeGoal;
+                return true;
+            }
+            hasFleeGoal = true;
+            fleeGoal = point;
+            return true;
+        }
+
+        static readonly float[] FleeAngles = { 0f, 30f, -30f, 60f, -60f, 100f, -100f, 150f, -150f };
+
+        float NearestPlayer(Vector3 point)
+        {
+            float nearest = float.MaxValue;
+            foreach (Vector3 p in playerPositions) nearest = Mathf.Min(nearest, Flat(point - p).magnitude);
+            return nearest;
+        }
+
+        /// <summary>
+        /// Whether any player sees him: he is within <see cref="viewAngle"/> of where they face and there is a
+        /// clear line from their eyes to his chest or head.
+        /// </summary>
+        bool SeenByAnyPlayer()
+        {
+            foreach (var x in Intoxicated.All)
+            {
+                if (Intoxicated.IsGone(x)) continue;
+                Vector3 to = Flat(transform.position - x.transform.position);
+                if (to.sqrMagnitude > 1f && Vector3.Angle(Flat(x.transform.forward), to) > viewAngle) continue;
+                Vector3 eye = x.transform.position + Vector3.up * PlayerEyeHeight;
+                foreach (float h in BodyHeights)
+                    if (Clear(eye, transform.position + Vector3.up * h, x.transform, transform)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Every peer: sobs now and then while he runs.</summary>
+        void Sob()
+        {
+            if (sob == null || Time.time < nextSob) return;
+            if (nextSob <= 0f)
+            {
+                nextSob = Time.time + Random.Range(0f, 0.4f); // the first one almost at once
+                return;
+            }
+            nextSob = Time.time + Random.Range(sobInterval.x, sobInterval.y);
+            sob.Play();
         }
 
         // ---------------------------------------------------------------- messages to the target
 
-        enum NoticeKind : byte { Whistled, Provoked, Satisfied, Escaped }
+        enum NoticeKind : byte { Whistled, Provoked, Satisfied, Escaped, Cried }
 
         void Notice(IIntoxicated who, NoticeKind kind)
         {
@@ -749,6 +697,7 @@ namespace GoldenMile.Npc
                 NoticeKind.Whistled => "Hooligans whistled at you! Run or fight!",
                 NoticeKind.Provoked => "You hit a hooligan. The whole gang is after you!",
                 NoticeKind.Satisfied => "The hooligans had their fun and walk away",
+                NoticeKind.Cried => "The hooligan runs away crying!",
                 _ => "You got away from the hooligans",
             });
         }
