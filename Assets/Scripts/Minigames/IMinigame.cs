@@ -15,4 +15,16 @@ namespace GoldenMile.Minigames
         /// <summary>The player pressed Hit. Returns true if the press scored.</summary>
         bool Press();
     }
+
+    /// <summary>
+    /// A minigame with a crosshair the player also steers (mouse / right stick). Positions are
+    /// fractions of the widget radius, y down.
+    /// </summary>
+    public interface IAimedMinigame : IMinigame
+    {
+        float AimX { get; }
+        float AimY { get; }
+        /// <summary>The player's steering this frame, in radius units.</summary>
+        void Steer(float dx, float dy);
+    }
 }

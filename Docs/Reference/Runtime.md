@@ -23,6 +23,7 @@ Details: [Docs/Architecture.md](../Architecture.md) (Player), [Docs/Systems/Game
 | [PlayerNetwork](../../Assets/Scripts/Player/PlayerNetwork.cs) | NetworkBehaviour | owner | Thin network layer: enables owner-only components, announces `PlayerNetwork.Local` |
 | [ThirdPersonPlayer](../../Assets/Scripts/Player/ThirdPersonPlayer.cs) | MonoBehaviour | owner | Movement (walk, sprint, jump with coyote time) and Animator parameters from input; enabled only on the owner; `SpeedMultiplier`, `SidewaysDrift`, `MovementLocked`, `ResetVelocity` (after a teleport) |
 | [PlayerCamera](../../Assets/Scripts/Player/PlayerCamera.cs) | MonoBehaviour | owner | Scene camera: first person by default, B orbit view, orbits the ragdoll when down (look still works); adds [DistantLights](../../Assets/Scripts/Town/DistantLights.cs) |
+| [InputCapture](../../Assets/Scripts/Player/InputCapture.cs) | static class | local | Flags an overlay (MinigameHud) sets to take Attack/Jump (`Buttons`) and camera look (`Look`) from the player while open |
 | [LocalPlayerCamera](../../Assets/Scripts/Player/LocalPlayerCamera.cs) | MonoBehaviour | owner | Points the scene's [PlayerCamera](../../Assets/Scripts/Player/PlayerCamera.cs) at this client's own player when it spawns |
 | [PlayerVitals](../../Assets/Scripts/Player/PlayerVitals.cs) | NetworkBehaviour | server | Health, intoxication, bladder (server-write NetworkVariables); implements [IIntoxicated](../../Assets/Scripts/Gameplay/IIntoxicated.cs); `Damage`, `Drink`, `Relieve(amount)` |
 | [PlayerWallet](../../Assets/Scripts/Player/PlayerWallet.cs) | NetworkBehaviour | server | Money in whole dollars (server-write); implements [IWallet](../../Assets/Scripts/Gameplay/IWallet.cs) |
@@ -196,16 +197,18 @@ Details: [Docs/Architecture.md](../Architecture.md) (UI).
 | [PlayerHud](../../Assets/Scripts/UI/PlayerHud.cs) | MonoBehaviour | every client | Temporary IMGUI HUD: vitals bars, inventory slots, money, E prompt, darts view, messages |
 | [ScreenTransitionOverlay](../../Assets/Scripts/UI/ScreenTransitionOverlay.cs) | MonoBehaviour | local player | Fullscreen CRT switch off/on while the local player is arrested or released (from `PlayerLaw.LocalScreenTransition`; added by PlayerHud) |
 | [TownMap](../../Assets/Scripts/UI/TownMap.cs) | MonoBehaviour | every client | Temporary IMGUI map (M), drawn from `TownLayout.Current` with bar/hospital/prison icons and player arrows |
-| [MinigameHud](../../Assets/Scripts/UI/MinigameHud.cs) | MonoBehaviour | local | Temporary IMGUI host of the minigames on the left (K cycles games and closed, F hits); creates itself; swims and doubles with [DrunkVision](../../Assets/Scripts/Player/DrunkVision.cs); event `Finished(bool)` |
+| [MinigameHud](../../Assets/Scripts/UI/MinigameHud.cs) | MonoBehaviour | local | Temporary IMGUI host of the minigames on the left (K cycles games and closed, left mouse / gamepad south hits, mouse / right stick aims); takes Attack, Jump and look through InputCapture while open; creates itself; swims and doubles with [DrunkVision](../../Assets/Scripts/Player/DrunkVision.cs); event `Finished(bool)` |
 | [MinigameView](../../Assets/Scripts/UI/MinigameView.cs) | abstract class | local | Draws one minigame in MinigameHud's widget; shared ring-texture baking helpers and colours |
 | [TimingRingsView](../../Assets/Scripts/UI/TimingRingsView.cs) | plain class | local | MinigameView of TimingRings: ring(s), green zones, running arrow |
+| [NoseTapView](../../Assets/Scripts/UI/NoseTapView.cs) | plain class | local | MinigameView of NoseTap: baked nose ringed in green, crosshair, time left round the rim; hides the centre key |
 | [DredgeRingView](../../Assets/Scripts/UI/DredgeRingView.cs) | plain class | local | MinigameView of DredgeRing: turning two-lane green ring with dark holes as obstacles, grab marker on its lane, progress bar and knocks left |
 
 ### Minigames — GoldenMile.Minigames
 
 | File | Kind | Authority | Role |
 |---|---|---|---|
-| [IMinigame](../../Assets/Scripts/Minigames/IMinigame.cs) | interface | local | One-button minigame rules: State (`MinigameOutcome`), Version, Tick, Press |
+| [IMinigame](../../Assets/Scripts/Minigames/IMinigame.cs) | interface | local | One-button minigame rules: State (`MinigameOutcome`), Version, Tick, Press; `IAimedMinigame` adds a steered crosshair (AimX/AimY, Steer) |
+| [NoseTap](../../Assets/Scripts/Minigames/NoseTap.cs) | plain class | local | Rules of touch-your-nose: drifting crosshair steered by the player, one tap on the nose wins, 8 s limit; intoxication strengthens the drift, delays and surges the steering |
 | [TimingRings](../../Assets/Scripts/Minigames/TimingRings.cs) | plain class | local | Rules of the timing-rings minigame: 1 ring x 4 seeded green zones, arrow speed per ring, 3 laps per ring, a wrong press loses |
 | [DredgeRing](../../Assets/Scripts/Minigames/DredgeRing.cs) | plain class | local | Rules of the dredge minigame (after Dredge): two-lane ring with seeded obstacles, Hit switches lane, 12 s progress, 3 knocks lose; always passable (one lane always open, ≥ 35° clear between obstacles, first 0.5 s clear); spins up from rest over 1 s |
 

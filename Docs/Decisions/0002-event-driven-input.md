@@ -11,7 +11,7 @@ not rebindable, keyboard-only, and every new cheat or hotkey added more polling 
   (the project-wide actions): `Player` (movement, Interact, Jump...), `Camera` (ToggleView,
   ReleaseCursor, LockCursor; its own map because [ThirdPersonPlayer](../../Assets/Scripts/Player/ThirdPersonPlayer.cs) disables `Player` while the
   body can't move), `Cheats` (ToggleDrunkVision G, InstantDrink T, TimeScale wheel,
-  TimeScaleReset wheel click), `UI`.
+  TimeScaleReset wheel click), `Hud`, `Minigame` (NextMinigame, Hit, Aim), `UI`.
 - Code reacts to presses through callbacks: subscribe to `performed` (or `started`, e.g. for an
   action with a Hold interaction where a tap must count) in `OnEnable`/ `OnNetworkSpawn` (owner
   only), unsubscribe in `OnDisable`/ `OnNetworkDespawn`. If the press has to be handled inside the

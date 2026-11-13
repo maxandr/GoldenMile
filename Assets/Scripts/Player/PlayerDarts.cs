@@ -184,7 +184,7 @@ namespace GoldenMile.Player
 
         void OnAttackStarted(InputAction.CallbackContext _)
         {
-            if (!CanThrow || Cursor.lockState != CursorLockMode.Locked) return;
+            if (InputCapture.Buttons || !CanThrow || Cursor.lockState != CursorLockMode.Locked) return;
             Charging = true;
             chargeTime = 0f;
         }

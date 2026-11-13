@@ -108,7 +108,7 @@ namespace GoldenMile.Player
             jumpPressed = jumpedSinceGrounded = false;
         }
 
-        void OnJump(InputAction.CallbackContext _) => jumpPressed = true;
+        void OnJump(InputAction.CallbackContext _) { if (!InputCapture.Buttons) jumpPressed = true; }
 
         void Update()
         {

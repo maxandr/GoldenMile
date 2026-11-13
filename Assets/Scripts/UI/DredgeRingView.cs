@@ -28,7 +28,7 @@ namespace GoldenMile.UI
 
         public override IMinigame Game => game;
         public override string Title => "Dredge";
-        public override string Hint => "F: switch lane, dodge the holes";
+        public override string Hint => "{hit}: switch lane, dodge the holes";
 
         public override void Dispose()
         {

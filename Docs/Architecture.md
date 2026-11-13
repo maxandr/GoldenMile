@@ -188,6 +188,9 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
   polling; only continuous values (`Move`, `Look`, holding `Sprint`) are read every frame.
   `Look` and the camera buttons live in the `Camera` map, not `Player`, because [ThirdPersonPlayer](../Assets/Scripts/Player/ThirdPersonPlayer.cs)
   disables the `Player` map whenever the body is not controlled (knocked down, getting up, abducted).
+- An overlay that shares bindings with the player (the minigame hud: left mouse / gamepad south,
+  mouse look) takes them through [InputCapture](../Assets/Scripts/Player/InputCapture.cs); the
+  Attack, Jump and look handlers check its flags, so Player does not depend on UI.
 
 ## UI
 - [SessionMenu](../Assets/Scripts/UI/SessionMenu.cs): temporary IMGUI menu with one Play button (`IConnectionService.PlayAsync`: quick-join any open game, or host a new open one; no join code); reads state and calls `Connection.Service` only.

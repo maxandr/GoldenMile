@@ -354,7 +354,7 @@ namespace GoldenMile.Player
         void OnAttack(InputAction.CallbackContext _)
         {
             var item = Current;
-            if (item == null || IsUsing || Busy || Time.time < nextUseAt || Cursor.lockState != CursorLockMode.Locked) return;
+            if (InputCapture.Buttons || item == null || IsUsing || Busy || Time.time < nextUseAt || Cursor.lockState != CursorLockMode.Locked) return;
             using_ = item;
             useTimer = 0f;
             actionDone = false;

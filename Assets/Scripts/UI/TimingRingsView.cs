@@ -22,7 +22,7 @@ namespace GoldenMile.UI
 
         public override IMinigame Game => game;
         public override string Title => "Timing rings";
-        public override string Hint => "F when the arrow is on green";
+        public override string Hint => "{hit} when the arrow is on green";
 
         public override void Dispose()
         {

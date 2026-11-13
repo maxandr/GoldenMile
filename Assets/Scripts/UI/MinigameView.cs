@@ -25,8 +25,10 @@ namespace GoldenMile.UI
         public abstract IMinigame Game { get; }
         /// <summary>Short name shown under the widget.</summary>
         public abstract string Title { get; }
-        /// <summary>One line under the title saying what to do.</summary>
+        /// <summary>One line under the title saying what to do; the hud puts the Hit key in place of {hit}.</summary>
         public abstract string Hint { get; }
+        /// <summary>False hides the key / result label the hud draws over the widget centre while playing.</summary>
+        public virtual bool ShowsKey => true;
 
         /// <summary>Draws the game centred on (0, 0) with radius <paramref name="r"/>; GUI.color carries the copy's alpha.</summary>
         public abstract void Draw(float r);

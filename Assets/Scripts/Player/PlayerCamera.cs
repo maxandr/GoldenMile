@@ -167,7 +167,8 @@ namespace GoldenMile.Player
 
             Vector2 delta = look.ReadValue<Vector2>();
             bool fromMouse = look.activeControl != null && look.activeControl.device is Pointer;
-            if (fromMouse)
+            if (InputCapture.Look) delta = Vector2.zero;
+            else if (fromMouse)
             {
                 if (Cursor.lockState != CursorLockMode.Locked) delta = Vector2.zero;
                 delta *= mouseSensitivity;

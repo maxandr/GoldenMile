@@ -401,11 +401,17 @@ material, beam meshes and prefab, rebuilds the animator, player and townsfolk pr
 
 Not tied to anything yet. [MinigameHud](../../Assets/Scripts/UI/MinigameHud.cs) shows one round
 widget on the left of the screen. K (`Minigame/NextMinigame`) cycles timing rings → dredge →
-closed → timing rings, each time with a fresh seeded round; F or the gamepad right shoulder
-(`Minigame/Hit`) presses. Rules are plain classes implementing
+touch your nose → closed → timing rings, each time with a fresh seeded round; the left mouse
+button or the gamepad south button (`Minigame/Hit`) presses, and mouse motion or the right stick
+(`Minigame/Aim`) steers the crosshair of an aimed game
+([IAimedMinigame](../../Assets/Scripts/Minigames/IMinigame.cs)). Those buttons are also Attack and
+Jump, and the mouse also turns the camera, so while a widget is open the hud sets
+[InputCapture](../../Assets/Scripts/Player/InputCapture.cs): Attack (items, darts) and Jump are
+ignored, and during an aimed game the camera does not turn. Rules are plain classes implementing
 [IMinigame](../../Assets/Scripts/Minigames/IMinigame.cs); each has a
 [MinigameView](../../Assets/Scripts/UI/MinigameView.cs) that draws it, and a new game is one more
-entry in `MinigameHud.Games`. Under the widget are the game's name and a one-line hint (`MinigameView.Hint`); the centre shows F, then OK!/MISS for 1.5 s; the result is raised
+entry in `MinigameHud.Games`. Under the widget are the game's name and a one-line hint (`MinigameView.Hint`); the centre shows the Hit key of the last used device (`{hit}` in a hint is replaced by it too; a
+view can hide it with `ShowsKey`), then OK!/MISS for 1.5 s; the result is raised
 as `MinigameHud.Finished(bool)`. While drunk the widget swims, breathes and doubles exactly like
 the 3D view under it (IMGUI is drawn after the drunk screen pass, so it applies the inverse of
 the DrunkScreen shader mapping itself).
@@ -424,6 +430,16 @@ the DrunkScreen shader mapping itself).
   round the ring with a clear stretch on both lanes of at least 35° between any two (and the first
   0.5 s of a round are clear), so at every angle one lane is open and there is ≥ 0.27 s to switch even at top
   speed. A bot switching 12° before each obstacle won 5000 of 5000 seeds without a knock.
+- Touch your nose ([NoseTap](../../Assets/Scripts/Minigames/NoseTap.cs)), the sobriety test: a
+  nose ringed in green on the dark widget (no face); a crosshair starts at least half a radius away and
+  drifts on its own (a heading eased toward a new random one every 0.4–1 s) while the player
+  steers it. One Hit taps: inside the nose ring (0.13 of the radius) wins, anywhere else loses, and
+  so do 8 s without a tap (the rim shows the time left). The local player's intoxication at the
+  start of the round (`PlayerVitals.Intoxication`) sets how hard it is: drift 0.08 + 0.6·drunk
+  radius/s, steering delayed by a 0.03 + 0.3·drunk s time constant (corrections overshoot) and its
+  strength swinging ±50%·drunk. A bot that sees 0.15 s late, steers toward the nose and taps
+  0.2 s after its predicted position is well inside won 100% sober (≈1 s), 100% at 0.35 (≈2 s),
+  92% at 0.6, 42% at 0.85 and 24% fully drunk (500 seeds each).
 
 Ring counts, zones, obstacles, speeds and limits are constants in the rules classes.
 
