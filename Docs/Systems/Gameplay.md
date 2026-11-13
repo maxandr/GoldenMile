@@ -397,6 +397,36 @@ material, beam meshes and prefab, rebuilds the animator, player and townsfolk pr
 [UfoDirector](../../Assets/Scripts/Ufo/UfoDirector.cs) and, if missing, the GameEventDirector to the town scenes
 (TownSceneBuilder calls `AddDirector` too).
 
+## Minigames
+
+Not tied to anything yet. [MinigameHud](../../Assets/Scripts/UI/MinigameHud.cs) shows one round
+widget on the left of the screen. K (`Minigame/NextMinigame`) cycles timing rings → dredge →
+closed → timing rings, each time with a fresh seeded round; F or the gamepad right shoulder
+(`Minigame/Hit`) presses. Rules are plain classes implementing
+[IMinigame](../../Assets/Scripts/Minigames/IMinigame.cs); each has a
+[MinigameView](../../Assets/Scripts/UI/MinigameView.cs) that draws it, and a new game is one more
+entry in `MinigameHud.Games`. Under the widget are the game's name and a one-line hint (`MinigameView.Hint`); the centre shows F, then OK!/MISS for 1.5 s; the result is raised
+as `MinigameHud.Finished(bool)`. While drunk the widget swims, breathes and doubles exactly like
+the 3D view under it (IMGUI is drawn after the drunk screen pass, so it applies the inverse of
+the DrunkScreen shader mapping itself).
+
+- Timing rings ([TimingRings](../../Assets/Scripts/Minigames/TimingRings.cs)): a maroon ring with
+  four green zones, one in each quarter of the lap, placed from the seed; an arrow runs clockwise
+  round it at 90°/s (4 s a lap). Pressing over a zone lights it; all four win. A press outside a
+  zone, or three laps without hitting them all, loses.
+- Dredge ([DredgeRing](../../Assets/Scripts/Minigames/DredgeRing.cs)), after the dredging
+  minigame of Dredge: a ring of two green lanes (outer, inner) in a light frame, with 3–5 seeded
+  obstacles drawn as dark holes (split evenly between the lanes, so both always have some), turns
+  clockwise under a fixed grab marker at the top; the marker rides one lane and each press
+  switches it to the other. Progress fills over 12 s of dredging while the ring, starting from rest and spun up over the first second, speeds up from
+  85 to 130°/s; running into an obstacle costs 15% progress and blinks the marker for 0.8 s of
+  grace; full progress wins, a third knock loses. Always passable: obstacles follow one another
+  round the ring with a clear stretch on both lanes of at least 35° between any two (and the first
+  0.5 s of a round are clear), so at every angle one lane is open and there is ≥ 0.27 s to switch even at top
+  speed. A bot switching 12° before each obstacle won 5000 of 5000 seeds without a knock.
+
+Ring counts, zones, obstacles, speeds and limits are constants in the rules classes.
+
 ## Sounds
 
 Sound effects are WAV assets (16-bit mono, 44.1 kHz) in `Assets/Art/Audio/`, referenced by

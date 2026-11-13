@@ -40,7 +40,7 @@ Details: [Docs/Architecture.md](../Architecture.md) (Player), [Docs/Systems/Game
 | [PlayerWaterSplash](../../Assets/Scripts/Player/PlayerWaterSplash.cs) | MonoBehaviour | all clients | Local visual and sound only: when the transform crosses the island pond's water level downwards inside the basin, plays droplets, a foam ring (no start speed), drifting foam patches (procedural blob texture, 2.5–4.5 s) and the sound bank `waterSplash` (quiet, placeholder) at the surface point; ignores teleports (>3 m per frame) and has a 0.5 s cooldown; material `M_WaterSplash` wired by Build Player Prefab |
 | [PlayerBarTeleportCheat](../../Assets/Scripts/Player/PlayerBarTeleportCheat.cs) | MonoBehaviour | owner | Cheat (editor and development builds): F7 (`Cheats/TeleportToNextBar`) teleports the owner 1.6 m in front of the next bar in plan order after the nearest one, facing its door; not while knocked down |
 | [DrinkHandIK](../../Assets/Scripts/Player/DrinkHandIK.cs) | MonoBehaviour | every client | On the model: IK pass moving the left hand so the mug reaches the mouth |
-| [DrunkVision](../../Assets/Scripts/Player/DrunkVision.cs) | MonoBehaviour | every client | Local drunk view (blur, bloom, vignette, hue); creates itself on start; G cheat toggles |
+| [DrunkVision](../../Assets/Scripts/Player/DrunkVision.cs) | MonoBehaviour | every client | Local drunk view (blur, bloom, vignette, hue); creates itself on start; G cheat toggles; `WarpScreenPoint` lets screen-space UI swim and double with it |
 | [DrunkScreenPass](../../Assets/Scripts/Player/DrunkScreenPass.cs) | plain class | every client | URP `ScriptableRenderPass` for the swim/double-vision pass; enqueued by [DrunkVision](../../Assets/Scripts/Player/DrunkVision.cs) |
 | [PlayerDarts](../../Assets/Scripts/Player/PlayerDarts.cs) | NetworkBehaviour | server | Darts at the oche: owner aims/throws, server flies and scores; implements [IDartThrower](../../Assets/Scripts/Darts/IDartThrower.cs) |
 | [PlayerAbduction](../../Assets/Scripts/Player/PlayerAbduction.cs) | NetworkBehaviour | server | Server seizes/releases; owner floats the body in the beam; implements `IAbductable`, `IRescuer` |
@@ -196,6 +196,18 @@ Details: [Docs/Architecture.md](../Architecture.md) (UI).
 | [PlayerHud](../../Assets/Scripts/UI/PlayerHud.cs) | MonoBehaviour | every client | Temporary IMGUI HUD: vitals bars, inventory slots, money, E prompt, darts view, messages |
 | [ScreenTransitionOverlay](../../Assets/Scripts/UI/ScreenTransitionOverlay.cs) | MonoBehaviour | local player | Fullscreen CRT switch off/on while the local player is arrested or released (from `PlayerLaw.LocalScreenTransition`; added by PlayerHud) |
 | [TownMap](../../Assets/Scripts/UI/TownMap.cs) | MonoBehaviour | every client | Temporary IMGUI map (M), drawn from `TownLayout.Current` with bar/hospital/prison icons and player arrows |
+| [MinigameHud](../../Assets/Scripts/UI/MinigameHud.cs) | MonoBehaviour | local | Temporary IMGUI host of the minigames on the left (K cycles games and closed, F hits); creates itself; swims and doubles with [DrunkVision](../../Assets/Scripts/Player/DrunkVision.cs); event `Finished(bool)` |
+| [MinigameView](../../Assets/Scripts/UI/MinigameView.cs) | abstract class | local | Draws one minigame in MinigameHud's widget; shared ring-texture baking helpers and colours |
+| [TimingRingsView](../../Assets/Scripts/UI/TimingRingsView.cs) | plain class | local | MinigameView of TimingRings: ring(s), green zones, running arrow |
+| [DredgeRingView](../../Assets/Scripts/UI/DredgeRingView.cs) | plain class | local | MinigameView of DredgeRing: turning two-lane green ring with dark holes as obstacles, grab marker on its lane, progress bar and knocks left |
+
+### Minigames — GoldenMile.Minigames
+
+| File | Kind | Authority | Role |
+|---|---|---|---|
+| [IMinigame](../../Assets/Scripts/Minigames/IMinigame.cs) | interface | local | One-button minigame rules: State (`MinigameOutcome`), Version, Tick, Press |
+| [TimingRings](../../Assets/Scripts/Minigames/TimingRings.cs) | plain class | local | Rules of the timing-rings minigame: 1 ring x 4 seeded green zones, arrow speed per ring, 3 laps per ring, a wrong press loses |
+| [DredgeRing](../../Assets/Scripts/Minigames/DredgeRing.cs) | plain class | local | Rules of the dredge minigame (after Dredge): two-lane ring with seeded obstacles, Hit switches lane, 12 s progress, 3 knocks lose; always passable (one lane always open, ≥ 35° clear between obstacles, first 0.5 s clear); spins up from rest over 1 s |
 
 ### Events — GoldenMile.Events
 Details: ADR 0011, [Docs/Systems/Gameplay.md](../Systems/Gameplay.md).

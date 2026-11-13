@@ -183,7 +183,7 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
 
 ## Input
 - Event-driven only (ADR 0002): every key is an action in [Assets/InputSystem_Actions.inputactions](../Assets/InputSystem_Actions.inputactions)
-  (maps `Player`, `Camera`, `Cheats`, `UI`); scripts subscribe to `performed`/`started` and
+  (maps `Player`, `Camera`, `Hud`, `Cheats`, `Minigame`, `UI`); scripts subscribe to `performed`/`started` and
   unsubscribe on disable/despawn. No `Keyboard.current`/ `Mouse.current`/ `WasPressedThisFrame`
   polling; only continuous values (`Move`, `Look`, holding `Sprint`) are read every frame.
   `Look` and the camera buttons live in the `Camera` map, not `Player`, because [ThirdPersonPlayer](../Assets/Scripts/Player/ThirdPersonPlayer.cs)
@@ -199,6 +199,11 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
   (bottom left), the five inventory slots (bottom centre; the one in the hand framed) with a
   crosshair dot while an item is held, and the darts view; reads `PlayerNetwork.Local`'s
   components only.
+- [MinigameHud](../Assets/Scripts/UI/MinigameHud.cs): temporary IMGUI host of the one-button minigames
+  (rules are Unity-free [IMinigame](../Assets/Scripts/Minigames/IMinigame.cs) classes, each drawn by a
+  [MinigameView](../Assets/Scripts/UI/MinigameView.cs)); creates itself, local only, not tied to
+  gameplay yet (`MinigameHud.Finished` reports the result). Screen-space UI that should swim and double
+  like the drunk view maps its position through `DrunkVision.WarpScreenPoint` / `ScreenScale` / `DoubleAmount`.
 
 ## Town — [Assets/Scripts/Town/](../Assets/Scripts/Town/), `GoldenMile.Town` (ADR 0009)
 - Plan → kit → assembly, so locations can later be generated per game from a seed.

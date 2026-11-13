@@ -45,6 +45,58 @@ namespace GoldenMile.Player
         /// <summary>Current strength of the effect, 0..1 (shown as 0..100%).</summary>
         public float Strength => drunk;
 
+        /// <summary>The running instance (it creates itself on start); null before that.</summary>
+        public static DrunkVision Instance { get; private set; }
+
+        // What the screen pass shows this frame (all zero when sober), for screen-space UI that
+        // should swim and double like the 3D view: see WarpScreenPoint.
+        float shownWarp, shownDoubleAmount;
+        Vector2 shownDoubleOffset;
+
+        /// <summary>0 = one image, 1 = only the two double-vision copies (this frame).</summary>
+        public float DoubleAmount => shownDoubleAmount;
+
+        /// <summary>
+        /// Where a point of an undistorted screen (GUI pixels, y down) appears in the drunk view,
+        /// the inverse of the DrunkScreen shader's mapping. <paramref name="copy"/> is 0 for the
+        /// centre image, -1 / +1 for the two double-vision copies. UI drawn on top of the frame uses
+        /// it to swim, breathe and double exactly like the world under it.
+        /// </summary>
+        public Vector2 WarpScreenPoint(Vector2 guiPoint, int copy)
+        {
+            if (shownWarp <= 0f && shownDoubleAmount <= 0f) return guiPoint;
+            float w = Screen.width, h = Screen.height;
+            // GUI pixels to texture UV (y up), the shader's space.
+            var p = new Vector2(guiPoint.x / w, 1f - guiPoint.y / h);
+            // The copy shifted by -offset shows what is at p + offset, and the other way round.
+            p -= copy * shownDoubleOffset;
+
+            float t = swimTime;
+            float shift = Mathf.Max(Mathf.Abs(shownDoubleOffset.x), Mathf.Abs(shownDoubleOffset.y));
+            float zoom = (0.5f - shift) / (0.5f + shownWarp);
+            zoom *= 1f - 0.6f * shownWarp * (1f + Mathf.Sin(t * 0.9f));
+            var warped = new Vector2(0.5f, 0.5f) + (p - new Vector2(0.5f, 0.5f)) / zoom;
+
+            var sway = new Vector2(Mathf.Sin(t * 0.53f), Mathf.Sin(t * 0.71f + 1f)) * 0.6f;
+            // The wave depends on the output position; evaluating it at the warped point is close enough.
+            var wave = new Vector2(Mathf.Sin(warped.y * 5f + t * 1.3f), Mathf.Sin(warped.x * 4f + t * 1.1f)) * 0.4f;
+            var uv = warped - shownWarp * (sway + wave);
+            return new Vector2(uv.x * w, (1f - uv.y) * h);
+        }
+
+        /// <summary>The on-screen scale of UI under the drunk view's zoom (1 when sober).</summary>
+        public float ScreenScale
+        {
+            get
+            {
+                if (shownWarp <= 0f && shownDoubleAmount <= 0f) return 1f;
+                float shift = Mathf.Max(Mathf.Abs(shownDoubleOffset.x), Mathf.Abs(shownDoubleOffset.y));
+                float zoom = (0.5f - shift) / (0.5f + shownWarp);
+                zoom *= 1f - 0.6f * shownWarp * (1f + Mathf.Sin(swimTime * 0.9f));
+                return 1f / zoom;
+            }
+        }
+
         const float MaxWarp = 0.025f;          // UV the swimming image moves at full strength
         // Double vision: only when very drunk, from DoubleFrom to DoubleFull of the smoothed intoxication.
         const float DoubleFrom = 0.55f, DoubleFull = 0.9f;
@@ -86,6 +138,7 @@ namespace GoldenMile.Player
 
         void Awake()
         {
+            Instance = this;
             var shader = Resources.Load<Shader>("DrunkScreen");
             if (shader != null && shader.isSupported)
             {
@@ -126,6 +179,7 @@ namespace GoldenMile.Player
 
         void OnDestroy()
         {
+            if (Instance == this) Instance = null;
             if (profile != null) Destroy(profile);
             CoreUtils.Destroy(screenMaterial);
         }
@@ -138,7 +192,12 @@ namespace GoldenMile.Player
 
             volume.weight = drunk;
             volume.enabled = drunk > 0.001f;
-            if (!volume.enabled) return;
+            if (!volume.enabled)
+            {
+                shownWarp = shownDoubleAmount = 0f;
+                shownDoubleOffset = Vector2.zero;
+                return;
+            }
             swimTime += Time.deltaTime * Mathf.Lerp(0.7f, 1.5f, drunk);
             Animate(swimTime);
             AnimateScreen(swimTime);
@@ -158,6 +217,9 @@ namespace GoldenMile.Player
             float shift = DoubleMaxShift * doubleAmount * apart;
             var offset = new Vector2(shift, shift * 0.25f * Mathf.Sin(t * 0.57f));
             screenPass.Set(MaxWarp * drunk, t, offset, doubleAmount);
+            shownWarp = MaxWarp * drunk;
+            shownDoubleOffset = offset;
+            shownDoubleAmount = doubleAmount;
         }
 
         bool FindVitals()

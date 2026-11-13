@@ -42,6 +42,7 @@ All of these are build output; do not edit by hand.
   - `Camera`: Look, ToggleView (B), ReleaseCursor, LockCursor (always on while [PlayerCamera](../../Assets/Scripts/Player/PlayerCamera.cs) is enabled; the `Player` map is off while the body can't move)
   - `Hud`: ToggleMap
   - `Cheats`: ToggleDrunkVision, InstantDrink, TimeScale, TimeScaleReset, DetachCamera, SummonUfo, SummonUfoForPlayer
+  - `Minigame`: NextMinigame (K), Hit (F, gamepad right shoulder) of [MinigameHud](../../Assets/Scripts/UI/MinigameHud.cs)
   - `UI`: Navigate, Submit, Cancel, Point, Click, RightClick, MiddleClick, ScrollWheel, TrackedDevicePosition, TrackedDeviceOrientation
 - [Assets/Resources/](../../Assets/Resources/): `DrunkScreen.shader` (loaded by name for the drunk screen pass) and `SoundBank.asset` (clips of all sound effects).
 - [Assets/Art/](../../Assets/Art/): `Characters/` (models per character, Mixamo `Animations/`, `XBot/` avatar source, controllers), `Town/` (Town.fbx, palette, materials, textures, generated meshes, WallKit, FootballTv and Water shaders, volume profile), `Darts/`, `Ufo/`, `Vehicles/`, `UI/` (icons), `Audio/` (sound effect WAVs), `Effects/` (`M_PeeStream`, `M_PeePuddle`, `M_PeeCensor`, `M_WaterSplash`; Build Player Prefab).

@@ -942,6 +942,65 @@
             ]
         },
         {
+            "name": "Minigame",
+            "id": "5d1e7a40-2b6c-4f3e-9a81-c4e0b7d2f613",
+            "actions": [
+                {
+                    "name": "NextMinigame",
+                    "type": "Button",
+                    "id": "8b3f2c71-6d4e-4a19-b5c2-1e9a7f0d4c38",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "Hit",
+                    "type": "Button",
+                    "id": "c6a94e25-3f1b-4d87-8e0a-7b2d5f9c1e46",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "id": "e2f8b1c4-9a37-4d60-b5e1-3c7a0f2d8b95",
+                    "path": "<Keyboard>/k",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Keyboard&Mouse",
+                    "action": "NextMinigame",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "4a7d0e93-b2c5-4f18-a6e9-8d1b3f5c7a20",
+                    "path": "<Keyboard>/f",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Keyboard&Mouse",
+                    "action": "Hit",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "9f1c6b28-e4a3-4d75-8c0b-2a6e9d3f1b57",
+                    "path": "<Gamepad>/rightShoulder",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Gamepad",
+                    "action": "Hit",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                }
+            ]
+        },
+        {
             "name": "UI",
             "id": "272f6d14-89ba-496f-b7ff-215263d3219f",
             "actions": [
