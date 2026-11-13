@@ -26,6 +26,8 @@ namespace GoldenMile.Player
             GetComponent<PlayerVitals>().ServerRestore(data.health, data.intoxication, data.bladder);
             GetComponent<PlayerWallet>().ServerSet(data.money);
             GetComponent<PlayerInventory>().ServerRestore(data.slots);
+            if (data.jailSecondsLeft > 0f && TryGetComponent(out PlayerLaw law))
+                law.ServerRestoreSentence(data.jailSecondsLeft, data.releasePosition, data.releaseYaw);
         }
 
         public override void OnNetworkPreDespawn()
@@ -43,7 +45,7 @@ namespace GoldenMile.Player
             if (kept || PlayerSpawner.Instance == null) return;
             kept = true;
             var vitals = GetComponent<PlayerVitals>();
-            PlayerSpawner.Instance.Keep(OwnerClientId, new PlayerReturnData
+            var data = new PlayerReturnData
             {
                 position = transform.position,
                 rotation = transform.rotation,
@@ -53,7 +55,10 @@ namespace GoldenMile.Player
                 money = GetComponent<PlayerWallet>().Money,
                 // Taken out: it goes with the player and does not fall where they stood.
                 slots = GetComponent<PlayerInventory>().ServerTakeAll(),
-            });
+            };
+            // A sentence (or an arrest on its way) goes with the player: position becomes the cell.
+            if (TryGetComponent(out PlayerLaw law)) law.ServerFillReturnData(data);
+            PlayerSpawner.Instance.Keep(OwnerClientId, data);
         }
     }
 }

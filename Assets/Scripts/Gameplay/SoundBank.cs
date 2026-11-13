@@ -25,6 +25,12 @@ namespace GoldenMile.Gameplay
         [Tooltip("A player falling into the island bar's pond (PlayerWaterSplash).")]
         public AudioClip waterSplash;
 
+        [Header("CRT switch-off (CrtEffect)")]
+        [Tooltip("A character vanishing like an old TV switching off.")]
+        public AudioClip crtSwitchOff;
+        [Tooltip("A character reappearing, the TV warming up.")]
+        public AudioClip crtSwitchOn;
+
         static SoundBank instance;
 
         /// <summary>The bank in Resources, loaded once; null (with an error) if the asset is missing.</summary>

@@ -29,7 +29,17 @@ namespace GoldenMile.Gameplay
             if (target != null) { target.ServerHit(hit); any = true; }
             var reaction = collider.GetComponentInParent<HitReaction>();
             if (reaction != null) { reaction.ServerReact(hit.point, hit.impulse, clientDelay); any = true; }
+            if (any && hit.attacker != NotAPlayer) Struck?.Invoke(hit, collider);
             return any;
         }
+
+        /// <summary><see cref="Hit.attacker"/> of a blow no player struck (patrol cane, hooligan stick).</summary>
+        public const ulong NotAPlayer = ulong.MaxValue;
+
+        /// <summary>
+        /// Server: a player's blow landed on something (the hit and the collider it landed on). The police watch it to
+        /// catch fighting players.
+        /// </summary>
+        public static event System.Action<Hit, Component> Struck;
     }
 }

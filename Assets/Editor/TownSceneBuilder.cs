@@ -246,6 +246,10 @@ namespace GoldenMile.EditorTools
             // Darts: a playable board on every bar's Dartboard (DartsBuilder).
             var dart = DartsBuilder.Build();
             foreach (var bar in town.bars) DartsBuilder.AddBoard(bar.transform, dart);
+            // Prisons: the Prison component, the bail window and the clerk on every prison building (PrisonBuilder).
+            var clerk = PrisonBuilder.BuildClerk();
+            foreach (var civic in town.civic)
+                if (PrisonBuilder.IsPrison(civic)) PrisonBuilder.AddPrison(civic, clerk);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             HashInSceneNetworkObjects(scene);

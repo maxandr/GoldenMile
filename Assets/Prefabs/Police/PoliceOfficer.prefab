@@ -53,16 +53,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2402689502
+  GlobalObjectIdHash: 0
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 1
+  m_InScenePlaced: 0
   ActiveSceneSynchronization: 0
-  SceneMigrationSynchronization: 0
+  SceneMigrationSynchronization: 1
   SpawnWithObservers: 1
   DontDestroyWithOwner: 0
   AutoObjectParentSync: 1
@@ -265,6 +265,21 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Npc.PolicePatrol
   ShowTopMostFoldoutHeaderGroup: 1
   wander: {fileID: 8288642231939180301}
+  sightRange: 22
+  sightAngle: 140
+  closeRange: 4
+  eyeHeight: 1.6
+  scanEvery: 0.25
+  peeingFine: 20
+  fightingFine: 30
+  sentenceSeconds: 120
+  immunitySeconds: 15
+  releaseImmunitySeconds: 10
+  runSpeedFactor: 2.2
+  reachDistance: 1.8
+  giveUpTime: 45
+  giveUpDistance: 40
+  retargetEvery: 0.3
 --- !u!114 &3742261477186129685
 MonoBehaviour:
   m_ObjectHideFlags: 0

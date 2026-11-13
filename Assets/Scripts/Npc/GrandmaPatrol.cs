@@ -197,33 +197,16 @@ namespace GoldenMile.Npc
                 if (Intoxicated.IsGone(x) || x.Intoxication < spotAt || x.IsDown) continue;
                 if (Squad.HasTarget && Squad.Target == x) continue;
                 if (Squad.HasTarget) break; // one drunk at a time
-                Vector3 to = x.transform.position - transform.position;
-                float d = Flat(to).magnitude;
-                if (d > sightRadius) continue;
-                if (d > 3f && Vector3.Angle(transform.forward, Flat(to)) > sightAngle * 0.5f) continue;
+                if (!Sight.InCone(transform.position, transform.forward, x.transform.position, sightRadius, sightAngle, 3f)) continue;
                 if (!CanSee(eye, x)) continue;
                 if (Squad.SetTarget(x, false)) Notice(x, NoticeKind.Spotted);
                 break;
             }
         }
 
-        static readonly RaycastHit[] sightHits = new RaycastHit[8];
-
-        bool CanSee(Vector3 eye, IIntoxicated x)
-        {
-            Vector3 target = x.transform.position + Vector3.up * 1.3f;
-            Vector3 dir = target - eye;
-            int n = Physics.RaycastNonAlloc(eye, dir.normalized, sightHits, dir.magnitude, ~0, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < n; i++)
-            {
-                var c = sightHits[i].collider;
-                if (c.transform.IsChildOf(transform) || c.transform.IsChildOf(x.transform)) continue;
-                if (c.GetComponentInParent<GrandmaPatrol>() != null) continue; // a granny does not hide anyone
-                if (c.attachedRigidbody != null && !c.attachedRigidbody.isKinematic) continue; // loose items
-                return false;
-            }
-            return true;
-        }
+        // A granny does not hide anyone.
+        bool CanSee(Vector3 eye, IIntoxicated x) =>
+            Sight.IsClear(transform, eye, x.transform, 1.3f, c => c.GetComponentInParent<GrandmaPatrol>() != null);
 
         // ---------------------------------------------------------------- modes
 

@@ -13,6 +13,10 @@ namespace GoldenMile.Networking
         public int money;
         /// <summary>The inventory's slots as it packs them.</summary>
         public int[] slots;
+        /// <summary>Seconds of the prison sentence left (0 = free), and where and how they walk out.</summary>
+        public float jailSecondsLeft;
+        public Vector3 releasePosition;
+        public float releaseYaw;
     }
 
     /// <summary>

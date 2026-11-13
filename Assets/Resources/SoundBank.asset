@@ -19,3 +19,5 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 59fe93f680ad85e4db99fe3e442cd4d3, type: 3}
   - {fileID: 8300000, guid: 37bc291497e028543ab1d294bade3f17, type: 3}
   waterSplash: {fileID: 8300000, guid: 047266fb9f30f9241a90f77b0367eba4, type: 3}
+  crtSwitchOff: {fileID: 8300000, guid: 5afa5f424bf870b4f8417eeba222f7d6, type: 3}
+  crtSwitchOn: {fileID: 8300000, guid: 463dade9bca938749b2a52cc017ba7f5, type: 3}

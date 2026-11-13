@@ -2010,6 +2010,16 @@
    "intensity": 0.45
   },
   {
+   "name": "LIGHT_IrishPub_fire",
+   "color": [
+    1.0,
+    0.5,
+    0.2
+   ],
+   "range": 6,
+   "intensity": 0.9
+  },
+  {
    "name": "LIGHT_Hospital_canopy",
    "color": [
     0.86,
@@ -2080,14 +2090,14 @@
    "intensity": 2.0
   },
   {
-   "name": "LIGHT_IrishPub_fire",
+   "name": "LIGHT_Prison_booth",
    "color": [
     1.0,
-    0.5,
-    0.2
+    0.92,
+    0.78
    ],
-   "range": 6,
-   "intensity": 0.9
+   "range": 7,
+   "intensity": 1.4
   }
  ]
 }

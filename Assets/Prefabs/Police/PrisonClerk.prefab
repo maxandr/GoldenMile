@@ -1,0 +1,108 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &7443183303707998550
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 310302770707815376}
+  m_Layer: 0
+  m_Name: PrisonClerk
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &310302770707815376
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7443183303707998550}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 414434376044378001}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &165195729250848890
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 310302770707815376}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: b6893b8a402993147b2383825558c201, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.0024077343
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: b6893b8a402993147b2383825558c201, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.119188964
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: b6893b8a402993147b2383825558c201, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0.016592406
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: b6893b8a402993147b2383825558c201, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: b6893b8a402993147b2383825558c201, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: b6893b8a402993147b2383825558c201, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: b6893b8a402993147b2383825558c201, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: b6893b8a402993147b2383825558c201, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: b6893b8a402993147b2383825558c201, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: b6893b8a402993147b2383825558c201, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: b6893b8a402993147b2383825558c201, type: 3}
+      propertyPath: m_Name
+      value: GrandmaModel
+      objectReference: {fileID: 0}
+    - target: {fileID: 3900604252419628919, guid: b6893b8a402993147b2383825558c201, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: b6893b8a402993147b2383825558c201, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: ef5010a8cb6e4ef4a9b419bd291445fc, type: 2}
+    - target: {fileID: 5866666021909216657, guid: b6893b8a402993147b2383825558c201, type: 3}
+      propertyPath: m_ApplyRootMotion
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: b6893b8a402993147b2383825558c201, type: 3}
+--- !u!4 &414434376044378001 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: b6893b8a402993147b2383825558c201, type: 3}
+  m_PrefabInstance: {fileID: 165195729250848890}
+  m_PrefabAsset: {fileID: 0}

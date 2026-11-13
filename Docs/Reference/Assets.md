@@ -22,7 +22,7 @@
 | [Drinks/](../../Assets/Prefabs/Drinks/) | `BeerMug.prefab` | Build Drink Prefabs |
 | [Darts/](../../Assets/Prefabs/Darts/) | `Dart.prefab` (local only) | Build Darts |
 | [Townsfolk/](../../Assets/Prefabs/Townsfolk/) | Four townsfolk (`{Elder,Grandma,Skater,Streetwise}`) + `PatrolGrandma` | Build NPC Prefabs; Build Patrol Grandma |
-| [Police/](../../Assets/Prefabs/Police/) | `{OfficerDonut,PoliceOfficer}` | Build Police Prefabs |
+| [Police/](../../Assets/Prefabs/Police/) | `{OfficerDonut,PoliceOfficer}`, `PrisonClerk` (decoration behind the bail window) | Build Police Prefabs; Build Prison Clerk |
 | [Hooligans/](../../Assets/Prefabs/Hooligans/) | `Hooligan_{Skater,Streetwise}` | Build Hooligan Prefabs |
 | [Patrons/](../../Assets/Prefabs/Patrons/) | `Patron_{Elder,Skater,Streetwise}` | Build Patron Prefabs |
 | [Vehicles/](../../Assets/Prefabs/Vehicles/) | `RoadTripCar.prefab` | Build Vehicle Prefabs |

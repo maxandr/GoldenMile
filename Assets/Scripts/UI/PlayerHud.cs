@@ -64,6 +64,7 @@ namespace GoldenMile.UI
             Bar(ref y, "Bladder", vitals.Bladder, BladderColor);
 
             if (wallet != null && wallet.IsSpawned) DrawMoney(scale);
+            DrawJail(scale);
 
             if (darts != null && darts.IsPlaying) DrawDarts(scale, height);
             else if (inventory != null && inventory.IsSpawned) DrawInventory(scale, height);
@@ -99,8 +100,32 @@ namespace GoldenMile.UI
         string message;
         float messageUntil;
 
-        void OnEnable() => GameMessages.Posted += OnMessage;
+        void OnEnable()
+        {
+            GameMessages.Posted += OnMessage;
+            // The fullscreen CRT transition has its own OnGUI so it can draw above everything.
+            if (!TryGetComponent<ScreenTransitionOverlay>(out _)) gameObject.AddComponent<ScreenTransitionOverlay>();
+        }
+
         void OnDisable() => GameMessages.Posted -= OnMessage;
+
+        /// <summary>While jailed: the time left at the top centre and how to get out early.</summary>
+        void DrawJail(float scale)
+        {
+            var law = Lawbreakers.OfClient(owner.OwnerClientId);
+            if (law == null || !law.IsJailed) return;
+            float width = Screen.width / scale;
+            prompt ??= new GUIStyle(label) { fontSize = 16, alignment = TextAnchor.MiddleCenter };
+            jailStyle ??= new GUIStyle(prompt) { fontSize = 22, fontStyle = FontStyle.Bold, normal = { textColor = JailColor } };
+            int secs = Mathf.CeilToInt(Mathf.Max(0f, law.JailSecondsLeft));
+            var r = new Rect(width / 2f - 230f, Margin, 460f, 64f);
+            Fill(r, BackColor);
+            GUI.Label(new Rect(r.x, r.y + 2f, r.width, 34f), $"IN JAIL  {secs / 60}:{secs % 60:00}", jailStyle);
+            GUI.Label(new Rect(r.x, r.y + 36f, r.width, 24f), "A friend can bail you out for $100 at any prison window", prompt);
+        }
+
+        GUIStyle jailStyle;
+        static readonly Color JailColor = new(1f, 0.55f, 0.35f);
 
         void OnMessage(string text)
         {

@@ -23,6 +23,8 @@ namespace GoldenMile.EditorTools
     ///         PlayerInteractor (E uses the bartender, a mug, ...),
     ///         PlayerInventory (5 item slots, keys 1-5; the item in the right hand is swung / thrown),
     ///         PlayerHits (blows from cues, balls and darts: damage, knockdown),
+    ///         PlayerLaw (ILawbreaker: police fines, arrest with the CRT vanish, prison sentence),
+    ///         PlayerMoneyCheat (+/- change the money by $10, editor / development builds),
     ///         PlayerPee (V: stream, puddle, crotch mosaic; materials in Assets/Art/Effects; PeeHandIK on the model)
     ///   child Mariner model with its Animator (CharacterSetup), the ragdoll bodies (RagdollBuilder),
     ///         HeldMug under the LeftHand bone (DrinkPrefabBuilder's beer mug, gripped by the fingers)
@@ -235,8 +237,14 @@ namespace GoldenMile.EditorTools
                 so.FindProperty("inventory").objectReferenceValue = inventory;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
-                root.AddComponent<PlayerWallet>();
+                var wallet = root.AddComponent<PlayerWallet>();
                 root.AddComponent<PlayerPersistence>();
+
+                // Cheat: +/- change the money by $10 (editor / development builds; the owner asks, the server pays).
+                var moneyCheat = root.AddComponent<PlayerMoneyCheat>();
+                so = new SerializedObject(moneyCheat);
+                so.FindProperty("wallet").objectReferenceValue = wallet;
+                so.ApplyModifiedPropertiesWithoutUndo();
 
                 var interactor = root.AddComponent<PlayerInteractor>();
                 so = new SerializedObject(interactor);
@@ -274,6 +282,18 @@ namespace GoldenMile.EditorTools
                 var peeIk = animator.gameObject.AddComponent<PeeHandIK>();
                 so = new SerializedObject(peeIk);
                 so.FindProperty("pee").objectReferenceValue = pee;
+                so.ApplyModifiedPropertiesWithoutUndo();
+
+                // The police: fines, arrests, prison sentence (ILawbreaker).
+                var law = root.AddComponent<PlayerLaw>();
+                so = new SerializedObject(law);
+                so.FindProperty("controller").objectReferenceValue = cc;
+                so.FindProperty("networkTransform").objectReferenceValue = nt;
+                so.FindProperty("movement").objectReferenceValue = move;
+                so.FindProperty("knockdown").objectReferenceValue = knockdown;
+                so.FindProperty("abduction").objectReferenceValue = abduction;
+                so.FindProperty("pee").objectReferenceValue = pee;
+                so.FindProperty("wallet").objectReferenceValue = wallet;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
                 System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(PrefabPath));

@@ -13,9 +13,12 @@ restyle_buildings.py (toon.py primitives: soft bevels, chunky frames, sills and 
   roof units;
 - `Prison`: a 5 m wall of concrete panels and piers with razor wire round a yard and a grey cell
   block with barred windows, two guard towers at the front corners with searchlights, a barred
-  gate and a COUNTY JAIL sign over it.
+  gate and a COUNTY JAIL sign over it, and a clerk booth against the inside of the front wall right
+  of the gate with a barred BAIL window through the wall (the bail desk), plus markers for the
+  window, the clerk's stool and four cells in the yard.
 Each building is one mesh (its lights are LIGHT_* empties under it, its markers plain empties:
-`Hospital_Entrance`, `Prison_Gate`, on the sidewalk in front of the door) plus a plain-box
+`Hospital_Entrance`, `Prison_Gate`, on the sidewalk in front of the door; `Prison_Window`,
+`Prison_Clerk`, `Prison_Cell_0..3`) plus a plain-box
 `<name>_Collider` child that TownKitBuilder uses as its collider. Adds their materials and lights
 to Assets/Art/Town/Town_palette.json and saves the .blend.
 Then export with export_town_fbx.py and run GoldenMile > Build Town Scene.
@@ -30,10 +33,18 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bmesh  # noqa: E402
+import mesh_cleanup  # noqa: E402
 import restyle_buildings as rb  # noqa: E402
 import toon  # noqa: E402
 
 BUILDING_LINE = 6.45
+# Prison bail window (module space, front wall y 0..0.6, yard behind it at +Y).
+WIN_X0, WIN_X1 = 6.0, 11.0       # wall stretch carrying the booth, between two piers
+WIN_CX = 8.5                     # window / booth / stool centre
+WIN_HALF = 0.65                  # half width of the opening
+SILL_Z, TOP_Z = 1.0, 2.0         # opening bottom and top
+STOOL_Y, SEAT_Z = 1.15, 0.8      # the clerk's seat surface: seated Grandma head top is 1.05 m above it, shoulders 0.5 m
+CELL_X, CELL_Y = (-11.0, -5.5, 0.0, 12.5), 4.0
 WIDTH = 35.5
 HALF = WIDTH / 2
 PALETTE = os.path.join(os.path.dirname(bpy.data.filepath), "..", "..", "Assets", "Art", "Town", "Town_palette.json")
@@ -58,6 +69,7 @@ NEW_LIGHTS = {
     "LIGHT_Prison_towerW": ((0.85, 0.92, 1.0), 14, 3.0),
     "LIGHT_Prison_towerE": ((0.85, 0.92, 1.0), 14, 3.0),
     "LIGHT_Prison_yard": ((0.85, 0.92, 1.0), 12, 2.0),
+    "LIGHT_Prison_booth": ((1.0, 0.92, 0.78), 7, 1.4),
 }
 
 
@@ -331,6 +343,61 @@ def wall_run(b, a, c, H, t, outward):
     b.col.append((min(q0.x, q1.x), max(q0.x, q1.x), min(q0.y, q1.y), max(q0.y, q1.y), 0.0, H + 0.4))
 
 
+def bail_booth(b, H, t):
+    """The front wall right of the gate with a bail window, and the closed clerk booth behind it:
+    a see-through barred opening, orange frame, hood and BAIL $100 sign on the street side, a desk and
+    a stool inside. The collider closes the opening and fills the booth (nobody gets in)."""
+    cx, w = WIN_CX, WIN_HALF
+    x0, x1 = WIN_X0 + 0.3, WIN_X1 - 0.3
+    # Wall panels round the opening.
+    b.box(x0, x1, 0, t, 0, SILL_Z, "M_Concrete", bevel=0.04)
+    b.box(x0, x1, 0, t, TOP_Z, H, "M_Concrete", bevel=0.04)
+    b.box(x0, cx - w, 0, t, SILL_Z, TOP_Z, "M_Concrete", bevel=0.04)
+    b.box(cx + w, x1, 0, t, SILL_Z, TOP_Z, "M_Concrete", bevel=0.04)
+    b.box(x0, x1, -0.09, 0.04, 0.0, 0.8, "M_ConcreteDark", bevel=0.04)
+    b.box(x0, x1, -0.04, 0.04, H - 0.9, H - 0.6, "M_PrisonStripe", bevel=0.03)
+    b.col.append((WIN_X0, WIN_X1, 0.0, t, 0.0, H + 0.4))  # also shuts the opening
+    # Chunky frame, counter shelf and hood.
+    for xa, xb in ((cx - w - 0.2, cx - w), (cx + w, cx + w + 0.2)):
+        b.box(xa, xb, -0.16, 0.04, SILL_Z - 0.04, TOP_Z + 0.2, "M_PrisonStripe", bevel=0.05, segs=2)
+    b.box(cx - w - 0.2, cx + w + 0.2, -0.16, 0.04, TOP_Z, TOP_Z + 0.2, "M_PrisonStripe", bevel=0.05, segs=2)
+    b.box(cx - w - 0.3, cx + w + 0.3, -0.5, t - 0.1, SILL_Z - 0.06, SILL_Z + 0.06, "M_WoodDark", bevel=0.03, segs=2)
+    prism_pts = [(0.04, TOP_Z + 0.6), (-0.9, TOP_Z + 0.36), (-0.9, TOP_Z + 0.24), (0.04, TOP_Z + 0.44)]
+    rb.prism(b.p, cx - w - 0.45, cx + w + 0.45, prism_pts, "M_ConcreteDark")
+    b.box(cx - w - 0.47, cx + w + 0.47, -0.95, -0.85, TOP_Z + 0.2, TOP_Z + 0.4, "M_PrisonStripe", bevel=0.03)
+    # Plain round bars over the whole opening (the clerk is seen through them); a low slot strip at counter level.
+    x = cx - w + 0.1
+    while x < cx + w:
+        b.p.cyl((x, 0.2, SILL_Z), (x, 0.2, TOP_Z), 0.03, "M_Metal", seg=6)
+        x += 0.2
+    b.box(cx - w, cx + w, 0.14, 0.26, SILL_Z, SILL_Z + 0.08, "M_Metal", bevel=0.02)
+    b.box(cx - 0.4, cx + 0.4, 0.1, 0.14, SILL_Z + 0.02, SILL_Z + 0.06, "M_WindowDim", bevel=0)
+    # Sign over the window.
+    b.box(cx - 1.75, cx + 1.75, -0.14, -0.02, TOP_Z + 0.75, TOP_Z + 1.5, "M_Metal", bevel=0.05)
+    b.text("BAIL $100", 0.5, cx, -0.14, TOP_Z + 0.9, "M_NeonWhite", depth=0.07)
+    # Booth: floor, walls, flat roof, warm bulb.
+    bx0, bx1, by1 = cx - 2.0, cx + 2.0, 3.2
+    b.box(bx0 + 0.2, bx1 - 0.2, t, by1 - 0.2, 0.17, 0.22, "M_WoodFloor", bevel=0)
+    for xa, xb in ((bx0, bx0 + 0.2), (bx1 - 0.2, bx1)):
+        b.box(xa, xb, t, by1, 0.17, 2.6, "M_PlasterBlue", bevel=0.04)
+    b.box(bx0, bx1, by1 - 0.2, by1, 0.17, 2.6, "M_PlasterBlue", bevel=0.04)
+    b.box(bx0 + 0.2, bx0 + 0.24, t, by1 - 0.2, 0.22, 2.6, "M_PlasterWhite", bevel=0)
+    b.box(bx1 - 0.24, bx1 - 0.2, t, by1 - 0.2, 0.22, 2.6, "M_PlasterWhite", bevel=0)
+    b.box(bx0 + 0.2, bx1 - 0.2, by1 - 0.24, by1 - 0.2, 0.22, 2.6, "M_PlasterWhite", bevel=0)
+    b.box(bx0 - 0.12, bx1 + 0.12, t - 0.1, by1 + 0.12, 2.6, 2.8, "M_ConcreteDark", bevel=0.05, segs=2)
+    b.box(bx0, bx1, by1 - 0.2, by1 + 0.02, 1.7, 1.85, "M_PrisonStripe", bevel=0.02)
+    b.box(cx - 0.25, cx + 0.25, 0.8, 1.1, 2.45, 2.6, "M_LampGlow", bevel=0.03)
+    # Side desk (clear of the window view), paper, stool.
+    b.box(cx + 0.55, cx + 1.7, t + 0.4, t + 1.4, 0.22, 0.82, "M_Wood", bevel=0.03)
+    b.box(cx + 0.5, cx + 1.75, t + 0.35, t + 1.45, 0.82, 0.88, "M_WoodDark", bevel=0.03)
+    b.box(cx + 0.8, cx + 1.2, t + 0.6, t + 0.95, 0.88, 0.9, "M_Paper", bevel=0)
+    seat = SEAT_Z
+    b.p.cyl((cx, STOOL_Y, seat - 0.08), (cx, STOOL_Y, seat), 0.25, "M_RedFabric", seg=12, bevel=0.03)
+    for dx, dy in ((-0.15, -0.15), (0.15, -0.15), (-0.15, 0.15), (0.15, 0.15)):
+        b.p.cyl((cx + dx, STOOL_Y + dy, 0.22), (cx + dx * 1.3, STOOL_Y + dy * 1.3, seat - 0.08), 0.025, "M_Metal", seg=5)
+    b.col.append((bx0, bx1, t, by1, 0.17, 2.8))
+
+
 def prison(folder, cx):
     b = Builder()
     D, H = 22.0, 5.0  # depth, wall height
@@ -339,7 +406,9 @@ def prison(folder, cx):
     yw = t / 2
     # Perimeter wall round the yard.
     wall_run(b, (-HALF + yw, yw, 0), (-gate - 0.5, yw, 0), H, t, (0, -1, 0))
-    wall_run(b, (gate + 0.5, yw, 0), (HALF - yw, yw, 0), H, t, (0, -1, 0))
+    wall_run(b, (gate + 0.5, yw, 0), (WIN_X0, yw, 0), H, t, (0, -1, 0))
+    wall_run(b, (WIN_X1, yw, 0), (HALF - yw, yw, 0), H, t, (0, -1, 0))
+    bail_booth(b, H, t)
     wall_run(b, (-HALF + yw, yw, 0), (-HALF + yw, D - yw, 0), H, t, (-1, 0, 0))
     wall_run(b, (HALF - yw, yw, 0), (HALF - yw, D - yw, 0), H, t, (1, 0, 0))
     wall_run(b, (-HALF + yw, D - yw, 0), (HALF - yw, D - yw, 0), H, t, (0, 1, 0))
@@ -376,7 +445,7 @@ def prison(folder, cx):
         b.box(-gate, gate, 0.2, 0.4, z - 0.1, z + 0.1, "M_Metal", bevel=0.03)
     b.col.append((-gate, gate, 0.2, 0.4, 0.0, H))
     # Yard floor and the cell block behind it.
-    b.box(-HALF + t, HALF - t, t, D - t, 0, 0.17, "M_ConcreteDark", bevel=0.02)
+    b.box(-HALF + t, HALF - t, t, D - t, 0, 0.17, "M_ConcreteDark", bevel=0.02, solid=True)  # walkable yard
     b.box(-13.5, 13.5, 7, D - 2.5, 0, 11, "M_Concrete", bevel=0.12, solid=True)
     cornice(b, -13.5, 13.5, 7.0, 11.0, "M_ConcreteDark", depth=0.4)
     b.box(-13.7, 13.7, 6.6, D - 2.3, 10.8, 11.5, "M_ConcreteDark", bevel=0.1, segs=2)
@@ -433,11 +502,17 @@ def prison(folder, cx):
     b.box(-0.32, 0.32, -0.7, -0.35, H + 1.7, H + 1.85, "M_LampGlow", bevel=0.03)
     off = Vector((cx, BUILDING_LINE, 0))
     ob = b.to_object("Prison", folder, off)
+    mesh_cleanup.clean(ob)
     empty("LIGHT_Prison_gate", ob, (0, -1.2, H + 1.2), off)
     empty("LIGHT_Prison_towerW", ob, (-(HALF - 1.4), -1.2, 9.2), off)
     empty("LIGHT_Prison_towerE", ob, (HALF - 1.4, -1.2, 9.2), off)
     empty("LIGHT_Prison_yard", ob, (0, 4.0, 7.5), off)
     empty("Prison_Gate", ob, (0, -1.6, 0.15), off)
+    empty("LIGHT_Prison_booth", ob, (WIN_CX, 0.95, 2.35), off)
+    empty("Prison_Window", ob, (WIN_CX, -1.2, 0.15), off)
+    empty("Prison_Clerk", ob, (WIN_CX, STOOL_Y, SEAT_Z), off)
+    for i, cell_x in enumerate(CELL_X):
+        empty(f"Prison_Cell_{i}", ob, (cell_x, CELL_Y, 0.2), off)
     return ob
 
 

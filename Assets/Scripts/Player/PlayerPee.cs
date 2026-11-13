@@ -95,6 +95,12 @@ namespace GoldenMile.Player
 
         public bool IsPeeing => peeing.Value;
 
+        /// <summary>Server: stops the stream now (the police take the player away).</summary>
+        public void ServerStop()
+        {
+            if (IsServer && IsSpawned) peeing.Value = false;
+        }
+
         void Awake()
         {
             if (animator != null && animator.isHuman)

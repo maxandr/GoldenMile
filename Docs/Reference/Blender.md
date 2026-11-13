@@ -21,7 +21,7 @@ File > Export breaks it); every downloaded/generated model goes through
 | [split_town_props](../../Art/Blender/split_town_props.py) | Splits the town into self-contained kit modules (lamps, trees, hydrant, lights) |
 | [restyle_town](../../Art/Blender/restyle_town.py) | Restyles town props to the GoldenMile look (swaps mesh data) |
 | [restyle_buildings](../../Art/Blender/restyle_buildings.py) | Rebuilds houses, end blocks and the bar in the GoldenMile look |
-| [add_civic_buildings](../../Art/Blender/add_civic_buildings.py) | Hospital and Prison modules |
+| [add_civic_buildings](../../Art/Blender/add_civic_buildings.py) | Hospital and Prison modules (prison: yard, clerk booth with the bail window, markers for gate, window, clerk and cells; runs mesh_cleanup on the Prison mesh) |
 | [irish_pub](../../Art/Blender/irish_pub.py) | The Irish pub's own furniture and dressing (`IrishPub_*`) |
 | [move_bar_table](../../Art/Blender/move_bar_table.py) | Moves the table in front of the bar door between the pool tables |
 | [add_football_tv](../../Art/Blender/add_football_tv.py) | Bar football TV and screen quad |

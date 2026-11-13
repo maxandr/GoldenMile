@@ -181,7 +181,7 @@ and not bar patrons. Prefabs `Assets/Prefabs/Police/{OfficerDonut,PoliceOfficer}
 [PoliceBuilder](../../Assets/Editor/PoliceBuilder.cs) (GoldenMile > Build Police Prefabs, also called by
 TownSceneBuilder and Refresh Town NPC Rosters).
 
-[PolicePatrol](../../Assets/Scripts/Npc/PolicePatrol.cs) (server) is a thin role marker on top of
+[PolicePatrol](../../Assets/Scripts/Npc/PolicePatrol.cs) (server) runs on top of
 [NpcWander](../../Assets/Scripts/Npc/NpcWander.cs) in free-wander mode: `Assign(beatCentre, beatRadius)` (before
 Spawn) gives the beat. The officer picks a random sidewalk spot in it, walks there (OfficerDonut 1.0 m/s,
 PoliceOfficer 1.3 m/s), pauses 1-4 s and repeats.
@@ -193,8 +193,41 @@ At most `maxOfficers` (3, also `players + 1`), first after 20-60 s, then 40-90 s
 leaving the life zone (130 m from every player); after `lifetime` (240 s) it walks off and is removed once beyond 60 m
 of everyone. `maxOfficers` is set by the scene builders from `TownSceneBuilder.PoliceOfficers`.
 
-What they do not do: react to drunks ([IIntoxicated](../../Assets/Scripts/Gameplay/IIntoxicated.cs) is not used),
-arrest or chase anyone, walk in groups, or get abducted (no [NpcAbduction](../../Assets/Scripts/Npc/NpcAbduction.cs)).
+### Fines, arrests and the prisons
+
+Officers enforce the law (ADR [0012](../Decisions/0012-police-fines-and-jail.md)). Players are seen only through
+[ILawbreaker](../../Assets/Scripts/Gameplay/ILawbreaker.cs) (`Lawbreakers.All`, implemented by
+[PlayerLaw](../../Assets/Scripts/Player/PlayerLaw.cs)). An officer sees an offence within `sightRange` (22 m), inside a
+140° cone (anywhere within 4 m) and with a clear line from the eyes ([Sight](../../Assets/Scripts/Npc/Sight.cs), shared
+with the patrol grannies): a player peeing (polled every 0.25 s) or a player's blow landing on anything
+(`Impact.Struck`, raised only when `Hit.attacker` is a player; a blow on the officer itself always counts). He shouts
+"Police! Stop right there!", runs after them anywhere on the NavMesh (`NpcWander.Chase`, walk speed × 2.2, then
+`EndChase` back to the sidewalks) and stops 1.8 m away; one officer per offender, and someone knocked down or
+abducted is waited on. Fine: $20 for peeing, $30 for fighting, then 15 s of peace. Without the money: arrest. The
+officer and the player switch off together like an old CRT TV ([CrtEffect](../../Assets/Scripts/Gameplay/CrtEffect.cs):
+the body squashes to a white line round its middle, the line to a dot, the dot fades; WAVs `CrtSwitchOff`/`CrtSwitchOn`
+in the [sound bank](#sounds); the arrested player also sees it fullscreen,
+[ScreenTransitionOverlay](../../Assets/Scripts/UI/ScreenTransitionOverlay.cs)). The officer is despawned; the player
+reappears in the yard of the nearest prison ([Prison](../../Assets/Scripts/Npc/Prison.cs), markers `Prison_Cell_0..3`)
+for a 120 s sentence (the HUD counts it down), then walks out at `Prison_Gate`; a jailed or arrested player cannot be abducted by the saucer. Officers ignore jailed players, those in an arrest and, for 10 s (`releaseImmunitySeconds`), those just freed; they ignore
+nothing else. Gave up after 45 s or beyond 40 m.
+
+Teleports are owner-authoritative: the server tells the owner where to go after the vanish, the owner moves itself and
+confirms, and every client then plays the appear (a knocked-down player is moved after getting up). The jail state and
+the sentence end (server time) are replicated, and a jailed player who leaves keeps the rest of the sentence
+([PlayerPersistence](../../Assets/Scripts/Player/PlayerPersistence.cs)).
+
+Every generated town has 3 prisons spread over it (see [Town](Town.md#generated-towns)). Each has a bail window
+right of the gate: [PrisonDesk](../../Assets/Scripts/Npc/PrisonDesk.cs) (Interactable at `Prison_Window`) frees the
+jailed player (not one still in an arrest transition) with the most time left, from any prison, for $100 (`bailPrice`) at this window; the money is taken only when `ServerRelease` accepts the release (one payment per release); a grandma clerk
+(`PrisonClerk.prefab`, decoration, not networked) sits behind it. Both are added by
+[PrisonBuilder](../../Assets/Editor/PrisonBuilder.cs) from the scene builders.
+
+Cheat: `=`/numpad `+` and `-`/numpad `-` (`Cheats/MoneyUp`/`MoneyDown`,
+[PlayerMoneyCheat](../../Assets/Scripts/Player/PlayerMoneyCheat.cs), editor and development builds) add or take $10.
+
+What officers do not do: react to drunks ([IIntoxicated](../../Assets/Scripts/Gameplay/IIntoxicated.cs) is not used),
+walk in groups, or get abducted (no [NpcAbduction](../../Assets/Scripts/Npc/NpcAbduction.cs)).
 [TownsfolkDirector](../../Assets/Scripts/Npc/TownsfolkDirector.cs) neither spawns nor removes them (no
 [Townsperson](../../Assets/Scripts/Npc/Townsperson.cs)). Blows land through [NpcHits](../../Assets/Scripts/Npc/NpcHits.cs)
 and [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs) (a shove). Server-authoritative like the
@@ -368,7 +401,7 @@ material, beam meshes and prefab, rebuilds the animator, player and townsfolk pr
 
 Sound effects are WAV assets (16-bit mono, 44.1 kHz) in `Assets/Art/Audio/`, referenced by
 `Assets/Resources/SoundBank.asset` ([SoundBank](../../Assets/Scripts/Gameplay/SoundBank.cs), loaded once by name;
-audio only, every client reads the same bank): pee stream loop, hooligan whistle, three sobs, the pond splash (`waterSplash`, [PlayerWaterSplash](../../Assets/Scripts/Player/PlayerWaterSplash.cs)).
+audio only, every client reads the same bank): pee stream loop, hooligan whistle, three sobs, the pond splash (`waterSplash`, [PlayerWaterSplash](../../Assets/Scripts/Player/PlayerWaterSplash.cs)), the CRT switch off/on of an arrest (`crtSwitchOff`, `crtSwitchOn`).
 Import settings: Decompress On Load, forced mono; the loop stays PCM so it does not click at the seam, the rest is
 Vorbis. Nothing is synthesized at runtime: the current WAVs were synthesized once and baked, and the synthesis code
 was removed (rule in [Development](../Development.md#assets-and-generated-content)). To change a sound, replace its WAV under the same name; a new

@@ -57,7 +57,7 @@ new object in the .blend plus an entry in [TownKitBuilder](../../Assets/Editor/T
 The hospital and prison (exterior only, like the houses) are modelled procedurally by
 [Art/Blender/add_civic_buildings.py](../../Art/Blender/add_civic_buildings.py) (folder `Civic`; rerun it, then
 export), which also adds their materials and lights to `Town_palette.json`; markers `Hospital_Entrance`/
-`Prison_Gate` on the sidewalk in front of their doors are for later gameplay (respawn, arrest).
+`Prison_Gate` on the sidewalk in front of their doors (the prison gate is where a prisoner walks out). The prison yard is open walkable floor inside 5 m walls; a closed clerk booth right of the gate has a barred bail window ("BAIL $100", open bars, a bright warm light `LIGHT_Prison_booth`; the clerk sits at its middle with her head and shoulders in the opening) with markers `Prison_Window` (sidewalk in front of it), `Prison_Clerk` (stool seat) and `Prison_Cell_0..3` (yard floor), used by [Prison](../../Assets/Scripts/Npc/Prison.cs) and the [police](Gameplay.md#fines-arrests-and-the-prisons).
 
 Blender object names are unique, so folders have distinct names (`Lights_BarInterior`, `Props_Street`, ...).
 
@@ -81,7 +81,8 @@ street spots in front of all of them, with `TownNavMesh.CanWalk` (see
 The planner warps and turns a lattice, keeps an uneven blob of it, merges some blocks, curves some streets
 (`StreetSegment.bends`; junction arms/setbacks are computed by `TownPlan.ArmsAt`/`SetbackAt`, so streets, zebras,
 lanes, sidewalk NavMesh boxes (`PedestrianArea`, rotated) and the map work at any angle), places the 8
-bars/hospital/prison where their footprint fits on a straight stretch, and fills the rest of every block's building
+bars, the hospital and 3 prisons where their footprint fits on a straight stretch (the prisons first, each as far
+from the others as it can, at least 0.3 of the town's long side apart when there is room: `PrisonSpacing`), and fills the rest of every block's building
 line with `HousePlan` outlines that [TownHouse](../../Assets/Scripts/Town/TownHouse.cs) builds with
 [WallMesher](../../Assets/Scripts/Town/Walls/WallMesher.cs) when enabled (meshes not saved; only the street side
 has windows). One of the bars can be the [island bar](#island-bar-generated-towns) in a sunken basin.

@@ -46,7 +46,7 @@ namespace GoldenMile.Items
                 if (holder.TryAdd(loot) || loot.WorldPrefab == null) continue;
                 var pickup = Instantiate(loot.WorldPrefab, transform.TransformPoint(mouth) + Vector3.up * (0.2f + 0.1f * i), Random.rotation);
                 pickup.NetworkObject.Spawn(true);
-                pickup.ServerLaunch(Vector3.up * 1.5f + Random.insideUnitSphere * 0.5f, transform, NetworkManager.ServerClientId);
+                pickup.ServerLaunch(Vector3.up * 1.5f + Random.insideUnitSphere * 0.5f, transform, Impact.NotAPlayer);
             }
 
             ulong client = player.TryGetComponent(out NetworkObject no) ? no.OwnerClientId : NetworkManager.ServerClientId;

@@ -67,7 +67,7 @@ namespace GoldenMile.Npc
         float waitUntil, staggerUntil;
         Vector3 staggerVelocity;
         Vector3 destination;
-        bool hasDestination;
+        bool hasDestination, chasing, offSidewalk;
 
         void Awake()
         {
@@ -136,6 +136,58 @@ namespace GoldenMile.Npc
 
         void ApplyAreaCost() => agent.SetAreaCost(0, agent.areaMask == Pedestrians.Mask ? 1f : OffSidewalkCost);
 
+        /// <summary>Server: running after something (<see cref="Chase"/>), anywhere on the NavMesh.</summary>
+        public bool Chasing => chasing;
+
+        /// <summary>
+        /// Server: runs to <paramref name="point"/> at <paramref name="speed"/> m/s over any walkable ground (road,
+        /// yards), no extra cost off the sidewalks. Call it again to re-target; <see cref="EndChase"/> returns to
+        /// the usual walking. The animation follows the agent's speed.
+        /// </summary>
+        public void Chase(Vector3 point, float speed)
+        {
+            if (!AgentActive) return;
+            if (!chasing)
+            {
+                chasing = true;
+                offSidewalk = true;
+                hasDestination = false;
+                waiting = false;
+                agent.areaMask = NavMesh.AllAreas;
+                agent.SetAreaCost(0, 1f);
+            }
+            agent.speed = speed;
+            if (Time.time >= staggerUntil) agent.SetDestination(point);
+        }
+
+        /// <summary>Server: stops running; walks back to the nearest sidewalk and goes on as before.</summary>
+        public void EndChase()
+        {
+            if (!chasing) return;
+            chasing = false;
+            if (!AgentActive) return;
+            agent.speed = walkSpeed;
+            agent.ResetPath();
+            if (NavMesh.SamplePosition(transform.position, out var hit, 40f, Pedestrians.Filter(agent.agentTypeID)))
+            {
+                agent.SetDestination(hit.position);
+                waiting = false;
+            }
+            else
+            {
+                RestoreSidewalks();
+                Wait();
+            }
+        }
+
+        void RestoreSidewalks()
+        {
+            if (!offSidewalk) return;
+            offSidewalk = false;
+            agent.areaMask = Pedestrians.Mask;
+            agent.SetAreaCost(0, 1f);
+        }
+
         /// <summary>Server, directed: stand where it is.</summary>
         public void Halt()
         {
@@ -163,7 +215,8 @@ namespace GoldenMile.Npc
                 return;
             }
 
-            if (Directed) UpdateDirected();
+            if (chasing) { }
+            else if (Directed) UpdateDirected();
             else UpdateWandering();
 
             if (animator != null)
@@ -210,6 +263,7 @@ namespace GoldenMile.Npc
             else if (!agent.pathPending && (agent.remainingDistance <= agent.stoppingDistance + 0.05f
                                             || agent.pathStatus == NavMeshPathStatus.PathInvalid))
             {
+                RestoreSidewalks();
                 Wait();
             }
         }

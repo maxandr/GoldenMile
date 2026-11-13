@@ -15,7 +15,7 @@ namespace GoldenMile.Town
         [Tooltip("Make one of the bars an island in a sunken pond with a jumping course (needs a big block).")]
         public bool islandBar = true;
         [Min(0)] public int hospitals = 1;
-        [Min(0)] public int prisons = 1;
+        [Min(0)] public int prisons = 3;
         [Min(0)] public int parks = 1;
         [Tooltip("Metres between the streets of a block, on average.")]
         [Min(60f)] public float blockSize = 70f;
@@ -803,11 +803,23 @@ namespace GoldenMile.Town
 
                 var placed = new List<Vector3>();
                 int streetBars = settings.bars - (islandDesign != null ? 1 : 0);
-                var kinds = new List<LotKind>();
-                for (int i = 0; i < settings.hospitals; i++) kinds.Add(LotKind.Hospital);
-                for (int i = 0; i < settings.prisons; i++) kinds.Add(LotKind.Prison);
-                foreach (LotKind kind in kinds)
-                    if (!Take(civic, kind, placed, 0f)) return Fail($"no room for a {kind}");
+                // Prisons first, spread over the town: each takes the site farthest from the other prisons,
+                // keeping a spacing derived from the town size (relaxed when the town has no such room).
+                var prisonSpots = new List<Vector3>();
+                float prisonSpacing = PrisonSpacing();
+                for (int i = 0; i < settings.prisons; i++)
+                {
+                    bool taken = false;
+                    for (float spacing = prisonSpacing; !taken; spacing = spacing > 1f ? spacing * 0.5f : 0f)
+                    {
+                        taken = Take(civic, LotKind.Prison, prisonSpots, spacing);
+                        if (spacing <= 0f) break;
+                    }
+                    if (!taken) return Fail($"room for only {i} prisons");
+                }
+                placed.AddRange(prisonSpots);
+                for (int i = 0; i < settings.hospitals; i++)
+                    if (!Take(civic, LotKind.Hospital, placed, 0f)) return Fail("no room for a Hospital");
                 if (islandDesign != null) placed.Add(islandBarPosition);
                 for (int i = 0; i < streetBars; i++)
                     if (!Take(bars, LotKind.Bar, placed, MinBarSpacing)) return Fail($"room for only {i} bars");
@@ -818,6 +830,14 @@ namespace GoldenMile.Town
                     plan.island = islandDesign;
                 }
                 return true;
+            }
+
+            /// <summary>Minimum distance between two prisons: a fraction of the town's larger extent.</summary>
+            float PrisonSpacing()
+            {
+                var box = new Bounds(plan.outline.points[0], Vector3.zero);
+                foreach (Vector3 p in plan.outline.points) box.Encapsulate(p);
+                return Mathf.Max(box.size.x, box.size.z) * 0.3f;
             }
 
             List<Site> FindSites(float span, float depth, float maxSag)

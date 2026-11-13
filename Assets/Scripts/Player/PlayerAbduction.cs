@@ -41,14 +41,17 @@ namespace GoldenMile.Player
         float immuneUntil;      // server
         float pullUntil;        // owner
         Renderer[] hidden;
+        PlayerLaw law;
         readonly RaycastHit[] groundHits = new RaycastHit[16];
 
         public Abduction.Phase Phase => state.Value.phase;
 
         // ---------------------------------------------------------------- IAbductable (server)
 
+        // A jailed or arrested player stays where the law put them (no flying out of the yard).
         public bool CanBeAbducted =>
-            IsSpawned && Phase == Abduction.Phase.None && Time.time >= immuneUntil && !knockdown.IsKnockedDown;
+            IsSpawned && Phase == Abduction.Phase.None && Time.time >= immuneUntil && !knockdown.IsKnockedDown
+            && (law == null || !(law.IsJailed || law.IsArresting));
 
         public void ServerSeize(NetworkObject carrier, in TractorLift lift)
         {
@@ -89,6 +92,7 @@ namespace GoldenMile.Player
 
         public override void OnNetworkSpawn()
         {
+            TryGetComponent(out law);
             if (IsServer) Abductables.All.Add(this);
             state.OnValueChanged += OnStateChanged;
             ShowBody(Phase != Abduction.Phase.Aboard);

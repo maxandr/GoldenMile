@@ -26,6 +26,8 @@ Details: [Docs/Architecture.md](../Architecture.md) (Player), [Docs/Systems/Game
 | [LocalPlayerCamera](../../Assets/Scripts/Player/LocalPlayerCamera.cs) | MonoBehaviour | owner | Points the scene's [PlayerCamera](../../Assets/Scripts/Player/PlayerCamera.cs) at this client's own player when it spawns |
 | [PlayerVitals](../../Assets/Scripts/Player/PlayerVitals.cs) | NetworkBehaviour | server | Health, intoxication, bladder (server-write NetworkVariables); implements [IIntoxicated](../../Assets/Scripts/Gameplay/IIntoxicated.cs); `Damage`, `Drink`, `Relieve(amount)` |
 | [PlayerWallet](../../Assets/Scripts/Player/PlayerWallet.cs) | NetworkBehaviour | server | Money in whole dollars (server-write); implements [IWallet](../../Assets/Scripts/Gameplay/IWallet.cs) |
+| [PlayerMoneyCheat](../../Assets/Scripts/Player/PlayerMoneyCheat.cs) | NetworkBehaviour | owner input, server applies | Cheat (editor/development): `Cheats/MoneyUp`/`MoneyDown` add or take $10 |
+| [PlayerLaw](../../Assets/Scripts/Player/PlayerLaw.cs) | NetworkBehaviour | server (jail state replicated), owner teleports | Implements [ILawbreaker](../../Assets/Scripts/Gameplay/ILawbreaker.cs): fines are told to the owner, arrest/release chain (CRT vanish, owner teleport, appear), sentence timer, `LocalScreenTransition` for the HUD |
 | [PlayerInventory](../../Assets/Scripts/Player/PlayerInventory.cs) | NetworkBehaviour | server | 5 slots (NetworkList of ids) + owner-written selected slot; melee/throw RPCs; implements [IItemHolder](../../Assets/Scripts/Items/IItemHolder.cs) |
 | [PlayerInteractor](../../Assets/Scripts/Player/PlayerInteractor.cs) | NetworkBehaviour | server | Owner focuses an [Interactable](../../Assets/Scripts/Gameplay/Interactable.cs), E sends `InteractRpc`, server re-checks range and `CanInteract` |
 | [PlayerHits](../../Assets/Scripts/Player/PlayerHits.cs) | NetworkBehaviour | server | The player as [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs): server takes health; a knockdown goes to the owner |
@@ -58,12 +60,15 @@ Details: [Docs/Systems/Gameplay.md](../Systems/Gameplay.md).
 | [Ragdoll](../../Assets/Scripts/Gameplay/Ragdoll.cs) | MonoBehaviour | every client | Animated / simulated / posed bones; blends back to animation; built by [RagdollBuilder](../../Assets/Editor/RagdollBuilder.cs); used by [PlayerKnockdown](../../Assets/Scripts/Player/PlayerKnockdown.cs) (owner simulates); the wire struct `RagdollPose` is in the same file |
 | [RootMotionRelay](../../Assets/Scripts/Gameplay/RootMotionRelay.cs) | MonoBehaviour | owner | On the model: applies get-up root motion to the character root while `Active` (PlayerKnockdown) |
 | [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) | interface | server | Something that can be struck; also struct `Hit` (damage, knockdown, point, impulse, attacker) |
-| [Impact](../../Assets/Scripts/Gameplay/Impact.cs) | static | server | `Impact.Strike`: the one call for every blow; applies the `Hit` and triggers [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs) |
+| [Impact](../../Assets/Scripts/Gameplay/Impact.cs) | static | server | `Impact.Strike`: the one call for every blow; applies the `Hit` and triggers [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs); raises `Struck` for blows a player struck (the police watch it) |
 | [HitReaction](../../Assets/Scripts/Gameplay/HitReaction.cs) | NetworkBehaviour | every client | Server decides the blow; every client plays the spring flinch on the nearest humanoid bone |
 | [HumanoidBones](../../Assets/Scripts/Gameplay/HumanoidBones.cs) | static | — | Finds the humanoid bone nearest to a point |
 | [IIntoxicated](../../Assets/Scripts/Gameplay/IIntoxicated.cs) | interface | — | Drunkenness others react to; also static registry `Intoxicated` (`All`) |
 | [IGameEvent](../../Assets/Scripts/Gameplay/IGameEvent.cs) | interface | server | One kind of game event the [GameEventDirector](../../Assets/Scripts/Events/GameEventDirector.cs) paces (weight, first delay, cooldown, limit, `TryStart`); ADR 0011 |
 | [IWallet](../../Assets/Scripts/Gameplay/IWallet.cs) | interface | — | Whoever has money; lets shops/recyclers work without Player |
+| [ILawbreaker](../../Assets/Scripts/Gameplay/ILawbreaker.cs) | interface + registry | — | Someone the police fine, jail and bail out (`Lawbreakers.All`, enum `Offence`); lets Npc work without Player |
+| [CrtEffect](../../Assets/Scripts/Gameplay/CrtEffect.cs) | static | every client | Old-TV switch off/on of a character (`Vanish`/`Appear`), run by [CrtEffectRunner](../../Assets/Scripts/Gameplay/CrtEffectRunner.cs) on the root; visual model only, restores it exactly |
+| [CrtEffectRunner](../../Assets/Scripts/Gameplay/CrtEffectRunner.cs) | MonoBehaviour | every client | Hidden runner of CrtEffect: squash, white line, dot, light, sounds |
 | [GameMessages](../../Assets/Scripts/Gameplay/GameMessages.cs) | static | every client | Short HUD messages for the local player (`Posted` event) |
 | [FootballBroadcast](../../Assets/Scripts/Gameplay/FootballBroadcast.cs) | MonoBehaviour | every client | Fixed goal timetable from the network clock for the bar TVs; sets shader globals |
 | [NavBlocker](../../Assets/Scripts/Gameplay/NavBlocker.cs) | static | server | Makes a fixed street object a carving NavMeshObstacle hole in the NPC NavMesh |
@@ -119,7 +124,7 @@ Details: [Docs/Architecture.md](../Architecture.md) (Townsfolk NPCs, patrol, pol
 | [SidewalkSpots](../../Assets/Scripts/Npc/SidewalkSpots.cs) | static class | server | Sidewalk spawn spots 55-110 m from a player out of sight, nearest player, spots away from the players (for the game events) | 
 | [TownsfolkDirector](../../Assets/Scripts/Npc/TownsfolkDirector.cs) | MonoBehaviour | server | Keeps ~16 townsfolk round each player; spawns out of doors, culls far ones; seats 2-3 townsfolk in bars near players |
 | [Townsperson](../../Assets/Scripts/Npc/Townsperson.cs) | NetworkBehaviour | server | One townsperson's errands and door phases (`Doorway` replicated) |
-| [NpcWander](../../Assets/Scripts/Npc/NpcWander.cs) | NetworkBehaviour | server | Runs the NavMeshAgent on the server, `Directed` mode, `WalkTo`, `Stagger`; drives Animator Speed |
+| [NpcWander](../../Assets/Scripts/Npc/NpcWander.cs) | NetworkBehaviour | server | Runs the NavMeshAgent on the server, `Directed` mode, `WalkTo`, `Chase`/`EndChase` (run anywhere on the NavMesh), `Stagger`; drives Animator Speed |
 | [NpcHits](../../Assets/Scripts/Npc/NpcHits.cs) | NetworkBehaviour | server | Townsperson as [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs): shove and stagger (seated in a bar: only anger, via BarSitter) |
 | [NpcAbduction](../../Assets/Scripts/Npc/NpcAbduction.cs) | NetworkBehaviour | server | Townsperson as `IAbductable`: suspends errand, moves body under the carrier |
 | [BarPatron](../../Assets/Scripts/Npc/BarPatron.cs) | NetworkBehaviour | server | In-scene seated bar customer (island bar only); one replicated activity byte drives animation; [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) |
@@ -128,7 +133,10 @@ Details: [Docs/Architecture.md](../Architecture.md) (Townsfolk NPCs, patrol, pol
 | [BarSitter](../../Assets/Scripts/Npc/BarSitter.cs) | NetworkBehaviour | server | Townsperson (not Grandma) who sits on a BarSeat: moves the body to the seat pose, runs PatronMood; replicates seat id, activity and neighbour id (mugs and head on every client; Animator through NetworkAnimator) |
 | [PatronHead](../../Assets/Scripts/Npc/PatronHead.cs) | MonoBehaviour | every client | Turns a seated patron's head and shoulders towards the TV or neighbour (OnAnimatorIK) |
 | [GrandmaPatrol](../../Assets/Scripts/Npc/GrandmaPatrol.cs) | NetworkBehaviour | server | Anti-alcohol granny: patrol/alert/chase drunks via [IIntoxicated](../../Assets/Scripts/Gameplay/IIntoxicated.cs), beats them via `Impact.Strike`; [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) |
-| [PolicePatrol](../../Assets/Scripts/Npc/PolicePatrol.cs) | NetworkBehaviour | server | Police officer role marker over `NpcWander` (free wander, `Assign(beatCentre, beatRadius)` before Spawn); not a Townsperson, no NpcAbduction |
+| [PolicePatrol](../../Assets/Scripts/Npc/PolicePatrol.cs) | NetworkBehaviour | server | Police officer over `NpcWander`: walks the beat (`Assign(beatCentre, beatRadius)` before Spawn); sees peeing and fighting players ([ILawbreaker](../../Assets/Scripts/Gameplay/ILawbreaker.cs), `Impact.Struck`), chases, fines or arrests them (CRT vanish RPC, then despawns); not a Townsperson, no NpcAbduction |
+| [Sight](../../Assets/Scripts/Npc/Sight.cs) | static | server | View cone and clear line of sight, shared by GrandmaPatrol and PolicePatrol |
+| [Prison](../../Assets/Scripts/Npc/Prison.cs) | MonoBehaviour | server | In-scene on each prison: registry `Prison.All`, `Nearest`, cells (`Prison_Cell_*`), release point (`Prison_Gate`), window point |
+| [PrisonDesk](../../Assets/Scripts/Npc/PrisonDesk.cs) | NetworkBehaviour | server | In-scene Interactable at the bail window: frees a jailed friend for $100 |
 | [PatrolSquad](../../Assets/Scripts/Npc/PatrolSquad.cs) | plain class | server | Shared state of a granny squad (leader, target, blows landed) |
 | [CaneGrip](../../Assets/Scripts/Npc/CaneGrip.cs) | MonoBehaviour | every client | Visual only: how a patrol granny holds and swings her cane |
 | [Hooligan](../../Assets/Scripts/Npc/Hooligan.cs) | NetworkBehaviour | server (fleeing flag replicated) | Street hooligan: roam, whistle (3D, clips from the [SoundBank](../../Assets/Scripts/Gameplay/SoundBank.cs)), chase and beat a player with a stick; health, beaten he covers his face and runs from the players crying, despawned once far and out of their sight; [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) |
@@ -186,6 +194,7 @@ Details: [Docs/Architecture.md](../Architecture.md) (UI).
 |---|---|---|---|
 | [SessionMenu](../../Assets/Scripts/UI/SessionMenu.cs) | MonoBehaviour | every client | Temporary IMGUI main menu: Play, Solo, Leave; talks only to `Connection.Service` |
 | [PlayerHud](../../Assets/Scripts/UI/PlayerHud.cs) | MonoBehaviour | every client | Temporary IMGUI HUD: vitals bars, inventory slots, money, E prompt, darts view, messages |
+| [ScreenTransitionOverlay](../../Assets/Scripts/UI/ScreenTransitionOverlay.cs) | MonoBehaviour | local player | Fullscreen CRT switch off/on while the local player is arrested or released (from `PlayerLaw.LocalScreenTransition`; added by PlayerHud) |
 | [TownMap](../../Assets/Scripts/UI/TownMap.cs) | MonoBehaviour | every client | Temporary IMGUI map (M), drawn from `TownLayout.Current` with bar/hospital/prison icons and player arrows |
 
 ### Events — GoldenMile.Events

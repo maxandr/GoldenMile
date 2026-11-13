@@ -29,9 +29,11 @@ GameObject:
   - component: {fileID: 1192898119609887520}
   - component: {fileID: 8010951922248644616}
   - component: {fileID: 9117056080922454774}
+  - component: {fileID: 4669291717317268934}
   - component: {fileID: 8221253527217246390}
   - component: {fileID: 6872841718648588606}
   - component: {fileID: 8429847697751761491}
+  - component: {fileID: 3648485744337729036}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -552,6 +554,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Player.PlayerPersistence
   ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &4669291717317268934
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1042039058564073675}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6cf6e80a7f8f16a4e83a0726679d903a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Player.PlayerMoneyCheat
+  ShowTopMostFoldoutHeaderGroup: 1
+  wallet: {fileID: 8010951922248644616}
 --- !u!114 &8221253527217246390
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -626,6 +642,26 @@ MonoBehaviour:
   pitchDown: 18
   wobbleRange: {x: 3, y: 28}
   color: {r: 0.95, g: 0.8, b: 0.22, a: 0.8}
+--- !u!114 &3648485744337729036
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1042039058564073675}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1900ac6f489026a43a341ad6c6035a38, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenMile.Player.PlayerLaw
+  ShowTopMostFoldoutHeaderGroup: 1
+  controller: {fileID: 3411721735990953703}
+  networkTransform: {fileID: 7866356902956205520}
+  movement: {fileID: 4572934381772753580}
+  knockdown: {fileID: 2506021671726370445}
+  abduction: {fileID: 6872841718648588606}
+  pee: {fileID: 8429847697751761491}
+  wallet: {fileID: 8010951922248644616}
 --- !u!1 &1716561066868907441
 GameObject:
   m_ObjectHideFlags: 0

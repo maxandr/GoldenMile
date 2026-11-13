@@ -390,7 +390,6 @@ namespace GoldenMile.EditorTools
                 // Build the material fully in memory and only then create the asset: URP's material
                 // postprocessor sets the keywords (_EMISSION) from the properties at creation time.
                 string path = $"{MaterialDir}/{def.name}.mat";
-                AssetDatabase.DeleteAsset(path);
                 var mat = new Material(shader) { name = def.name };
 
                 var color = new Color(def.color[0], def.color[1], def.color[2]);
@@ -425,7 +424,24 @@ namespace GoldenMile.EditorTools
                     mat.SetColor("_EmissionColor", Color.black);
                     mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
                 }
-                AssetDatabase.CreateAsset(mat, path);
+                // Update an existing material in place: deleting and re-creating it leaves the open scene and
+                // loaded prefabs holding dead references (everything renders magenta until a reimport). The new
+                // one is still created as an asset first (at a temporary path), so URP's postprocessor sets it up
+                // (RenderType tag, disabled passes, _Color), and then copied into the existing one.
+                var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (existing != null)
+                {
+                    string temp = $"{MaterialDir}/{def.name}__new.mat";
+                    AssetDatabase.CreateAsset(mat, temp);
+                    AssetDatabase.ImportAsset(temp, ImportAssetOptions.ForceUpdate);
+                    var made = AssetDatabase.LoadAssetAtPath<Material>(temp);
+                    EditorUtility.CopySerialized(made, existing);
+                    existing.name = def.name;
+                    EditorUtility.SetDirty(existing);
+                    AssetDatabase.DeleteAsset(temp);
+                    mat = existing;
+                }
+                else AssetDatabase.CreateAsset(mat, path);
                 result[def.name] = mat;
             }
             AssetDatabase.SaveAssets();
