@@ -28,6 +28,7 @@ namespace GoldenMile.Player
         const float FocusInterval = 0.1f;
 
         InputAction interact;
+        PlayerNetwork net;
         float nextFocus;
 
         /// <summary>What E would use now (owner only; null if nothing).</summary>
@@ -36,12 +37,13 @@ namespace GoldenMile.Player
         void Awake()
         {
             interact = actions.FindActionMap("Player", true).FindAction("Interact", true);
+            net = GetComponent<PlayerNetwork>();
         }
 
         public override void OnNetworkSpawn()
         {
             // started, not performed: Interact has a Hold interaction, a tap must be enough.
-            if (IsOwner) interact.started += OnInteract;
+            if (IsLocalHuman) interact.started += OnInteract;
         }
 
         public override void OnNetworkDespawn() => interact.started -= OnInteract;
@@ -54,16 +56,35 @@ namespace GoldenMile.Player
 
         void Update()
         {
-            if (!IsSpawned || !IsOwner || Time.unscaledTime < nextFocus) return;
+            if (!IsSpawned || !IsLocalHuman || Time.unscaledTime < nextFocus) return;
             nextFocus = Time.unscaledTime + FocusInterval;
             Focus = FindFocus();
         }
 
+        bool IsLocalHuman => IsOwner && (net == null || !net.IsBot);
+
+        bool Busy =>
+            (knockdown != null && knockdown.IsKnockedDown)
+            || (drinking != null && drinking.IsDrinking)
+            || (darts != null && darts.IsPlaying);
+
+        /// <summary>
+        /// Owner, without input (an AI player): uses <paramref name="it"/> if it is in range and usable now,
+        /// through the same server request as E. False when it cannot be used now.
+        /// </summary>
+        public bool TryInteract(Interactable it)
+        {
+            if (!IsSpawned || !IsOwner || it == null || Busy || !InRange(it, 0f) || !it.CanInteract(gameObject)) return false;
+            InteractRpc(new NetworkBehaviourReference(it));
+            return true;
+        }
+
+        /// <summary>Whether <paramref name="it"/> is near enough to use (feet within its range, at a reachable height).</summary>
+        public bool InRange(Interactable it) => it != null && InRange(it, 0f);
+
         Interactable FindFocus()
         {
-            if (knockdown != null && knockdown.IsKnockedDown) return null;
-            if (drinking != null && drinking.IsDrinking) return null;
-            if (darts != null && darts.IsPlaying) return null;
+            if (Busy) return null;
 
             Transform view = Camera.main != null ? Camera.main.transform : transform;
             float minDot = Mathf.Cos(maxViewAngle * Mathf.Deg2Rad);

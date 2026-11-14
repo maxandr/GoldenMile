@@ -415,7 +415,7 @@ namespace GoldenMile.Npc
 
         void Notice(IIntoxicated who, NoticeKind kind)
         {
-            if (Intoxicated.IsGone(who)) return;
+            if (Intoxicated.IsGone(who) || PlayerIds.IsBot(who.ClientId)) return; // a bot has no client to tell
             NoticeRpc(kind, RpcTarget.Single(who.ClientId, RpcTargetUse.Temp));
         }
 

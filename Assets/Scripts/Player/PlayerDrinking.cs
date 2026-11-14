@@ -136,7 +136,7 @@ namespace GoldenMile.Player
         public override void OnNetworkSpawn()
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (!IsOwner) return;
+            if (!this.IsLocalHuman()) return;
             cheatAction = InputSystem.actions?.FindAction("Cheats/InstantDrink");
             if (cheatAction == null) return;
             cheatAction.performed += OnCheatDrink;

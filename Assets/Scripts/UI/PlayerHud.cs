@@ -212,7 +212,7 @@ namespace GoldenMile.UI
             text.Append("= ").Append(board.TurnTotal);
             if (board.Best > 0)
                 text.Append("      Best ").Append(board.Best)
-                    .Append(board.BestBy == darts.OwnerClientId ? " (you)" : $" (player {board.BestBy + 1})");
+                    .Append(board.BestBy == darts.PlayerId ? " (you)" : PlayerIds.IsBot(board.BestBy) ? $" ({BotNames.Of(PlayerIds.BotNumber(board.BestBy))})" : $" (player {board.BestBy + 1})");
             var top = new Rect(width / 2f - 230f, Margin, 460f, 30f);
             Fill(top, BackColor);
             GUI.Label(top, text.ToString(), prompt);

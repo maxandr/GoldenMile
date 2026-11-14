@@ -117,7 +117,7 @@ namespace GoldenMile.Player
         public override void OnNetworkSpawn()
         {
             peeing.OnValueChanged += OnPeeingChanged;
-            if (IsOwner && actions != null)
+            if (this.IsLocalHuman() && actions != null)
             {
                 peeAction = actions.FindActionMap("Player", true).FindAction("Pee", true);
                 peeAction.started += OnPeePressed;
@@ -168,6 +168,17 @@ namespace GoldenMile.Player
             if (peeing.Value) SetPeeingRpc(false);
         }
 
+        /// <summary>Owner, without input (an AI player): starts peeing (false if it cannot now) or stops.</summary>
+        public bool SetPeeing(bool on)
+        {
+            if (!IsOwner || !IsSpawned) return false;
+            if (!on) { if (peeing.Value) SetPeeingRpc(false); return true; }
+            if (peeing.Value) return true;
+            if (!CanStart || vitals == null || vitals.Bladder < minBladder) return false;
+            SetPeeingRpc(true);
+            return true;
+        }
+
         [Rpc(SendTo.Server)]
         void SetPeeingRpc(bool on, RpcParams rpcParams = default)
         {
@@ -187,7 +198,7 @@ namespace GoldenMile.Player
             else
             {
                 afterTime = 0f;
-                if (IsOwner && held && vitals != null && vitals.Bladder < minBladder) GameMessages.Post("Ahh, much better");
+                if (this.IsLocalHuman() && held && vitals != null && vitals.Bladder < minBladder) GameMessages.Post("Ahh, much better");
             }
         }
 

@@ -10,7 +10,7 @@ namespace GoldenMile.Player
     /// of the next bar of the town plan, in plan order, starting after the bar nearest to the player. Movement is
     /// owner-authoritative (Docs/Decisions/0001), so the owner teleports itself.
     /// </summary>
-    public class PlayerBarTeleportCheat : MonoBehaviour
+    public class PlayerBarTeleportCheat : MonoBehaviour, IHumanOnly
     {
         [SerializeField] CharacterController controller;
         [SerializeField] NetworkTransform networkTransform;

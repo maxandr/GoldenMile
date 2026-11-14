@@ -46,13 +46,14 @@ namespace GoldenMile.Darts
         readonly List<ThrownDart> darts = new(); // this client's copies, in flight or stuck
         readonly List<(float at, NetworkObject target, Hit hit)> strikes = new(); // server: darts on their way into bodies
         float nextTurnAt = -1f, lastThrowAt = -10f; // server
+        NetworkObject throwerObject; // server: the thrower's player object
 
         public Transform Oche => oche;
         public ThrownDart DartPrefab => dartPrefab;
         public float FaceRadius => faceRadius;
         public int DartsPerTurn => dartsPerTurn;
 
-        /// <summary>The client playing now, or <see cref="Nobody"/>.</summary>
+        /// <summary>The player playing now (<see cref="PlayerIds"/>), or <see cref="Nobody"/>.</summary>
         public ulong Thrower => thrower.Value;
         public int DartsThrown => turn.Value & 3;
         /// <summary>The <see cref="DartboardLayout"/> code of dart <paramref name="i"/> of this turn.</summary>
@@ -80,7 +81,8 @@ namespace GoldenMile.Darts
         public override void Interact(GameObject player)
         {
             if (!player.TryGetComponent(out IDartThrower t) || !player.TryGetComponent(out NetworkObject no)) return;
-            thrower.Value = no.OwnerClientId;
+            thrower.Value = t.PlayerId;
+            throwerObject = no;
             NewTurn();
             t.BeginDarts(this);
         }
@@ -159,7 +161,8 @@ namespace GoldenMile.Darts
                 if (strikes[i].target != null && strikes[i].target.IsSpawned) Impact.Strike(strikes[i].target, strikes[i].hit);
                 strikes.RemoveAt(i);
             }
-            if (thrower.Value != Nobody && !NetworkManager.ConnectedClients.ContainsKey(thrower.Value))
+            // The thrower left (a client disconnected, a bot was removed).
+            if (thrower.Value != Nobody && (throwerObject == null || !throwerObject.IsSpawned))
                 ServerStop(thrower.Value);
             if (nextTurnAt > 0f && Time.time >= nextTurnAt) NewTurn();
         }

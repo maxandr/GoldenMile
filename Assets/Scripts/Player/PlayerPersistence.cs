@@ -12,16 +12,19 @@ namespace GoldenMile.Player
     {
         bool kept;
 
+        // A bot is nobody's to come back to (and its client id is the host's): nothing is kept or restored.
+        bool IsBot => PlayerControl.IsBot(this);
+
         public override void OnNetworkSpawn()
         {
-            if (!IsServer) return;
+            if (!IsServer || IsBot) return;
             kept = false;
             NetworkManager.OnPreShutdown += Keep;
         }
 
         protected override void OnNetworkPostSpawn()
         {
-            if (!IsServer || PlayerSpawner.Instance == null) return;
+            if (!IsServer || IsBot || PlayerSpawner.Instance == null) return;
             if (!PlayerSpawner.Instance.TryTakeBack(OwnerClientId, out PlayerReturnData data)) return;
             GetComponent<PlayerVitals>().ServerRestore(data.health, data.intoxication, data.bladder);
             GetComponent<PlayerWallet>().ServerSet(data.money);
@@ -32,7 +35,7 @@ namespace GoldenMile.Player
 
         public override void OnNetworkPreDespawn()
         {
-            if (IsServer) Keep();
+            if (IsServer && !IsBot) Keep();
         }
 
         public override void OnNetworkDespawn()

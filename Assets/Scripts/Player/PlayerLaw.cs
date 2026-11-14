@@ -75,7 +75,7 @@ namespace GoldenMile.Player
 
         // ---------------------------------------------------------------- ILawbreaker
 
-        public ulong ClientId => OwnerClientId;
+        public ulong ClientId => TryGetComponent(out PlayerNetwork net) ? net.PlayerId : OwnerClientId;
         public bool IsPeeing => pee != null && pee.IsPeeing;
         public bool IsJailed => jailed.Value;
         public bool IsArresting => arresting.Value;
@@ -179,7 +179,7 @@ namespace GoldenMile.Player
             {
                 vanished = false;
                 CrtEffect.Appear(transform, 0f, silent: true); // snaps the body back
-                if (IsOwner) LocalScreenTransition?.Invoke(true, 0f);
+                if (this.IsLocalHuman()) LocalScreenTransition?.Invoke(true, 0f);
             }
             movementLockedUntil = 0f;
             Unlock();
@@ -269,7 +269,7 @@ namespace GoldenMile.Player
         // ---------------------------------------------------------------- RPCs
 
         [Rpc(SendTo.Owner)]
-        void TellRpc(string text) => GameMessages.Post(text);
+        void TellRpc(string text) { if (this.IsLocalHuman()) GameMessages.Post(text); }
 
         [Rpc(SendTo.Everyone)]
         void VanishRpc()
@@ -279,7 +279,7 @@ namespace GoldenMile.Player
             if (IsOwner)
             {
                 movementLockedUntil = float.MaxValue;
-                LocalScreenTransition?.Invoke(false, CrtEffect.Duration);
+                if (this.IsLocalHuman()) LocalScreenTransition?.Invoke(false, CrtEffect.Duration);
             }
         }
 
@@ -306,7 +306,7 @@ namespace GoldenMile.Player
             if (IsOwner)
             {
                 movementLockedUntil = Time.time + CrtEffect.Duration;
-                LocalScreenTransition?.Invoke(true, CrtEffect.Duration);
+                if (this.IsLocalHuman()) LocalScreenTransition?.Invoke(true, CrtEffect.Duration);
             }
         }
 

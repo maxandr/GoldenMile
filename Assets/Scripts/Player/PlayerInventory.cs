@@ -119,8 +119,17 @@ namespace GoldenMile.Player
             || (drinking != null && drinking.IsDrinking)
             || (darts != null && darts.IsPlaying);
 
+        PlayerNetwork net;
+        // Owner of a bot: where its swing / throw goes (a human's goes where the camera looks).
+        Vector3 botAim;
+
+        /// <summary>Who strikes with these items (<see cref="GoldenMile.Gameplay.PlayerIds"/>).</summary>
+        ulong PlayerId => net != null ? net.PlayerId : OwnerClientId;
+        Transform AimView => net != null && net.IsBot ? null : (Camera.main != null ? Camera.main.transform : null);
+
         void Awake()
         {
+            net = GetComponent<PlayerNetwork>();
             var map = actions.FindActionMap("Player", true);
             attack = map.FindAction("Attack", true);
             drop = map.FindAction("Drop", true);
@@ -140,7 +149,7 @@ namespace GoldenMile.Player
                 for (int i = 0; i < Size; i++) slots.Add(ItemDatabase.None);
             slots.OnListChanged += OnSlotsChanged;
 
-            if (!IsOwner) return;
+            if (!IsOwner || (net != null && net.IsBot)) return;
             attack.started += OnAttack;
             drop.performed += OnDrop;
             previous.performed += OnPrevious;
@@ -221,7 +230,7 @@ namespace GoldenMile.Player
             if (!IsServer || item == null || TryAdd(item) || item.WorldPrefab == null) return;
             var pickup = Instantiate(item.WorldPrefab, transform.TransformPoint(dropOffset), transform.rotation);
             pickup.NetworkObject.Spawn(true);
-            pickup.ServerLaunch(transform.forward * 0.5f, transform, OwnerClientId);
+            pickup.ServerLaunch(transform.forward * 0.5f, transform, PlayerId);
         }
 
         /// <summary>Server: one item of the stack in <paramref name="slot"/> (all of them with <paramref name="all"/>)
@@ -239,7 +248,7 @@ namespace GoldenMile.Player
                 Vector3 at = transform.TransformPoint(dropOffset + new Vector3((k % 3 - 1) * 0.15f, 0.12f * (k / 3), 0f));
                 var pickup = Instantiate(item.WorldPrefab, at, transform.rotation);
                 pickup.NetworkObject.Spawn(true);
-                pickup.ServerLaunch(velocity, transform, OwnerClientId);
+                pickup.ServerLaunch(velocity, transform, PlayerId);
             }
         }
 
@@ -275,7 +284,7 @@ namespace GoldenMile.Player
                     Vector3 launch = item.KnockdownSpeed > 0f ? flat * item.KnockdownSpeed + Vector3.up * (item.KnockdownSpeed * 0.4f) : Vector3.zero;
                     Impact.Strike(c, new Hit
                     {
-                        damage = item.Damage, knockdown = launch, attacker = OwnerClientId,
+                        damage = item.Damage, knockdown = launch, attacker = PlayerId,
                         point = c.ClosestPoint(chest + aim * (item.Reach * 0.5f)), impulse = flat * item.ImpactSpeed,
                     });
                     continue;
@@ -305,7 +314,7 @@ namespace GoldenMile.Player
             TakeOne(slot);
             var pickup = Instantiate(item.WorldPrefab, origin, Random.rotation);
             pickup.NetworkObject.Spawn(true);
-            pickup.ServerLaunch(velocity, transform, OwnerClientId);
+            pickup.ServerLaunch(velocity, transform, PlayerId);
         }
 
         bool ServerMayAct(ItemData item, Vector3 from)
@@ -353,21 +362,43 @@ namespace GoldenMile.Player
 
         void OnAttack(InputAction.CallbackContext _)
         {
+            if (InputCapture.Buttons || Cursor.lockState != CursorLockMode.Locked) return;
+            var cam = Camera.main;
+            StartUse(cam != null ? cam.transform.forward : transform.forward);
+        }
+
+        /// <summary>Owner, without input (an AI player): selects slot <paramref name="slot"/> (-1 empties the hands).</summary>
+        public void SelectSlot(int slot)
+        {
+            if (!IsOwner || IsUsing || (darts != null && darts.IsPlaying)) return;
+            selected.Value = slot >= 0 && slot < Size ? slot : -1;
+        }
+
+        /// <summary>
+        /// Owner, without input (an AI player): swings or throws the item in the hand along <paramref name="aim"/>
+        /// (a world direction; a throw flies to the first thing along it). False if nothing can be used now.
+        /// </summary>
+        public bool TryUse(Vector3 aim)
+        {
+            if (!IsOwner || aim.sqrMagnitude < 1e-6f) return false;
+            botAim = aim.normalized;
+            return StartUse(botAim);
+        }
+
+        bool StartUse(Vector3 aim)
+        {
             var item = Current;
-            if (InputCapture.Buttons || item == null || IsUsing || Busy || Time.time < nextUseAt || Cursor.lockState != CursorLockMode.Locked) return;
+            if (item == null || IsUsing || Busy || Time.time < nextUseAt) return false;
             using_ = item;
             useTimer = 0f;
             actionDone = false;
             nextUseAt = Time.time + item.UseDuration;
             animator.SetBool(item.Use == ItemUse.Melee ? SwingingId : ThrowingId, true);
 
-            // Strike / throw the way the camera looks: the body turns to it.
-            var cam = Camera.main;
-            if (cam != null)
-            {
-                Vector3 f = cam.transform.forward; f.y = 0f;
-                if (f.sqrMagnitude > 1e-4f) transform.rotation = Quaternion.LookRotation(f);
-            }
+            // Strike / throw the way the camera (a bot: its aim) looks: the body turns to it.
+            Vector3 f = aim; f.y = 0f;
+            if (f.sqrMagnitude > 1e-4f) transform.rotation = Quaternion.LookRotation(f);
+            return true;
         }
 
         void Update()
@@ -406,16 +437,19 @@ namespace GoldenMile.Player
         {
             int slot = selected.Value;
             if (database.Get(SlotItem(slot)) != item) return; // switched away meanwhile
-            Transform cam = Camera.main != null ? Camera.main.transform : transform;
+            // A human aims with the camera; a bot from its eyes along the aim it was given.
+            Transform cam = AimView;
+            Vector3 eye = cam != null ? cam.position : transform.position + Vector3.up * 1.6f;
+            Vector3 forward = cam != null ? cam.forward : (botAim.sqrMagnitude > 1e-4f ? botAim : transform.forward);
             if (item.Use == ItemUse.Melee)
             {
-                StrikeRpc(slot, transform.position + Vector3.up * 1.0f, cam.forward);
+                StrikeRpc(slot, transform.position + Vector3.up * 1.0f, forward);
                 return;
             }
 
             // Throw towards whatever the centre of the view is on.
             Vector3 origin = grip != null ? grip.position : transform.position + Vector3.up * 1.5f;
-            var ray = new Ray(cam.position, cam.forward);
+            var ray = new Ray(eye, forward);
             Vector3 target = ray.GetPoint(40f);
             float best = 40f;
             foreach (var h in Physics.RaycastAll(ray, 40f, ~0, QueryTriggerInteraction.Ignore))

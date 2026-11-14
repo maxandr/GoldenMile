@@ -284,6 +284,18 @@ Player (PlayerNetwork ─► ThirdPersonPlayer, LocalPlayerCamera ─► PlayerC
 - The server only tells a victim who carries it and since when ([Abduction](../Assets/Scripts/Gameplay/Abduction.cs)); the machine that
   owns the victim's movement (the owner for a player, the server for an NPC) moves the body.
 
+## AI players — [Assets/Scripts/Bots/](../Assets/Scripts/Bots/), `GoldenMile.Bots` (ADR 0013)
+- A bot is the player prefab spawned and owned by the server ([BotDirector](../Assets/Scripts/Bots/BotDirector.cs)),
+  marked with `PlayerNetwork.ServerMakeBot` before the spawn and driven by [PlayerBot](../Assets/Scripts/Bots/PlayerBot.cs)
+  (server only, a plain MonoBehaviour) through `ThirdPersonPlayer.Driver` (`IMovementDriver`) and the owner entry points
+  `PlayerInteractor.TryInteract`, `PlayerInventory.TryUse/SelectSlot`, `PlayerDarts.ThrowAt/StopPlaying`,
+  `PlayerPee.SetPeeing`. The owner-side simulation runs on the host as for the host's own player.
+- **Rule for player code**: input, the camera, HUD messages, screen effects and cheats are for `IsLocalHuman`
+  (`PlayerControl.IsLocalHuman()`: owned and not a bot), not `IsOwner`; owner-only components that read input implement
+  `IHumanOnly`. Players are told apart by `PlayerNetwork.PlayerId` ([PlayerIds](../Assets/Scripts/Gameplay/PlayerIds.cs)),
+  never by `OwnerClientId`; an RPC to one player's client skips bot ids.
+- Bots are not connected clients: no place in `Connection.MaxPlayers`, not in `PlayerPresence`, nothing kept by `PlayerPersistence`.
+
 ## Dependency rules
 When changing these boundaries, verify [Assets/Scripts](../Assets/Scripts/) (no namespace of Vehicles or Ufo is
 used outside its own folder; no `UnityEditor` in the Town planners/assemblers, including `IslandCourse` and `IslandAssembler`).
@@ -310,4 +322,4 @@ used outside its own folder; no `UnityEditor` in the Town planners/assemblers, i
 
 Notes: `Player` may use `Items`, `Drinks`, `Darts`, `Gameplay` and `Town` (the plan via `TownLayout`, [DistantLights](../Assets/Scripts/Town/DistantLights.cs)); `Npc` may use `Town`
 ([TownEntrances](../Assets/Scripts/Npc/TownEntrances.cs), [Pedestrians](../Assets/Scripts/Npc/Pedestrians.cs)) and
-`Gameplay`; `Ufo` uses `Gameplay` only; `Events` uses `Gameplay` only (events are found through `Gameplay.IGameEvent`; [PatrolEvent](../Assets/Scripts/Npc/PatrolEvent.cs), [PoliceEvent](../Assets/Scripts/Npc/PoliceEvent.cs) and [UfoDirector](../Assets/Scripts/Ufo/UfoDirector.cs) implement it, so `Events` never names Npc or Ufo).
+`Gameplay`; `Bots` may use `Player`, `Gameplay`, `Drinks`, `Darts` and `Npc` ([PrisonDesk](../Assets/Scripts/Npc/PrisonDesk.cs)), never `Ufo` (the beam rescue is found as an `Interactable` on the victim); only `UI` ([SessionMenu](../Assets/Scripts/UI/SessionMenu.cs)) references `Bots`; `Ufo` uses `Gameplay` only; `Events` uses `Gameplay` only (events are found through `Gameplay.IGameEvent`; [PatrolEvent](../Assets/Scripts/Npc/PatrolEvent.cs), [PoliceEvent](../Assets/Scripts/Npc/PoliceEvent.cs) and [UfoDirector](../Assets/Scripts/Ufo/UfoDirector.cs) implement it, so `Events` never names Npc or Ufo).

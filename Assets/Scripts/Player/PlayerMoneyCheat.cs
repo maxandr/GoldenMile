@@ -22,7 +22,7 @@ namespace GoldenMile.Player
 
         public override void OnNetworkSpawn()
         {
-            if (!IsOwner) return;
+            if (!this.IsLocalHuman()) return;
             up = InputSystem.actions?.FindAction("Cheats/MoneyUp");
             down = InputSystem.actions?.FindAction("Cheats/MoneyDown");
             if (up == null || down == null)

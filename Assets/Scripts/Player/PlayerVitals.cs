@@ -49,7 +49,7 @@ namespace GoldenMile.Player
         // IIntoxicated: what NPCs (the anti-alcohol patrol) see of the player.
         PlayerKnockdown knockdown;
         public bool IsDown => knockdown != null && knockdown.IsKnockedDown;
-        public ulong ClientId => OwnerClientId;
+        public ulong ClientId => TryGetComponent(out PlayerNetwork net) ? net.PlayerId : OwnerClientId;
 
         public override void OnNetworkSpawn()
         {

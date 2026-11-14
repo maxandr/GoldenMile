@@ -1,4 +1,4 @@
-# Gameplay systems: darts, items, patrons, patrol, police, cars, player
+# Gameplay systems: darts, items, patrons, patrol, police, cars, player, AI players
 
 [Project map](../ProjectMap.md) · [Architecture](../Architecture.md) · [Runtime catalog](../Reference/Runtime.md) ·
 [Builders and verification](../Reference/EditorTools.md)
@@ -442,6 +442,38 @@ the DrunkScreen shader mapping itself).
   92% at 0.6, 42% at 0.85 and 24% fully drunk (500 seeds each).
 
 Ring counts, zones, obstacles, speeds and limits are constants in the rules classes.
+
+## AI players (bots)
+
+With nobody to play with, the host fills the game with up to three AI players (ADR
+[0013](../Decisions/0013-ai-players.md)). The count is the "AI players" row of the session menu (0-3, default 2,
+remembered between runs; it can be changed in a game too). [BotDirector](../../Assets/Scripts/Bots/BotDirector.cs)
+spawns them behind the host's own player once it exists; they are the real player prefab, owned by the server, so
+they get drunk, wobble, are knocked down by cars, chased by grannies and hooligans, fined, jailed and abducted like
+anyone. Clients see them as ordinary players; names (Paddy, Siobhan, Declan, ...) come from `BotNames`, and what
+they say shows as a HUD message "Name: text" on every client.
+
+The brain, [PlayerBot](../../Assets/Scripts/Bots/PlayerBot.cs), runs on the host and thinks four times a second.
+It picks the first job that applies:
+
+1. **Not in control** (knocked down, being arrested, in a beam): wait. Jailed: stroll round the yard and ask to be bailed out.
+2. **Rescue**: a player within 45 m hangs in a saucer beam: run under them and use whatever usable thing sits on
+   them (the saucer's "Pull them free").
+3. **Bail**: a human friend is jailed and the bot can pay ($100 at start): run to the nearest prison window and bail them out.
+4. **Pee**: bladder over 85%: stop and pee (the police may fine it).
+5. **Drink**: the leader is within 14 m of a bartender, the bot is below its own thirst (30-85% intoxication) and its
+   pause between drinks (15-45 s) is over: order at the counter, walk back to where it ordered and drink the mug
+   served there (a mug nobody took blocks the bartender, so a thirsty bot drinks a mug left on the counter too).
+   It never jumps in the last 3 m to a goal, so it does not end up on the counter.
+6. **Darts**: every 15-30 s, with its own liking for darts, take a free board in the leader's bar: 1-3 turns aimed at
+   the bull, the spread growing with intoxication; it comments on good and bad turns and leaves if the leader walks off.
+7. **Follow** the nearest human: a place a little behind them, walking, or running when more than 9 m away or when
+   the leader runs; standing and facing them while they stand. More than 90 m away (the leader teleported) it
+   appears 3 m behind them. While the leader is jailed it stays where it is (never into the prison yard).
+
+It walks the server's town NavMesh with [BotNavigator](../../Assets/Scripts/Bots/BotNavigator.cs) (any area, roads
+cost 2.5× sidewalks; jumps, then sidesteps and searches again when stuck). Humans can bail jailed bots out and
+pull them out of a beam the same way as each other.
 
 ## Sounds
 

@@ -61,6 +61,12 @@ namespace GoldenMile.Player
         /// </summary>
         public bool MovementLocked { get; set; }
 
+        /// <summary>
+        /// Set before the component is first enabled to drive the body without input or camera (an AI player):
+        /// the Player action map is then never touched, and <see cref="IMovementDriver.Move"/> is a world direction.
+        /// </summary>
+        public IMovementDriver Driver { get; set; }
+
         CharacterController controller;
         InputAction move, jump, sprint;
         bool jumpPressed; // set by the Jump action, used (or dropped) by the next Update
@@ -90,12 +96,14 @@ namespace GoldenMile.Player
             verticalVelocity = airTime = 0f;
             gait = walkSpeed;
             jumpPressed = jumpedSinceGrounded = false;
+            if (Driver != null) return;
             jump.performed += OnJump;
             actions.FindActionMap("Player", true).Enable();
         }
 
         void OnDisable()
         {
+            if (Driver != null) return;
             jump.performed -= OnJump;
             actions.FindActionMap("Player", true).Disable();
         }
@@ -113,10 +121,24 @@ namespace GoldenMile.Player
         void Update()
         {
             float dt = Time.deltaTime;
-            Vector2 input = MovementLocked ? Vector2.zero : Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f);
-
+            Vector2 input;
             Vector3 forward = Vector3.forward, right = Vector3.right;
-            if (cameraTransform != null)
+            bool sprinting;
+            if (Driver != null)
+            {
+                // World directions: x east, y north.
+                Vector3 m = Driver.Move;
+                input = MovementLocked ? Vector2.zero : Vector2.ClampMagnitude(new Vector2(m.x, m.z), 1f);
+                sprinting = Driver.Sprint;
+                if (Driver.TakeJump()) jumpPressed = true;
+            }
+            else
+            {
+                input = MovementLocked ? Vector2.zero : Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f);
+                sprinting = sprint.IsPressed();
+            }
+
+            if (Driver == null && cameraTransform != null)
             {
                 forward = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized;
                 right = Vector3.Cross(Vector3.up, forward);
@@ -125,7 +147,7 @@ namespace GoldenMile.Player
             float speedFactor = Mathf.Max(SpeedMultiplier, 0.01f);
             // gait: the top speed, ramped between walk and sprint so the switch is gradual
             // (starting and stopping still use the quick acceleration). Back to walk when idle.
-            float targetGait = sprint.IsPressed() && input.sqrMagnitude > 0.01f ? sprintSpeed : walkSpeed;
+            float targetGait = sprinting && input.sqrMagnitude > 0.01f ? sprintSpeed : walkSpeed;
             gait = Mathf.MoveTowards(gait, targetGait, (targetGait > gait ? sprintAcceleration : sprintDeceleration) * dt);
             Vector3 dir = forward * input.y + right * input.x;
             if (SidewaysDrift != 0f && dir.sqrMagnitude > 0.0001f)
@@ -136,7 +158,7 @@ namespace GoldenMile.Player
             Vector3 wish = dir * (gait * speedFactor);
             planarVelocity = Vector3.MoveTowards(planarVelocity, wish, acceleration * dt);
 
-            if (FaceCamera && cameraTransform != null)
+            if (FaceCamera && Driver == null && cameraTransform != null)
             {
                 // First person: the body always looks where the camera looks; movement strafes.
                 transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
@@ -177,5 +199,19 @@ namespace GoldenMile.Player
                 animator.SetFloat(VerticalSpeedId, verticalVelocity);
             }
         }
+    }
+}
+
+namespace GoldenMile.Player
+{
+    /// <summary>What drives a <see cref="ThirdPersonPlayer"/> instead of input and camera (an AI player).</summary>
+    public interface IMovementDriver
+    {
+        /// <summary>Wished walking direction in world space (y ignored), length 0..1.</summary>
+        Vector3 Move { get; }
+        /// <summary>Held sprint.</summary>
+        bool Sprint { get; }
+        /// <summary>A jump press since the last call (cleared by the call).</summary>
+        bool TakeJump();
     }
 }

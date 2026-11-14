@@ -97,8 +97,16 @@ namespace GoldenMile.Player
             && (knockdown == null || !knockdown.IsKnockedDown)
             && (drinking == null || !drinking.IsDrinking);
 
+        PlayerNetwork net;
+
+        /// <summary>Who throws (<see cref="GoldenMile.Gameplay.PlayerIds"/>): the board's <see cref="Dartboard.Thrower"/>.</summary>
+        public ulong PlayerId => net != null ? net.PlayerId : OwnerClientId;
+
+        bool IsBot => net != null && net.IsBot;
+
         void Awake()
         {
+            net = GetComponent<PlayerNetwork>();
             var map = actions.FindActionMap("Player", true);
             attack = map.FindAction("Attack", true);
             interact = map.FindAction("Interact", true);
@@ -136,6 +144,9 @@ namespace GoldenMile.Player
             if (networkTransform != null) networkTransform.Teleport(pos, rot, transform.localScale);
             transform.SetPositionAndRotation(pos, rot);
             if (controller != null) controller.enabled = cc;
+
+            // A bot has no camera, held dart or buttons: it throws with ThrowAt and leaves with StopPlaying.
+            if (IsBot) return;
 
             view = Camera.main != null ? Camera.main.GetComponent<PlayerCamera>() : null;
             if (view != null)
@@ -176,6 +187,22 @@ namespace GoldenMile.Player
             if (tellServer) StopRpc();
         }
 
+        /// <summary>Owner, without input (an AI player): leaves the board.</summary>
+        public void StopPlaying() => Exit(true);
+
+        /// <summary>
+        /// Owner, without input (an AI player): throws a dart from <paramref name="origin"/> (near the eyes) at
+        /// <paramref name="target"/> at the ideal speed; the bot adds its own (drunk) error to the target.
+        /// False if no dart can be thrown now.
+        /// </summary>
+        public bool ThrowAt(Vector3 origin, Vector3 target)
+        {
+            if (!IsOwner || !CanThrow) return false;
+            ThrowRpc(origin, DartFlight.Aim(origin, target, idealSpeed));
+            nextThrowAt = Time.time + throwCooldown;
+            return true;
+        }
+
         void OnInteract(InputAction.CallbackContext _)
         {
             // The E that started the game may still be dispatching.
@@ -199,11 +226,11 @@ namespace GoldenMile.Player
         void Update()
         {
             if (!IsSpawned) return;
-            if (IsServer && serverBoard != null && serverBoard.Thrower != OwnerClientId) serverBoard = null;
+            if (IsServer && serverBoard != null && serverBoard.Thrower != PlayerId) serverBoard = null;
             if (!IsOwner || board == null) return;
 
             if ((knockdown != null && knockdown.IsKnockedDown)
-                || (Time.time - enteredAt > 1.5f && board.Thrower != OwnerClientId))
+                || (Time.time - enteredAt > 1.5f && board.Thrower != PlayerId))
             {
                 Exit(true);
                 return;
@@ -289,21 +316,21 @@ namespace GoldenMile.Player
         void ThrowRpc(Vector3 origin, Vector3 velocity, RpcParams rpcParams = default)
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId || serverBoard == null) return;
-            serverBoard.ServerThrow(OwnerClientId, origin, velocity, transform);
+            serverBoard.ServerThrow(PlayerId, origin, velocity, transform);
         }
 
         [Rpc(SendTo.Server)]
         void StopRpc(RpcParams rpcParams = default)
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId || serverBoard == null) return;
-            serverBoard.ServerStop(OwnerClientId);
+            serverBoard.ServerStop(PlayerId);
             serverBoard = null;
         }
 
         public override void OnNetworkDespawn()
         {
             if (IsOwner) Exit(false);
-            if (IsServer && serverBoard != null) serverBoard.ServerStop(OwnerClientId);
+            if (IsServer && serverBoard != null) serverBoard.ServerStop(PlayerId);
             serverBoard = null;
         }
     }

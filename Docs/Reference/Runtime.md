@@ -20,8 +20,8 @@ Details: [Docs/Architecture.md](../Architecture.md) (Player), [Docs/Systems/Game
 
 | File | Kind | Authority | Role |
 |---|---|---|---|
-| [PlayerNetwork](../../Assets/Scripts/Player/PlayerNetwork.cs) | NetworkBehaviour | owner | Thin network layer: enables owner-only components, announces `PlayerNetwork.Local` |
-| [ThirdPersonPlayer](../../Assets/Scripts/Player/ThirdPersonPlayer.cs) | MonoBehaviour | owner | Movement (walk, sprint, jump with coyote time) and Animator parameters from input; enabled only on the owner; `SpeedMultiplier`, `SidewaysDrift`, `MovementLocked`, `ResetVelocity` (after a teleport) |
+| [PlayerNetwork](../../Assets/Scripts/Player/PlayerNetwork.cs) | NetworkBehaviour | owner | Thin network layer: enables owner-only components, announces `PlayerNetwork.Local`; registry `All`; bot marking (`ServerMakeBot`, `IsBot`, `IsLocalHuman`, `PlayerId`, `ServerSay`); also `PlayerControl` (IsLocalHuman / IsBot extensions), `IHumanOnly`, `BotNames` (ADR 0013) |
+| [ThirdPersonPlayer](../../Assets/Scripts/Player/ThirdPersonPlayer.cs) | MonoBehaviour | owner | Movement (walk, sprint, jump with coyote time) and Animator parameters from input or an `IMovementDriver` (a bot); enabled only on the owner; `SpeedMultiplier`, `SidewaysDrift`, `MovementLocked`, `ResetVelocity` (after a teleport) |
 | [PlayerCamera](../../Assets/Scripts/Player/PlayerCamera.cs) | MonoBehaviour | owner | Scene camera: first person by default, B orbit view, orbits the ragdoll when down (look still works); adds [DistantLights](../../Assets/Scripts/Town/DistantLights.cs) |
 | [InputCapture](../../Assets/Scripts/Player/InputCapture.cs) | static class | local | Flags an overlay (MinigameHud) sets to take Attack/Jump (`Buttons`) and camera look (`Look`) from the player while open |
 | [LocalPlayerCamera](../../Assets/Scripts/Player/LocalPlayerCamera.cs) | MonoBehaviour | owner | Points the scene's [PlayerCamera](../../Assets/Scripts/Player/PlayerCamera.cs) at this client's own player when it spawns |
@@ -58,6 +58,7 @@ Details: [Docs/Systems/Gameplay.md](../Systems/Gameplay.md).
 |---|---|---|---|
 | [Interactable](../../Assets/Scripts/Gameplay/Interactable.cs) | NetworkBehaviour | server | Abstract base of everything usable with E: `Prompt`, `Range`, `CanInteract`, `Interact`; registry `All` |
 | [IKnockdownSource](../../Assets/Scripts/Gameplay/IKnockdownSource.cs) | interface | owner | A hazard that knocks players down by `Velocity` (implemented by [CarDriver](../../Assets/Scripts/Vehicles/CarDriver.cs)) |
+| [PlayerIds](../../Assets/Scripts/Gameplay/PlayerIds.cs) | static | — | Player identity: a human's client id or a bot id (`Bot(n)`, `IsBot`, `BotNumber`); what `Hit.attacker` and the registries' `ClientId` carry (ADR 0013) |
 | [Ragdoll](../../Assets/Scripts/Gameplay/Ragdoll.cs) | MonoBehaviour | every client | Animated / simulated / posed bones; blends back to animation; built by [RagdollBuilder](../../Assets/Editor/RagdollBuilder.cs); used by [PlayerKnockdown](../../Assets/Scripts/Player/PlayerKnockdown.cs) (owner simulates); the wire struct `RagdollPose` is in the same file |
 | [RootMotionRelay](../../Assets/Scripts/Gameplay/RootMotionRelay.cs) | MonoBehaviour | owner | On the model: applies get-up root motion to the character root while `Active` (PlayerKnockdown) |
 | [IHittable](../../Assets/Scripts/Gameplay/IHittable.cs) | interface | server | Something that can be struck; also struct `Hit` (damage, knockdown, point, impulse, attacker) |
@@ -193,7 +194,7 @@ Details: [Docs/Architecture.md](../Architecture.md) (UI).
 
 | File | Kind | Authority | Role |
 |---|---|---|---|
-| [SessionMenu](../../Assets/Scripts/UI/SessionMenu.cs) | MonoBehaviour | every client | Temporary IMGUI main menu: Play, Solo, Leave; talks only to `Connection.Service` |
+| [SessionMenu](../../Assets/Scripts/UI/SessionMenu.cs) | MonoBehaviour | every client | Temporary IMGUI main menu: Play, Solo, Leave, AI players count ([BotDirector](../../Assets/Scripts/Bots/BotDirector.cs).Desired); talks only to `Connection.Service` |
 | [PlayerHud](../../Assets/Scripts/UI/PlayerHud.cs) | MonoBehaviour | every client | Temporary IMGUI HUD: vitals bars, inventory slots, money, E prompt, darts view, messages |
 | [ScreenTransitionOverlay](../../Assets/Scripts/UI/ScreenTransitionOverlay.cs) | MonoBehaviour | local player | Fullscreen CRT switch off/on while the local player is arrested or released (from `PlayerLaw.LocalScreenTransition`; added by PlayerHud) |
 | [TownMap](../../Assets/Scripts/UI/TownMap.cs) | MonoBehaviour | every client | Temporary IMGUI map (M), drawn from `TownLayout.Current` with bar/hospital/prison icons and player arrows |
@@ -229,6 +230,15 @@ Details: [Docs/Architecture.md](../Architecture.md) (Flying saucer),
 | [UfoSaucer](../../Assets/Scripts/Ufo/UfoSaucer.cs) | NetworkBehaviour | server | Saucer state machine (arrive, hunt, lift, carry, leave) over `IAbductable`; also enum `UfoState` |
 | [UfoVisuals](../../Assets/Scripts/Ufo/UfoVisuals.cs) | MonoBehaviour | every client | Hull lean and beam drawn from replicated state |
 | [UfoRescue](../../Assets/Scripts/Ufo/UfoRescue.cs) | NetworkBehaviour | server | Interactable on the saucer: E pulls a victim out of the beam while within reach |
+
+### Bots — GoldenMile.Bots
+Details: [AI players](../Systems/Gameplay.md#ai-players-bots), ADR [0013](../Decisions/0013-ai-players.md).
+
+| File | Kind | Authority | Role |
+|---|---|---|---|
+| [BotDirector](../../Assets/Scripts/Bots/BotDirector.cs) | MonoBehaviour | server | Creates itself; keeps `Desired` (0-3, PlayerPrefs) bots: spawns the player prefab as a server-owned bot behind the host's player, despawns extras |
+| [PlayerBot](../../Assets/Scripts/Bots/PlayerBot.cs) | MonoBehaviour | server (host) | A bot's brain, added before the spawn: `IMovementDriver` for its ThirdPersonPlayer; jobs rescue, bail, pee, order and drink, darts, follow the nearest human; talks through `PlayerNetwork.ServerSay` |
+| [BotNavigator](../../Assets/Scripts/Bots/BotNavigator.cs) | plain class | server | NavMesh path follower for a CharacterController body (roads cost more than sidewalks), with stuck jump / sidestep |
 
 ## Who lives where at runtime
 From the builders ([Assets/Editor/TownSceneBuilder.cs](../../Assets/Editor/TownSceneBuilder.cs),

@@ -109,7 +109,7 @@ namespace GoldenMile.Player
         void OnStateChanged(Abduction previous, Abduction current)
         {
             ShowBody(current.phase != Abduction.Phase.Aboard);
-            if (!IsOwner) return;
+            if (!this.IsLocalHuman()) return;
             if (previous.phase == Abduction.Phase.None && current.phase == Abduction.Phase.Held)
                 GameMessages.Post("A tractor beam has you! Someone has to pull you free.");
             else if (previous.phase == Abduction.Phase.Aboard && current.phase == Abduction.Phase.None)
